@@ -1,0 +1,178 @@
+= WMAS-RPT-M1-FULL-001-ADD1 — PREREQ-1 Cross-Frame Rotation Addendum
+:report-id: WMAS-RPT-M1-FULL-001-ADD1
+:status: CLOSED
+:parent: WMAS-SPEC-v6.3-REV1
+:base-report: WMAS-RPT-M1-FULL-001-REV1
+:eco: v6.3-rev1.2
+:date: 2026-12-15
+:author: WMAS System Engineering
+
+Document: WMAS-RPT-M1-FULL-001-ADD1 (Addendum to M1-PHY-1 for PREREQ-1) |
+Status: CLOSED — PASS | Parent: WMAS-RPT-M1-FULL-001-REV1, ECO v6.3-rev1.2 |
+Companion: WMAS-NOTE-D1-SNR-REV1.1 §7, §10
+
+== 1. Purpose and scope
+
+This addendum verifies the `PREREQ-1` cross-frame rotation fix to the 8-pair
+downlink cluster mapper (`j(p, f, s, b) = 8b + ((p + s + f) mod 8)`) against the
+three new M1-PHY-1 gates introduced by ECO v6.3-rev1.2:
+
+* `ADD-A`: frame-aligned 40-cluster completeness across all frames.
+* `ADD-B`: cross-frame owner rotation at fixed (cluster, symbol position); period-1 = FAIL.
+* `ADD-C`: static-interferer erasure-position decorrelation for pair 0.
+
+It also records one regression against the *prior* M1-PHY-1 wording
+(arbitrary-window 8-symbol completeness) and documents the companion gate
+redefinition that resolves it.
+
+== 2. Inputs
+
+* Reference model: `reference/wmas_ref/phy_alloc.py` (`dl_assign_8pair`, PATCHED).
+* Baseline comparison: same file with OLD formula `j = 8b + ((p + n) mod 8)`.
+* Frames checked: 100 DL frames (800 global DL symbol indices).
+* DL grid: 184 active SC, 14 pilots, 10 control, 160 data → 40 clusters of 4 SC.
+* UL unchanged; UL-SYNC-COMB6 and M1-PHY-2 unaffected.
+
+== 3. Test methodology
+
+Executed in `reference/tests/test_phy_alloc.py`:
+
+* `test_m1_phy_1_8pair_patched_bijection`: 100-frame bijection, min separation,
+  per-frame erasure fraction (unchanged gates from `WMAS-RPT-M1-FULL-001-REV1`).
+* `test_prereq1_frame_aligned_completeness` (ADD-A): for every frame `f` and
+  every pair `p`, the union of clusters assigned across `s in 0..7` equals all
+  40 clusters.
+* `test_prereq1_cross_frame_owner_rotation` (ADD-B): for every cluster `j0` and
+  every symbol position `s`, the set of owning pairs across 16 consecutive
+  frames has cardinality >= 2 (period-1 = FAIL).
+* `test_prereq1_erasure_position_decorrelation` (ADD-C): for a static
+  interferer on cluster 0, the maximum share of any single symbol position in
+  pair 0's erasure profile over 100 frames is <= 0.25 (0.13 achieved).
+* `test_straddling_window_incompatibility` (regression record): asserts that
+  693 of 793 eight-symbol windows straddling a frame boundary fail 40-cluster
+  completeness under the patched formula — a structural result, not a bug.
+
+== 4. Results
+
+[cols="28%,18%,18%,18%,18%",options="header"]
+|===
+|Gate |10-pair |8-pair OLD |8-pair PATCHED |Gate status
+
+|M1-PHY-1 bijection (100 f)
+|PASS
+|PASS
+|PASS
+|unchanged
+
+|DL min sep (10-pair / 8-pair)
+|1.5375 MHz
+|1.36875 MHz
+|1.36875 MHz
+|unchanged
+
+|DL erasure per frame (10-pair / 8-pair)
+|1/32
+|1/40
+|1/40
+|unchanged
+
+|10-symbol / 8-symbol rotation (frame 0, original gate)
+|PASS (10/10)
+|PASS (8/8 frame-aligned)
+|PASS (8/8 frame-aligned)
+|unchanged
+
+|ADD-A: frame-aligned completeness, all frames
+|n/a
+|True
+|True
+|PASS
+
+|ADD-B: cross-frame owners, fixed (cluster, s)
+|5/10 (parity lock, documented)
+|**1/8 — FAIL**
+|**8/8 — PASS**
+|ADD-B closes defect
+
+|ADD-C: erasure-position max share, pair 0 / cluster 0
+|—
+|**100.0 %** (sym 0 only)
+|**13.0 %** (uniform across sym 0..7)
+|ADD-C closes defect
+
+|Straddling 8-symbol window completeness (regression)
+|—
+|PASS (0/793 fail)
+|**FAIL (693/793 fail)**
+|resolved by gate redefinition
+|===
+
+UL (unchanged): bijection 500 symbols PASS, 1.1250 MHz min separation, 7.0-bin
+DC gap, 6/6 cross-frame owners.
+
+== 5. Straddling-window regression and resolution
+
+The OLD formula satisfies *arbitrary* 8-symbol window completeness because its
+residue step is uniformly +1 per symbol, giving `g(n) = n + c`. This is
+mathematically incompatible with cross-frame rotation when `P = symbols/frame = 8`:
+uniform step +1 forces `g(n+8) = g(n)` (period-1 freeze). The PATCHED formula
+steps +1 within a frame and +2 at the frame boundary
+(`[1,1,1,1,1,1,1,2,...]`), breaking straddling windows while restoring
+cross-frame decorrelation.
+
+Resolution: redefine the 8-pair rotation-completeness gate as **frame-aligned
+within each frame** (companion edit in B §5.2 / B §16–17 / E M1-PHY-1). This is
+the property that actually delivers frequency diversity: every pair visits all
+40 clusters every frame. The 10-pair mode retains any-window completeness
+(`gcd(8, 10) = 2`, parity lock period 5, documented and acceptable; optionally
+liftable by applying the same `+f` term).
+
+== 6. Verdict
+
+* `M1-PHY-1` (original gates): **PASS** — identical to `WMAS-RPT-M1-FULL-001-REV1`.
+* `M1-PHY-1-ADD-A/B/C`: **PASS** — PREREQ-1 closes the period-1 freeze and the
+  100 % erasure-position lock.
+* `UL-SYNC-COMB6`, `M1-PHY-2`, `M1-COD-1/2/3`: **unchanged, PASS**.
+
+== 7. Companion spec edits (mandatory, same commit)
+
+* `B §5.2`: formula updated to `j(p, f, s, b) = 8b + ((p + s + f) mod 8)`;
+  "full 40-cluster rotation every 8 symbols" reworded to "frame-aligned
+  within-frame completeness + 8-frame cross-frame owner rotation."
+* `B §16–17`: new 8-pair clause enforcing frame-aligned completeness and
+  cross-frame rotation (period-1 = FAIL).
+* `E M1-PHY-1`: pass criterion updated to include ADD-A/B/C.
+* `E M2-PHY-2`: embedded formula string updated to match PATCHED mapper, or
+  RTL locks to the OLD (frozen-defect) formula.
+
+== Appendix A — Arithmetic audit
+
+....
+8-pair PATCHED residue step sequence g(n) = (s + f) mod 8, n = 8f + s:
+  f=0: [0,1,2,3,4,5,6,7]   (step +1 x7)
+  f=1: [1,2,3,4,5,6,7,0]   (frame-boundary step +2 from 7 to 1)
+  -> within-frame bijection preserved; cross-frame owner advances by 1/frame.
+
+Straddling windows: there are 793 eight-symbol windows over 100 frames
+(100 frame-aligned windows + 693 straddling windows). Each straddling window
+covers 7 symbols from frame f and 1 from frame f+1, stepping +2 at the
+boundary, thus skipping one residue per pair -> incomplete.
+
+Cross-frame owners at fixed (j0, s): pair p owns cluster j0 at frame f iff
+(p + s + f) mod 8 == r0  ->  p == (r0 - s - f) mod 8. As f runs over 16
+frames, p visits all 8 residues exactly twice. min_owners = 8.
+
+Erasure-position lock (pair 0, cluster 0): pair 0 owns cluster 0 at symbol s
+in frame f iff (0 + s + f) mod 8 == 0  ->  s == (-f) mod 8. Over 100 frames
+this distributes uniformly (13 frames per symbol position), max share = 13.0 %.
+The OLD formula fixes s == 0 for every frame -> 100 % lock.
+....
+
+== Appendix B — Reproduction
+
+....
+python3 -m unittest reference.tests.test_phy_alloc -v
+# 20 tests, 0 failures, 0 errors
+python3 tools/derive_check.py
+# 125 checks, 0 failed, 1 pre-existing LAT-16 warning
+....
