@@ -7,20 +7,23 @@ mode0_side_bits:   {value: [16, 6, 2, 0],  unit: bits/sample, spec: "C §6"}
 hdr_mode_bits:     {value: 4,  unit: bits, spec: "C §7.1"}
 hdr_anchor_bits:   {value: 14, unit: bits, spec: "C §7.1"}
 hdr_crc_bits:      {value: 12, unit: bits, spec: "C §7.1"}
-band_crc_bits:     {value: 4,  unit: bits, spec: "C §7.1"}
+band_crc_bits:     {value: 4,  unit: bits, spec: "C §7.1 (Bands 1-3 per-band CRC)"}
+band0_crc_bits:    {value: 10, unit: bits, spec: "C §7.1 (C4 Band 0 CRC-10 using 6 spare bits; 1/1024 escape)"}
+dl_per_band_crc_total: {value: 22, unit: bits, spec: "C §7.1 (10 + 3*4 per-band CRC bits)"}
+dl_overhead_bits_total: {value: 58, unit: bits, spec: "C §7.1 (30 hdr + 22 CRC + 6 tail)"}
 tail_bits:         {value: 6,  unit: bits, spec: "C §7.1"}
 ul_bits_per_sample: {value: [14, 7, 3, 0], unit: bits/sample, spec: "C §6"}
 ul_exp_anchor_bits: {value: 12, unit: bits, spec: "C §7.2 (4 exp + 5 B1 + 3 B2)"}
 ul_crc_bits:       {value: 12, unit: bits, spec: "C §7.2"}
 dl_audio_bits_total:   {value: 326, unit: bits/pair/frame, spec: "A §3.1 RQ-5"}
-dl_required_bits_total: {value: 378, unit: bits/pair/frame, spec: "A §3.1 RQ-5"}
+dl_required_bits_total: {value: 384, unit: bits/pair/frame, spec: "A §3.1 RQ-5 / C §7.1 (326 + 58 overhead w/ Band 0 CRC-10)"}
 dl_info_bits_10pair_r34: {value: 384, unit: bits, spec: "B §5.1"}
 dl_info_bits_8pair_r23:  {value: 426, unit: bits, spec: "B §5.1"}
 dl_info_bits_8pair_r34:  {value: 480, unit: bits, spec: "B §5.1"}
-dl_spare_10pair_r34:   {value: 6,   unit: bits, spec: "B §5.1"}
-dl_spare_8pair_r23:    {value: 48,  unit: bits, spec: "B §5.1"}
-dl_spare_8pair_r34:    {value: 102, unit: bits, spec: "B §5.1"}
-dl_shortfall_10pair_r23: {value: -37, unit: bits, spec: "A §3.1 RQ-7"}
+dl_spare_10pair_r34:   {value: 0,   unit: bits, spec: "B §5.1 / C §7.1 (6 bits reallocated to Band 0 CRC-10)"}
+dl_spare_8pair_r23:    {value: 42,  unit: bits, spec: "B §5.1 / C §7.1 (SR-2 known zeros)"}
+dl_spare_8pair_r34:    {value: 96,  unit: bits, spec: "B §5.1 / C §7.1"}
+dl_shortfall_10pair_r23: {value: -43, unit: bits, spec: "A §3.1 RQ-7 (341 - 384)"}
 ul_audio_bits_total:   {value: 144, unit: bits/mic/frame, spec: "A §3.1 RQ-6"}
 ul_required_bits_total: {value: 174, unit: bits, spec: "A §3.1 RQ-6"}
 ul_info_bits_r34:      {value: 187, unit: bits, spec: "C §7.2"}

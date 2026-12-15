@@ -1,0 +1,106 @@
+= ECO v6.3-rev1.4: IMDA TS SRD 27d alignment, full-band ZC-184 DL Sync, +2 staggered pilots, DFT CP smoothing, SINR ceiling, ADPCM C1–C3, Band 0 CRC-10/limiter C4, outage C6, and pre-freeze trade options
+:eco-id: v6.3-rev1.4
+:status: draft
+:base: v6.3-rev1.3
+:affects: spec/front.adoc, spec/sections/a-system.adoc, spec/sections/b-phy.adoc, spec/sections/c-codec.adoc, spec/sections/d-control-plane.adoc, spec/sections/e-verification.adoc, params/phy_numerology.yaml, params/system_requirements.yaml, params/link_budget.yaml, params/codec_quant.yaml, params/codec_adpcm.yaml, params/bit_budget.yaml, params/reconciliation.yaml, reference/wmas_ref/zc_sync.py, reference/wmas_ref/phy_alloc.py, reference/wmas_ref/adpcm.py, reference/tests/test_zc_sync.py, reference/tests/test_phy_alloc.py, reference/tests/test_adpcm.py, tools/numcheck.py
+:author: WMAS System Engineering
+:date: 2026-12-16
+
+////
+changes:
+  - {param: zc_len, old: 90, new: 184}
+  - {param: ul_zc_len, new: 90}
+  - {param: dl_pilot_stagger_step, new: 2}
+  - {param: dl_pilot_unique_per_frame, new: 112}
+  - {param: dl_min_sep_8pair_bins, old: 36.5, new: 36.0}
+  - {param: dl_min_sep_8pair_mhz, old: 1.36875, new: 1.35}
+  - {param: imda_27a_low_mhz, new: 470.0}
+  - {param: imda_27a_high_mhz, new: 534.0}
+  - {param: imda_mid_low_mhz, new: 534.0}
+  - {param: imda_mid_high_mhz, new: 614.0}
+  - {param: imda_mid_erp_mw, new: 10}
+  - {param: dl_eirp_cap_dbm, old: 13.0, removed: true}
+  - {param: dl_rx_port_cap_dbm, old: -63.2, removed: true}
+  - {param: dl_snr_cap_db, old: 36.3, removed: true}
+  - {param: dl_margin_10pair_cap_deff5_db, old: 8.9, removed: true}
+  - {param: dl_margin_10pair_cap_deff4_db, old: 4.0, removed: true}
+  - {param: dl_margin_10pair_cap_deff3_db, old: -4.3, removed: true}
+  - {param: dl_margin_8pair_cap_deff6_db, old: 12.2, removed: true}
+  - {param: dl_evm_floor_db, new: -34.0}
+  - {param: dl_sinr_sr1_gate_db, new: 30.2}
+  - {param: dl_sinr_dft_ceiling_db, new: 33.3}
+  - {param: dl_sinr_margin_sr1_deff5_db, new: 2.8}
+  - {param: dl_sinr_margin_dft_deff5_db, new: 5.9}
+  - {param: dl_est_tau_rms_max_ns, new: 200}
+  - {param: dl_est_nmse_200ns_k0_db, new: -51.5}
+  - {param: adpcm_jayant_b3, new: [0.90, 0.95, 1.05, 1.15, 1.25]}
+  - {param: adpcm_jayant_b4, new: [0.92, 0.94, 0.96, 0.98, 1.02, 1.04, 1.06, 1.08, 1.12]}
+  - {param: adpcm_sync_reset_frames, new: 100}
+  - {param: adpcm_sync_reset_ms, new: 50}
+  - {param: band0_crc_bits, new: 10}
+  - {param: dl_per_band_crc_total, old: 16, new: 22}
+  - {param: dl_overhead_bits_total, old: 52, new: 58}
+  - {param: dl_required_bits_total, old: 378, new: 384}
+  - {param: dl_spare_10pair_r34, old: 6, new: 0}
+  - {param: dl_spare_8pair_r23, old: 48, new: 42}
+  - {param: dl_spare_8pair_r34, old: 102, new: 96}
+  - {param: dl_shortfall_10pair_r23, old: -37, new: -43}
+  - {param: outage_event_duration_ms, new: 2}
+  - {param: outage_events_max_per_show_hour, new: 1}
+  - {param: tdd_rebalance_dl_data_syms, new: 10}
+  - {param: tdd_rebalance_ul_data_syms, new: 3}
+  - {param: tdd_rebalance_iem_lat_spec_ms, new: 2.8775}
+////
+
+== Intent
+This ECO aligns `RQ-15` and `B §11.2` with published Singapore IMDA TS SRD (Issue 1 Rev 3) Table 1 sub-band 27d (`614.00`–`698.00` MHz at `<= 50` mW / `17` dBm ERP = `19.15` dBm EIRP), removes the obsolete `13.0` dBm EIRP cap column, upgrades DL channel estimation (`ZC-184` Symbol 0, `+2` staggered pilots, DFT CP smoother) and SINR ceiling accounting, fixes codec defects `C1`–`C4`, adds the `C6` show-hour outage gate, updates clock/dual-synth engineering guidance, and registers pre-freeze architecture trade options. // numcheck:ignore
+Specifically:
+1. `A RQ-14/RQ-15`, `B §11.2–11.3`, and `D §4–10` SHALL align Singapore operation with IMDA TS SRD Issue 1 Rev 3 Table 1 sub-band 27d (`614.00`–`698.00` MHz, `50` mW ERP / `19.15` dBm EIRP, with `470.0`–`534.0` MHz sub-band 27a also `<= 50` mW ERP and `534.0`–`614.0` MHz at `10` mW ERP) and remove the `13.0` dBm EIRP cap column. // numcheck:ignore
+2. `A §4.1` and `B §3.2/§4.1` SHALL widen DL Sync (Symbol 0) to full-band even-length `ZC-184` (`±1..±92` around nulled DC, `u = 7` or `13`), providing a `37.5` kHz dense initial channel estimate across all `184` active bins at zero extra airtime (UL Symbol 9 keeps `ZC-90` Comb-6). // numcheck:ignore
+3. `B §5.1–5.2` and `B §7` SHALL advance the `14` DL pilot positions by `2` active bins per symbol `mod 184` across Symbols `1–8` (`112` distinct pilot bins per frame), re-indexing `D[0..169]` and `S_data[0..159]` per symbol while preserving `10`-pair (`41` bins / `1.5375` MHz) and `8`-pair (`36.0` bins / `1.35` MHz) bijectivity. // numcheck:ignore
+4. `B §10` SHALL replace linear interpolation on DL with a windowed-IFFT (DFT) CP-length smoother (`20`-sample CP support), achieving `-51.5` dB NMSE up to `200` ns at `K=0` dB (`33.3` dB SINR / `5.9` dB margin at `-34.0` dB combined EVM vs. `30.2` dB / `2.8` dB at `-33` dB `SR-1`). // numcheck:ignore
+5. `C §5.2` SHALL fix `C1` (full `|q| in {0..2^(B-1)}` Jayant tables for `B=3` and `B=4`), `C2` (symmetric 1-bit mid-rise quantization `q in {-1, +1}` with `±0.5*Delta` reconstruction and consecutive-sign Jayant step for `B=1`), and `C3` (`100`-frame / `50` ms synchronized periodic ADPCM reset on both base encoder and RX-only beltpack decoder while keeping `alpha = 1`). // numcheck:ignore
+6. `C §7.1` and `A §3.1/§4.2` (`C4`) SHALL assign the `6` prior spare bits at 10-pair `R=3/4` to expand Band 0 CRC from `4` to `10` bits (`22` total CRC bits = `58` overhead -> `384` total required bits; `0` spare at 10-pair `R=3/4` and `+42` spare at 8-pair `R=2/3`), require a post-limiter sample-by-sample hard clipper after `-6` dBFS, and calibrate ceiling against IEM SPL sensitivity. // numcheck:ignore
+7. `A §3.1 RQ-9`, `A §11 D1`, and `E M3-RF-1` (`C6`) SHALL add a companion outage metric (`<= 1` correlated event `> 2` ms per show-hour at `50` m) alongside the fixed-15 dB multipath `10^-7` target. // numcheck:ignore
+8. `A §6.1` (`RK-8`), `A §7` (`Regime 1`), and `A §11` (`D1`) SHALL elevate Clock Option B with a mandatory low-jitter PLL/VCXO cleaner ahead of AD9361 `CLKIN`, allow base AD9361 dual-synth TDD evaluation, and record pre-freeze trade options (`10+3` TDD rebalance at `2.8775` ms spec latency, base `2x2` CDD/SFBC, and short LDPC/Polar or tail-biting CC). // numcheck:ignore
+
+== Rationale
+IMDA TS SRD sub-band 27d allows `50` mW ERP (`19.15` dBm EIRP), removing the artificial `13.0` dBm cap. // numcheck:ignore
+DL estimation upgrades (`ZC-184` + staggered pilots + DFT CP smoothing) eliminate the sparse-pilot linear interpolation wall at `100`–`200` ns under body-shadow `K -> 0` dB.
+`C1`–`C4` close direct DSP/hearing-safety bugs (`B=3/4` table `IndexError`, `B=1` missing positive residuals, `alpha=1` permanent RX-only desync, and `1/16` Band 0 CRC escape / limiter overshoot), while `C6` and Opportunities capture correlated outages and pre-freeze hardware trades without prematurely disturbing the baseline before M3.
+
+== Rejected options
+- Retaining the `13.0` dBm EIRP cap column in `B §11.2`: rejected for Singapore under IMDA TS SRD sub-band 27d.
+- Restoring `alpha < 1` instead of `C3` synchronized `100`-frame resets: deferred to keep `alpha = 1` M1 codec closure intact while still bounding RX-only mismatch to `<= 50` ms.
+- Keeping Band 0 CRC at `4` bits: rejected (`1/16` escape risk = ~`0.1` full-scale 0–6 kHz glitches/s during a `10^-3` fade). // numcheck:ignore
+- Switching immediately to `10+3` TDD or LDPC/Polar in PR #8: deferred as explicit pre-freeze D1/M2 trade options pending M3 RF evaluation.
+
+== Normative text changes
+- `spec/front.adoc`: appended `ECO v6.3-rev1.4` and updated companion document IDs to `v6.3-REV1.4-A..E`.
+- `spec/sections/a-system.adoc`: updated §1.1, §1.2, §2, §3.1 (`RQ-5`, `RQ-7`, `RQ-9` + `C6`), §3.3 (`RQ-14`, `RQ-15`), §4.1 (`ZC-184`), §4.2 (`C1`–`C4`), §5, §6.1 (`Option A`/`B` jitter cleaner), §7 (`AD9361` dual-synth TDD), §11 (`D1` + trade options, `D3`), and §12 (`RK-4`, `RK-8`, `RK-9`, `RK-13`).
+- `spec/sections/b-phy.adoc`: updated §1, §3.2, §4.1, §5.1–§5.2, §7, §8 (trade options & `384`-bit block), §10, §11.1–§11.3, and §12–15 (`AD9361` dual-synth TDD).
+- `spec/sections/c-codec.adoc`: updated header to `v6.3-REV1.4-C`, §5.2 (`C1`–`C2`), §5.3 (`C3` `100`-frame / `50` ms sync reset), §6, §7.1 (`C4` Band 0 CRC-`10` / `384`-bit block), and §8–12 (`C4` post-limiter hard clipper).
+- `spec/sections/d-control-plane.adoc`: updated IMDA item 1 alignment in §4–10.
+- `spec/sections/e-verification.adoc`: updated `M1-PHY-1/2`, `M1-COD-2/3`, `M2-PHY-1/2`, `M2-COD-1/2`, `M3-CLK-1`, and `M3-RF-1`.
+
+== Parameter changes
+- `params/phy_numerology.yaml`: `zc_len` (`90 -> 184`), `dl_min_sep_8pair_bins` (`36.5 -> 36.0`), `dl_min_sep_8pair_mhz` (`1.36875 -> 1.35`); added `ul_zc_len`, `dl_pilot_stagger_step`, `dl_pilot_unique_per_frame`.
+- `params/system_requirements.yaml`: updated IMDA citations; added `imda_*`, `outage_*`, and `tdd_rebalance_*` parameters.
+- `params/link_budget.yaml`: removed the `7` obsolete `13.0` dBm `_cap_` parameters; added `dl_evm_floor_db`, `dl_sinr_*`, and `dl_est_*`.
+- `params/codec_quant.yaml` & `params/codec_adpcm.yaml`: extended `adpcm_jayant_b3` (`5` entries) and `adpcm_jayant_b4` (`9` entries); added `adpcm_sync_reset_frames` (`100`) and `adpcm_sync_reset_ms` (`50`).
+- `params/bit_budget.yaml`: added `band0_crc_bits` (`10`), `dl_per_band_crc_total` (`22`), `dl_overhead_bits_total` (`58`); updated `dl_required_bits_total` (`384`), `dl_spare_*`, and `dl_shortfall_10pair_r23` (`-43`).
+- `params/reconciliation.yaml`: updated `PHY-22`, `BIT-04`..`15`, `ADPCM-05`/`06`, `LINK-02`/`05`/`12`/`13`; added `PHY-36`, `PHY-37`, `ADPCM-08`, `LINK-20`, `LINK-21`.
+
+== Reference-model and vector impact
+- `reference/wmas_ref/zc_sync.py` & `reference/tests/test_zc_sync.py`: `N_ZC = 184` (`±92`) and `dl_dft_cp_smooth`. // numcheck:ignore
+- `reference/wmas_ref/phy_alloc.py` & `reference/tests/test_phy_alloc.py`: `+2` staggered pilots across `100` frames (`dl_pilots_for_symbol`, `dl_partition(s)`).
+- `reference/wmas_ref/adpcm.py` & `reference/tests/test_adpcm.py`: extended `B=3/4` Jayant tables, `B=1` symmetric mid-rise `±0.5*Delta` + consecutive-sign `[0.90, 1.10]` rule, and `sync_reset_if_due` (`100`-frame reset).
+- Band 0 golden vectors (`reference/vectors/band0_bfp_boundaries.json`) are unchanged (`d_1 - d_2 = 0` datapath).
+
+== Verification impact
+- `tools/derive_check.py`: `134` checks, `0` failed, `1` pre-existing `LAT-16` warning. // numcheck:ignore
+- `python3 -m unittest discover -s reference/tests -v`: `27` tests pass. // numcheck:ignore
+- `tools/numcheck.py`: updated to track ECO change chains cleanly (arrays in `changes:` supported alongside scalar supersede/remove).
+
+== Freeze scope
+Targets `main` (following merged PR #7); closes `IMDA` item 1, `RK-13`, and codec `C1`–`C4`, while `GAP-3` and `GAP-9` remain open blockers prior to creating a signed freeze tag.

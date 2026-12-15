@@ -2,4 +2,4 @@ Status: Freeze candidate for Milestone M2 FPGA RTL (WMAS-SPEC-v6.3-REV1; M1 gate
 
 Supersedes: v6.2.2, patch v6.2.3, initial v6.3 draft, v6.2.1, v6.2, and v6.1-A through v6.1-E
 
-Sub-Specifications Included: v6.3-REV1-A (System), v6.3-REV1-B (PHY), v6.3-REV1-C (Codec), v6.3-REV1.3-D (Control Plane), and v6.3-REV1-E (Verification Plan Summary), updated by ECO v6.3-rev1, ECO v6.3-rev1.1, ECO v6.3-rev1.2, and ECO v6.3-rev1.3
+Sub-Specifications Included: v6.3-REV1.4-A (System), v6.3-REV1.4-B (PHY), v6.3-REV1.4-C (Codec), v6.3-REV1.4-D (Control Plane), and v6.3-REV1.4-E (Verification Plan Summary), updated by ECO v6.3-rev1, ECO v6.3-rev1.1, ECO v6.3-rev1.2, ECO v6.3-rev1.3, and ECO v6.3-rev1.4

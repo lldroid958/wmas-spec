@@ -27,7 +27,8 @@ clusters_per_pair_10: {value: 4,    unit: clusters/pair/sym, spec: "B §5.1"}
 clusters_per_pair_8:  {value: 5,    unit: clusters/pair/sym, spec: "B §5.1"}
 occupied_bw_mhz:   {value: 6.90,    unit: MHz,   spec: "A §3.1 RQ-4"}
 tv_channel_mhz:    {value: 8.0,     unit: MHz,   spec: "A §3.1 RQ-4"}
-zc_len:            {value: 90,      unit: samples, spec: "B §4.1"}
+zc_len:            {value: 184,     unit: bins,    spec: "B §4.1 (full-band +-1..+-92, ECO v6.3-rev1.4)"}
+ul_zc_len:         {value: 90,      unit: bins,    spec: "B §4.2 (UL Symbol 9 Comb-6 ZC-90)"}
 zc_roots:          {value: [7, 13], unit: index, spec: "B §4.1"}
 ul_active_bins:    {value: 180,     unit: bins,  spec: "B §2"}
 ul_slots:          {value: 30,      unit: slots, spec: "B §6.1 (D2)"}
@@ -60,8 +61,10 @@ ul_sync_nmse_gate_db: {value: -20,  unit: dB,    spec: "v6.3 §4.2"}
 dl_min_sep_10pair_bins: {value: 41, unit: bins,  spec: "B §5.2 / v6.3 §5.2"}
 dl_min_sep_10pair_mhz: {value: 1.5375, unit: MHz, spec: "B §5.2 / v6.3 §5.2"}
 dl_min_sep_10pair_gate_mhz: {value: 1.50, unit: MHz, spec: "B §16-17 / v6.3 §8.1"}
-dl_min_sep_8pair_bins: {value: 36.5, unit: bins, spec: "v6.3 §5.2"}
-dl_min_sep_8pair_mhz: {value: 1.36875, unit: MHz, spec: "v6.3 §5.2 (reported 1.3687 MHz)"}
+dl_min_sep_8pair_bins: {value: 36.0, unit: bins, spec: "B §5.2 (staggered pilots +2 bins/sym, ECO v6.3-rev1.4)"}
+dl_min_sep_8pair_mhz: {value: 1.35, unit: MHz, spec: "B §5.2 (36.0 * 37.5 kHz, ECO v6.3-rev1.4)"}
+dl_pilot_stagger_step: {value: 2, unit: bins, spec: "B §7 (+2 active bins/sym mod 184 across Symbols 1-8, ECO v6.3-rev1.4)"}
+dl_pilot_unique_per_frame: {value: 112, unit: bins, spec: "B §7 (14 pilots * 8 DL data symbols, ECO v6.3-rev1.4)"}
 dl_min_sep_8pair_gate_mhz: {value: 1.00, unit: MHz, spec: "v6.3 §8.1"}
 dl_rotation_syms_10pair: {value: 10, unit: symbols, spec: "B §5.2 / v6.3 §5.2"}
 dl_rotation_syms_8pair: {value: 8,   unit: symbols, spec: "v6.3 §5.2"}
