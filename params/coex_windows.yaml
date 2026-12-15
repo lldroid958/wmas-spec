@@ -1,0 +1,30 @@
+# Coexistence gating windows, D7 mic control-path parameters, and D1 fallback radius (ECO v6.3-rev1.3).
+# Normative text: A §8, §11-12; B §12-15; D §4-10, §9.3.
+dl_sync_start_sample:       {value: 0,    unit: sample, spec: "E §2.1 / D §9.3"}
+dl_sync_end_sample:         {value: 275,  unit: sample, spec: "E §2.1 / D §9.3"}
+dl_data_start_sample:       {value: 276,  unit: sample, spec: "E §2.1 / D §9.3"}
+dl_data_end_sample:         {value: 2483, unit: sample, spec: "E §2.1 / D §9.3"}
+guard1_start_sample:        {value: 2484, unit: sample, spec: "E §2.1 / D §9.3"}
+guard1_end_sample:          {value: 2813, unit: sample, spec: "E §2.1 / D §9.3"}
+ul_sync_start_sample:       {value: 2814, unit: sample, spec: "E §2.1 / D §9.3"}
+ul_sync_end_sample:         {value: 3089, unit: sample, spec: "E §2.1 / D §9.3"}
+ul_data_start_sample:       {value: 3090, unit: sample, spec: "E §2.1 / D §9.3"}
+ul_data_end_sample:         {value: 4469, unit: sample, spec: "E §2.1 / D §9.3"}
+guard2_start_sample:        {value: 4470, unit: sample, spec: "E §2.1 / D §9.3"}
+guard2_end_sample:          {value: 4799, unit: sample, spec: "E §2.1 / D §9.3"}
+coex_beltpack_rx_sym_start: {value: 0,    unit: symbol, spec: "A §8 / D §9.3 (DL symbols 0..8)"}
+coex_beltpack_rx_sym_end:   {value: 8,    unit: symbol, spec: "A §8 / D §9.3 (DL symbols 0..8)"}
+coex_mic_rx_sym_start:      {value: 0,    unit: symbol, spec: "A §8 / D §9.3 (DL Sync symbol 0 only)"}
+coex_mic_rx_sym_end:        {value: 0,    unit: symbol, spec: "A §8 / D §9.3 (DL Sync symbol 0 only)"}
+coex_mic_ext_rx_sym_start:  {value: 0,    unit: symbol, spec: "A §11 D7 alt (DL symbols 0..8)"}
+coex_mic_ext_rx_sym_end:    {value: 8,    unit: symbol, spec: "A §11 D7 alt (DL symbols 0..8)"}
+coex_base_rx_sym_start:     {value: 9,    unit: symbol, spec: "A §8 / D §9.3 (UL symbols 9..14)"}
+coex_base_rx_sym_end:       {value: 14,   unit: symbol, spec: "A §8 / D §9.3 (UL symbols 9..14)"}
+coex_beltpack_rx_samples:   {value: 2484, unit: samples, spec: "D §9.3 (9 * 276)"}
+coex_mic_rx_samples:        {value: 276,  unit: samples, spec: "D §9.3 (1 * 276)"}
+coex_base_rx_samples:       {value: 1656, unit: samples, spec: "D §9.3 (6 * 276)"}
+coex_mic_duty_pct:          {value: 5.75, unit: pct,    spec: "A §2, §11 D7 (276 / 4800)"}
+coex_mic_ext_duty_pct:      {value: 51.75, unit: pct,   spec: "A §11 D7 alt (2484 / 4800)"}
+d7_mesh_preload_lead_ms:    {value: 50,   unit: ms,     spec: "D §4-10 (D7 preload lead >= 50 ms)"}
+d1_nominal_radius_m:        {value: 50,   unit: m,      spec: "A §11 D1 / B §11.2"}
+d1_fallback_radius_m:       {value: 30,   unit: m,      spec: "A §11 D1 (13 dBm EIRP cap fallback)"}

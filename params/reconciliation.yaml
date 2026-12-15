@@ -142,3 +142,8 @@ checks:
   - {id: LINK-17, expr: "10 * log10(1 / (10**(dl_req_esn0_deff5_db/10) / 10**0.1) - 1 / 10**(dl_req_esn0_deff5_db/10)) <= dl_nmse_gate_db", expect: true}
   - {id: LINK-18, expr: "abs(10 * log10(rate_r23 / (dl_required_bits_total / 640)) - dl_pad_credit_8pair_db) < 0.05", expect: true}
   - {id: LINK-19, expr: "abs(10 * log10(rate_r34 / (ul_required_bits_total / 250)) - ul_pad_credit_db) < 0.05", expect: true}
+  # ---- Coexistence gating windows & D7 (ECO v6.3-rev1.3) ----------------
+  - {id: COEX-01, expr: "dl_data_end_sample - dl_sync_start_sample + 1", expect: 2484, ref: coex_beltpack_rx_samples}
+  - {id: COEX-02, expr: "coex_mic_rx_samples / superframe_samples * 100", expect: 5.75, tol: 1e-9, ref: coex_mic_duty_pct}
+  - {id: COEX-03, expr: "ul_data_end_sample - ul_sync_start_sample + 1", expect: 1656, ref: coex_base_rx_samples}
+  - {id: COEX-04, expr: "abs(coex_beltpack_rx_samples / superframe_samples * 100 - coex_mic_ext_duty_pct) < 1e-9 and (guard1_end_sample - guard1_start_sample + 1) == guard_samples and (guard2_end_sample - guard2_start_sample + 1) == guard_samples and guard_samples > coex_setup_samples", expect: true}
