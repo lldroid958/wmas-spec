@@ -1,0 +1,13 @@
+= v6.2.2-D — Control Plane Specification
+
+Document: v6.2.2-D Control Plane Specification | Status: Committed; D4 (power-control rate & slew >= 20 dB/s) and RK-3 (gating interface) implementation-gated | Parent: v6.2.2-A System Specification | Supersedes: v6.2.1-D
+
+== 1–3. Two-plane control architecture and sub-GHz frame-level plane
+
+Sub-GHz frame-level autonomous remapping uses reported Downlink SNR aggregate (RK-1 resolved), EMA lambda = 0.98, T_swap = SNR_primary - 3 dB, T_dwell = 100 frames (50 ms), T_return = SNR_primary + 1 dB, T_cooldown = 100 frames (50 ms), and >= 16 MHz standby slot spacing (RK-2 resolved).
+
+The 80-bit DL Control Subcarrier payload (10 control SCs x QPSK R=1/2) allocates: epoch(4) + next_epoch(4) + activation_delta(12) + map_id(4) + CRC-16(16) + reserved(34) + tail(6) = 80 bits.
+
+== 4–10. 2.4 GHz mesh, power control slew, coexistence gating, and IMDA items
+
+Closed-loop UL power control operates over a 30 dB range in 1 dB steps with a slew rate >= 20 dB/s (D4) to track body fades. Coexistence gating (RK-3) and the four IMDA regulatory items (including ERP/EIRP alignment) carry forward per v6.2.2-A/B.

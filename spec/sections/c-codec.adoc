@@ -1,0 +1,103 @@
+= v6.2.2-C — Codec Specification
+
+Document: v6.2.2-C Codec Specification | Status: Committed bit-exact; D5 (per-band trust thresholds for Bands 1–3) measurement-gated | Parent: v6.2.2-A System Specification | Supersedes: v6.2.1-C
+
+== 1–4. Signal flow, Joint M/S transform, and L=48 NPR CMFB
+
+Signal flow, 25-bit lossless Joint Mid/Side transform (M_25 = L + R, S_25 = L - R), and L=48 Kaiser-windowed (beta=8.0) Near-Perfect Reconstruction CMFB (M=4 bands: 0–6, 6–12, 12–18, 18–24 kHz at 12 kHz sub-band rate, 6 samples/frame, 47-sample = 0.979 ms delay) remain bit-exact as defined in v6.0-C/v6.2.2-C §1–§4.
+
+=== 4.5 SQNR measurement convention and crest-factor characterization
+
+Normative Convention: SQNR is measured as peak-to-noise against a full-scale 1 kHz sine test tone (~96.3 dB theoretical / ~96 dB achieved with 16-bit BFP + TPDF dither; ~93.3 dB RMS sine), satisfying the >= 95 dB RQ-10 test-tone requirement. For program material with a nominal crest factor, effective SQNR vs. RMS is lower (typically 81–93 dB depending on crest) and is evaluated via M1 audible-artifact listening tests.
+
+[width="100%",cols="25%,25%,25%,25%",options="header",]
+|===
+|*Test Signal* |*Peak-to-Noise* |*SQNR vs. RMS* |*Verification Role*
+|Full-scale 1 kHz sine (3 dB crest) |96.3 dB (~96 dB w/ TPDF) |~93.3 dB |Normative RQ-10 / M1-COD-1 pass criterion (>= 95 dB peak)
+|Speech (~12 dB crest) |96.3 dB |~84 dB |M1 subjective/audible-artifact evaluation
+|Music (~10–15 dB crest) |96.3 dB |~81–86 dB |M1 subjective/audible-artifact evaluation
+|===
+
+== 5. Sub-band coding: Stateless 16-bit BFP PCM (Band 0) & leak-free ADPCM (Bands 1–3)
+
+v6.2.2 refines the DSP model with unsigned 4-bit BFP exponents covering 25-bit Mid/Side inputs over a 90 dB peak tracking window, decoder-identical sign(q) LMS updates, full-scale Delta_max bounds, and explicit zero-on-relock transient characterization.
+
+=== 5.1 Band 0 (0–6 kHz): Stateless 16-bit Block-Floating-Point (BFP) PCM
+
+Band 0 Mid and Side streams use stateless Block-Floating-Point PCM per 6-sample frame at B_0 = 16 bits/sample (Mode 0) with a 4-bit unsigned exponent e_b in \{0..15} (base 2^-9, 6 dB per step = 90 dB peak tracking range):
+
+* Block Peak Detection: Compute P_b = max_\{n=0..5} |x_0[n]| over the 6 sub-band samples in the current 0.50 ms frame (where |x_0[n]| <= 2^24 for 25-bit M/S).
+* Unsigned Exponent Selection: Select 4-bit unsigned shift exponent e_b in \{0..15} (4 bits Mid + 4 bits Side = 8 bits/pair/frame) with base scale 2^(e_b - 9): e_b = 0 maps 2^24 full-scale 25-bit peaks to 2^15 without saturation, while e_b = 15 tracks peaks down to 2^9 (-90 dBFS). Below -90 dBFS peak, quantization noise floors smoothly at the e_b = 15 step size.
+* Quantization: Apply 1-LSB TPDF dither and quantize each sample x_0[n] to signed 16-bit PCM q_0[n] = clamp(round(x_0[n] * 2^(e_b - 9) + d_1 - d_2), -32768, +32767).
+* Zero-Transient Frame Resync: Band 0 is stateless per frame; a lost frame affects only those 6 sub-band samples (0.50 ms), with immediate zero-transient recovery on the next valid frame.
+
+=== 5.2 Bands 1–3 (6–24 kHz): Leak-free 2nd-order ADPCM with stability triangle
+
+Bands 1, 2, and 3 use 2nd-order backward-adaptive ADPCM with decoder-identical state updates:
+
+* Prediction: s_tilde_b[n] = a_\{1,b} * s_hat_b[n-1] + a_\{2,b} * s_hat_b[n-2]
+* Residual & Dither: r_b[n] = x_b[n] - s_tilde_b[n]; r'_b[n] = r_b[n] + d_1 - d_2
+* Quantize & Reconstruct: q_b[n] = clamp(round(r'_b[n] / Delta_b[n]), -2^\{B_b-1}, 2^\{B_b-1}-1); r_hat_b[n] = q_b[n] * Delta_b[n]
+* Leak-Free State Update (alpha = 1): s_hat_b[n] = s_tilde_b[n] + r_hat_b[n] (no 31/32 leak factor).
+* Step-Size Adaptation & Bound: Delta_b[n+1] = clamp(Delta_b[n] * M_b(q_b[n]), Delta_min, Delta_max), with Delta_max = 2^\{24 - B_b + 1} LSB (so Delta_max * 2^\{B_b - 1} = 2^\{24} full-scale across bands: e.g., B=10 -> Delta_max = 2^15 = 32,768; B=6 -> 2^19 = 524,288; B=3 -> 2^22 = 4,194,304).
+* Decoder-Identical Sign-Sign LMS Update: a_\{1,b} <- a_\{1,b} + (1/1024)*sign(q_b[n])*sign(s_hat_b[n-1]); a_\{2,b} <- a_\{2,b} + (1/2048)*sign(q_b[n])*sign(s_hat_b[n-2]) (using reconstructed q_b[n] rather than encoder-only r_b[n] so encoder and decoder predictors stay locked).
+* Stability-Triangle Clamping: After LMS update, clamp a_\{2,b} in [-0.75, +0.75] and a_\{1,b} in [-(1 - a_\{2,b} - 0.05), +(1 - a_\{2,b} - 0.05)].
+
+=== 5.3 Relock and resync transient specification
+
+Band 0 is stateless per frame (0-sample resync transient). For Bands 1–3, zero-on-relock zeroes the predictor coefficients (a_\{1,b} = 0, a_\{2,b} = 0) before running the normal update; partial prediction gain is restored within ~5 ms (60 samples at 12 kHz), with full coefficient convergence in ~43 ms (~512 samples). The 5 ms figure is the audible resync transient (reduced prediction gain masked by PLC crossfade); the 43 ms figure is full coefficient convergence. Both are within Band 1–3 tolerances because the affected bands carry high-frequency content where transient prediction-gain reduction is inaudible.
+
+== 6. Bit allocation (16 modes — reconciled for 8-bit BFP exponents)
+
+Every DL mode allocates 53 bits per stereo sample-pair across Bands 0–3 (318 sample bits/frame) plus two 4-bit unsigned Band 0 BFP exponents (8 bits/frame) = 326 audio bits/pair/frame (paired with 30-bit header + 16-bit per-band CRC + 6 tail = 52 overhead bits -> 378 total bits/pair/frame):
+
+[width="99%",cols="20%,16%,16%,16%,16%,16%",options="header",]
+|===
+|*Mode* |*Mid (B0, B1, B2, B3)* |*Side (B0, B1, B2, B3)* |*Sample Bits* |*BFP Exp* |*Audio Bits/Frame*
+|0 (Baseline) |(16, 10, 3, 0) |(16, 6, 2, 0) |53 (318 b) |4 + 4 = 8 b |326 bits
+|1 (Center/Solo) |(18, 11, 4, 0) |(14, 5, 1, 0) |53 (318 b) |4 + 4 = 8 b |326 bits
+|2 (Wide Stereo) |(15, 8, 2, 0) |(15, 10, 3, 0) |53 (318 b) |4 + 4 = 8 b |326 bits
+|3 (Bright/Air) |(15, 9, 4, 2) |(15, 6, 2, 0) |53 (318 b) |4 + 4 = 8 b |326 bits
+|4–15 (Dynamic M/S) |Sum(Mid) + Sum(Side) = 53 b/sample |Band 0 BFP; Bands 1–3 ADPCM |53 (318 b) |4 + 4 = 8 b |326 bits
+|===
+
+Uplink Mono Allocation: Fixed (14, 7, 3, 0) = 24 bits/sample (144 audio bits/frame), with Band 0 (14 bits) using stateless BFP PCM and a 4-bit exponent carried inside the 12-bit UL header step/exponent field.
+
+== 7. Packetization and per-band CRC (exact bit-budget reconciliation)
+
+=== 7.1 Downlink stereo-pair block (378 bits required / 384 bits at 10-pair R=3/4 / 426 bits at 8-pair R=2/3)
+
+[width="100%",cols="34%,33%,33%",options="header",]
+|===
+|*Component* |*Bits* |*Calculation / Description*
+|Band 0 Mid BFP (16 x 6 + 4-bit exp) |100 |6 samples x 16 bits stateless BFP PCM + 4-bit unsigned Mid exponent
+|Band 0 Side BFP (16 x 6 + 4-bit exp) |100 |6 samples x 16 bits stateless BFP PCM + 4-bit unsigned Side exponent
+|Band 1 Mid ADPCM (10 x 6) |60 |6 samples x 10 bits leak-free ADPCM
+|Band 1 Side ADPCM (6 x 6) |36 |6 samples x 6 bits leak-free ADPCM
+|Band 2 Mid ADPCM (3 x 6) |18 |6 samples x 3 bits leak-free ADPCM
+|Band 2 Side ADPCM (2 x 6) |12 |6 samples x 2 bits leak-free ADPCM
+|Audio Subtotal |326 |Sum of Bands 0–2 (318 sample bits + 8 BFP exponent bits; Band 3 = 0 b in Mode 0)
+|Header (Mode + Anchor + CRC-12) |30 |4-bit Mode ID + 14-bit Bands 1–3 log-Delta anchor + 12-bit Header CRC
+|Per-Band CRC (4 x 4 bits) |16 |Four independent 4-bit CRCs covering Band 0, Band 1, Band 2, and Band 3
+|Convolutional Tail Bits |6 |K=7 encoder termination tail (30 hdr + 16 CRC + 6 tail = 52 overhead bits)
+|Total Required per Pair/Frame |378 |326 audio + 30 header + 16 per-band CRC + 6 tail
+|Available at 10-Pair 16-QAM R=3/4 |384 |128 SC x 4 bits x 3/4 -> +6 spare bits/pair/frame
+|Available at 8-Pair 16-QAM R=2/3 |426 |160 SC x 4 bits x 2/3 -> +48 spare bits/pair/frame (preferred D1 fallback)
+|===
+
+=== 7.2 Uplink mono block (174 bits required / 187 bits available at R=3/4)
+
+[width="100%",cols="34%,33%,33%",options="header",]
+|===
+|*Component* |*Bits* |*Calculation / Description*
+|Band 0 BFP Exp + Bands 1–2 Anchor |12 |4-bit Band 0 BFP exponent + 5-bit Band 1 log-Delta + 3-bit Band 2 log-Delta
+|CRC-12 |12 |Over the entire 168-bit UL block
+|Audio Payload |144 |6 samples x 24 bits/sample (Band 0 14-bit BFP PCM + Bands 1–2 ADPCM)
+|Convolutional Tail Bits |6 |K=7 encoder termination tail
+|Total Required per Mic/Frame |174 |168 block + 6 tail
+|Available at QPSK R=3/4 |187 |125 SC x 2 bits x 3/4 -> +13 spare bits/mic/frame
+|===
+
+== 8–12. Normal decode, partial decode, PLC, LBRR, and safety limiter
+
+Normal decode checks Header CRC-12 and the four 4-bit Per-Band CRCs; Band 0 decodes via inverse BFP scaling with zero inter-frame state, while Bands 1–3 decode with stability-triangle-clamped ADPCM. Per-band partial decode evaluates Band 0 strictly by its 4-bit CRC / header CRC (no soft-LLR trust metric) and evaluates Bands 1–3 against D5 thresholds (0.90 / 0.80 / 0.60). Tiered PLC covers lost Band 0 frames (1–2 frames extrapolate; 3–10 fade; >10 silence), while relock resumes Band 0 immediately on frame N+1 and zeroes Bands 1–3 coefficients (~5 ms partial restoration / ~43 ms full convergence). Decision D3 remains Option A (no LBRR; 6 spare bits insufficient). The IEM output includes a 0-sample-latency clipless limiter at -6 dBFS.

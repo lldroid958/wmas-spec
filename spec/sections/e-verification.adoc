@@ -1,0 +1,27 @@
+= v6.2.2-E — Verification Plan (M1–M3 Measurement Gates)
+
+Document: v6.2.2-E Verification Plan Summary | Status: Committed | Parent: v6.2.2-A System Specification
+
+== 1. Milestone M1 (DSP Reference Model) Verification
+
+[width="100%",cols="34%,33%,33%",options="header",]
+|===
+|*Test ID* |*Module* |*Procedure & Pass Criterion*
+|M1-PHY-1 |DL/UL Cluster Bijection & Sweep |Enumerate all (p, n) and (m, u) across 100 frames; verify 100% 1-to-1 coverage (10-pair R=3/4 and 8-pair R=2/3 DL modes; UL 30 slots), DL separation >= 1.5 MHz (1.5375 MHz achieved), UL separation >= 1.1 MHz, <=1/32 DL erasure for a <=1-cluster (150 kHz) narrowband interferer, and 10-symbol (1.25-frame) rotation completeness.
+|M1-PHY-2 |DL Sync ZC-90 n^2 CAZAC & Periodicity |Verify even-length N_ZC = 90 sequence x[n] = exp(-j*pi*u*n^2 / 90) (u = 7 or 13) satisfies x[n + 90] = x[n], exhibits zero periodic sidelobes (CAZAC), matches CP cyclic extension without sign inversion, and achieves ±1 sample correlator timing lock.
+|M1-COD-1 |16-Bit Band 0 BFP PCM |Verify Mode 0 Mid SQNR >= 95 dB peak (~96.3 dB theoretical / ~96 dB achieved; ~93.3 dB RMS) against a full-scale 1 kHz sine test tone, 4-bit unsigned exponent e in \{0..15} scaling over 90 dB peak range, 0-sample resync after frame loss, and program-material audible-artifact evaluation.
+|M1-COD-2 |Bands 1–3 ADPCM |Verify alpha=1 leak-free update with decoder-identical sign(q_b[n])*sign(s_hat_b[n-1]) LMS, Delta_max = 2^(24-B+1) LSB, stability-triangle clamping, and zero-on-relock (~5 ms partial prediction-gain restoration / ~43 ms full convergence at 12 kHz).
+|M1-COD-3 |Per-Band Partial Decode |Inject band erasures (D5 gate) and burst losses; verify Band 0 4-bit CRC gating (no soft-LLR trust metric) and Bands 1–3 partial decode against D5 thresholds (0.90/0.80/0.60).
+|===
+
+== 2. Milestone M2 (FPGA RTL) & Milestone M3 (Bench RF/Clock) Measurements
+
+[width="100%",cols="34%,33%,33%",options="header",]
+|===
+|*Test ID* |*Gate* |*Measurement & Pass Criterion*
+|M2-LAT-1 |M2 RTL |Measure exact clock-cycle latency per stage (Dante/ADC, framing + L=48 CMFB, block-complete -> decoded incl. 230 µs airtime + 5 µs CDC/FIFO sync, elastic buffer, DAC/Dante TX) on Zynq-7020 and Artix-7 35T; confirm <= 20 µs encode and <= 35 µs decode fast-pipeline targets (2.16 ms phase-locked IEM; 2.82 ms spec-allowance phase-locked IEM).
+|M2-COEX-1 |M2 RTL |Verify tdd_phase[3:0] wrap at 4,800 samples and mesh_tx_enable 2-sample setup margin prior to permitted slots.
+|M3-CLK-1 |M3 Bench |Measure drift rate between 40.000 MHz clock and Dante PTP; validate Option A (PTP GM) or Option B (2500/3 fractional-N PLL) and confirm elastic buffer stability (0.05 ms target).
+|M3-LAT-2 |M3 Bench |Empirically measure Dante TX/RX packetization delay, AD9361 digital filter group delay, and ES9038Q2M DAC group delay to verify <= 3.00 ms end-to-end latency.
+|M3-RF-1 |M3 Bench |Measure venue coherence bandwidth B_c (D2), DL PER under Rayleigh + 15 dB body shadow at 50 m (D1: 10 pairs R=3/4 vs. 8 pairs R=2/3 fallback), PA ACLR against ETSI EN 300 422-1 (D6), Regime 1 TDD turnaround, and 2.4 GHz desense (< 1 dB).
+|===

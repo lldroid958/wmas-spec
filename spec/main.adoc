@@ -1,0 +1,28 @@
+= WMAS System Specification
+:doctype: book
+:toc: left
+:toclevels: 3
+:sectnums!:
+:source-highlighter: rouge
+// Generated from params/*.yaml by tools/gen_attrs.py (never hand-edited)
+include::../build/generated/params.adoc[opts=optional]
+
+include::front.adoc[]
+
+include::sections/a-system.adoc[leveloffset=+0]
+
+<<<
+
+include::sections/b-phy.adoc[leveloffset=+0]
+
+<<<
+
+include::sections/c-codec.adoc[leveloffset=+0]
+
+<<<
+
+include::sections/d-control-plane.adoc[leveloffset=+0]
+
+<<<
+
+include::sections/e-verification.adoc[leveloffset=+0]

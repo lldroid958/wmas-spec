@@ -1,0 +1,5 @@
+Status: Frozen pre-silicon baseline incorporating even-length N_ZC = 90 Zadoff-Chu n^2 phase formulation (x[n] = exp(-j*pi*u*n^2 / N_ZC) for periodicity & CAZAC preservation), 8-bit BFP exponent bit-budget reconciliation (326 audio / 378 total / +6 spare at 10-pair R=3/4; +48 spare at 8-pair R=2/3), unsigned e in \{0..15} BFP scaling, reconciled per-stage latency table, and clarified Band 1–3 relock transient specification (measurement-gated per §11, §13)
+
+Supersedes: v6.2.1, v6.2, and v6.1-A through v6.1-E
+
+Sub-Specifications Included: v6.2.2-A (System), v6.2.2-B (PHY), v6.2.2-C (Codec), v6.2.2-D (Control Plane), and v6.2.2-E (Verification Plan Summary)

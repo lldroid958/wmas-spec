@@ -1,0 +1,199 @@
+= v6.2.2-B — PHY Specification
+
+Document: v6.2.2-B PHY Specification | Status: Committed; D1 (10 pairs R=3/4 vs. 8 pairs R=2/3 fallback / stage radius) and D2 (cluster size) measurement-gated | Parent: v6.2.2-A System Specification | Supersedes: v6.2.1-B
+
+== 1. Purpose and scope
+
+This document freezes the physical-layer design of the WMAS: OFDM numerology, frame structure, symmetric ZC-90 sync symbols (even-length n^2 formulation), collision-free bijective subcarrier allocation (DL and UL, including 10-pair R=3/4 and 8-pair R=2/3 DL framer modes), pilot pattern, modulation, FEC, soft LLR, channel estimation, uplink power control and timing advance, link budget, and the FPGA<->RF coexistence interface.
+
+== 2. OFDM numerology (frozen)
+
+[width="100%",cols="34%,33%,33%",options="header",]
+|===
+|*Parameter* |*Value* |*Derivation*
+|Baseband sample rate f_s |9.600 MSPS |Exact 200 x 48 kHz; 4,800 complex I/Q per 500 µs frame
+|FFT size N |256 |
+|Subcarrier spacing delta_f |37.5 kHz |f_s / N
+|Useful symbol T_u |26.667 µs |N / f_s
+|Cyclic prefix N_cp |20 samples |2.083 µs (absorbs multipath up to ~625 m)
+|Total symbol T_sym |28.75 µs |276 samples
+|Active subcarriers (DL) |184 |Bins -92..-1 and +1..+92 (14 pilots + 10 control + 160 data); DC bin 0 nulled
+|Active grid (UL) |180 usable + 4 edge unused |Bins ±1..±90 (30 slots x 6 bins: 5 data + 1 guard); bins ±91, ±92 unused
+|Occupied bandwidth |6.90 MHz |184 x 37.5 kHz
+|Digital guard (each edge) |550 kHz nominal |8.0 - 6.90 MHz total, split per ETSI mask
+|Symbols per frame |15 |1 DL Sync + 8 DL Data + 1 UL Sync + 5 UL Data
+|Guard per switch |34.375 µs |Between DL data and UL sync, and between UL data and next DL sync
+|Superframe period |500.00 µs exact |4,800 samples
+|===
+
+== 3. Frame structure
+
+____
+Frame = 500.00 µs exact +
+Symbol | Content | Duration | Modulation / role +
+--------|--------------------|-------------|------------------- +
+0 | DL Sync | 28.75 µs | Zadoff-Chu (N_ZC=90, symmetric ±1..±45, n² form), polyphase +
+1–8 | DL Data x8 | 230.00 µs | 16-QAM R=3/4 (10-pair) or R=2/3 (8-pair) + QPSK R=1/2 (10 control SC) +
+--- | Guard 1 | 34.375 µs | AD936x DL->UL turnaround +
+9 | UL Sync (shared) | 28.75 µs | Per-mic comb-6 ZC-90 polyphase tones across ±1..±90 +
+10–14 | UL OFDMA Data x5 | 143.75 µs | QPSK, R=3/4 (30 slots x [5 data + 1 guard]) +
+--- | Guard 2 | 34.375 µs | AD936x UL->DL turnaround +
+Sum: 15 symbols x 28.75 µs = 431.25 µs; + 2 x 34.375 µs = 500.00 µs exact.
+____
+
+== 4. Sync symbols
+
+=== 4.1 DL Sync (symbol 0)
+
+Sequence: Zadoff-Chu, even length N_ZC = 90 with root u co-prime to 90 (u = 7 or u = 13), mapped symmetrically across 90 active subcarriers about DC: bins -45..-1 (45 bins) and +1..+45 (45 bins), with DC bin 0 and outer bins nulled. For even N_ZC the sequence uses the n^2 form:
+
+____
+x[n] = exp(-j * pi * u * n^2 / N_ZC), n = 0..89
+____
+
+This is periodic with period 90 (x[n + 90] = x[n], since u * N_ZC is even) and retains ideal periodic autocorrelation (CAZAC) for gcd(u, 90) = 1, so the cyclic prefix matches the periodic extension and the correlator peak is unambiguous. The odd-length n(n + 1) form is anti-periodic for even N_ZC (x[n + 90] = -x[n]) and must not be used. Portable correlator locates the peak within ±1 sample.
+
+=== 4.2 UL Sync (symbol 9, comb-6 per-mic)
+
+Because UL data symbols (10–14) carry no embedded pilot subcarriers, Symbol 9 provides simultaneous timing, CFO, and 2x2 MIMO channel estimation for all 6 microphones via orthogonal frequency-division combs:
+
+* Grid: active bins ±1..±90 (180 bins).
+* Comb-6 assignment: microphone m in \{0..5} transmits ZC-90-derived polyphase pilot tones exclusively on bins i where (i mod 6) == m (30 tones per mic at 6 x 37.5 kHz = 225 kHz spacing).
+* Base station 2x2 RX estimates H_\{a,m,k} across all 30 tones per mic, interpolates across the 225 kHz comb spacing, and holds across the 143.75 µs UL burst.
+
+== 5. Downlink subcarrier allocation — bijective group/rotation clusters
+
+=== 5.1 Design, subcarrier partition, and 10-pair vs. 8-pair framer modes
+
+[width="100%",cols="34%,33%,33%",options="header",]
+|===
+|*Property* |*Value* |*Rationale*
+|Active SC |184 (bins -92..-1, +1..+92) |DC bin 0 nulled and excluded
+|Pilots |14, at bins ±6, ±19, ±32, ±45, ±58, ±71, ±84 |Symmetric; 12-bin step across DC (-6 to +6) and 13-bin step elsewhere
+|Non-pilot SC |170 (indexed D[0..169] in ascending bin order) |184 - 14
+|Control SC |10, at D[8 + 17k] for k = 0..9 |QPSK R=1/2 -> 80 info bits/frame (24-bit epoch + 16-bit CRC + 34 reserved + 6 tail)
+|Data SC |160 |170 - 10; partitioned into 40 contiguous clusters of 4 SC
+|10-Pair R=3/4 Mode (Baseline) |4 clusters/pair/sym = 128 SC/pair/frame -> 512 coded b -> 384 info b |378 required (326 audio + 52 overhead) + 6 spare bits/pair/frame (R=2/3 at 10 pairs gives 341 b = -37 short, infeasible)
+|8-Pair R=2/3 Mode (Preferred D1 Fallback) |5 clusters/pair/sym = 160 SC/pair/frame -> 640 coded b -> 426 info b |378 required + 48 spare bits/pair/frame (~3 dB coding gain for 10^-7 target)
+|8-Pair R=3/4 Mode (Secondary Fallback) |5 clusters/pair/sym = 160 SC/pair/frame -> 640 coded b -> 480 info b |378 required + 102 spare bits/pair/frame (same R=3/4 FEC; lower coding gain than R=2/3)
+|===
+
+=== 5.2 Bijective cluster placement algorithm (deterministic, collision-free)
+
+Remove the 14 pilot bins and the 10 control bins D[8 + 17k] (k = 0..9) from the 184 active subcarriers. Index the remaining 160 data subcarriers in ascending frequency order as S_data[0..159], and partition them into 40 contiguous clusters j in \{0..39} of 4 subcarriers each: Cluster j = \{S_data[4j], S_data[4j+1], S_data[4j+2], S_data[4j+3]}.
+
+Partition the 40 clusters into 4 frequency groups q = floor(j / 10) in \{0, 1, 2, 3}, with intra-group offset r = j mod 10 in \{0..9}. Let n = 8f + s be the global DL symbol counter (frame f, DL data symbol s in \{0..7}).
+
+Cluster assignment rule (10-pair baseline):
+
+____
+pair(j, n) = (r + n + q) mod 10, where q = floor(j / 10), r = j mod 10, n = 8f + s
+____
+
+For the 8-pair fallback mode (p in \{0..7}, 5 clusters/pair/sym across the 40 clusters), the framer maps 5 clusters per pair per symbol from the 40-cluster pool with deterministic frame/symbol rotation across the 8 pairs. Guaranteed mathematical properties for the 10-pair bijection:
+
+* Strict Bijection: For fixed n and fixed group q, (r + n + q) mod 10 is a cyclic shift of \{0..9}. Every group q contains every pair p once, assigning all 160 data SCs with zero collisions.
+* Minimum Frequency Separation: Exhaustive search gives a 9-cluster gap = 36 data SCs = 41 bins = 1.5375 MHz minimum center-to-center separation, clearing the >= 1.5 MHz gate by 37.5 kHz (1 bin).
+* Interferer Spreading: A <=1-cluster-wide (150 kHz) narrowband interferer hits 8 distinct pairs over an 8-symbol frame, erasing at most 1/32 (3.125%) of any single pair's frame SCs.
+* Rotation Completeness: Across 10 consecutive symbols (1.25 frames), every pair visits all 10 clusters per group (and every cluster across the 4 groups); at any fixed symbol position within a frame, gcd(8, 10) = 2 parity lock visits 5 of 10 clusters per group.
+
+== 6. Uplink subcarrier allocation — bijective slot/rotation clusters
+
+=== 6.1 Design and grid partition
+
+[width="100%",cols="34%,33%,33%",options="header",]
+|===
+|*Property* |*Value* |*Rationale*
+|Active UL grid |180 bins (±1..±90) |4 edge bins (±91, ±92) unused for spectral roll-off; DC bin 0 nulled
+|Slot structure |30 slots of 6 bins (5 data SC + 1 guard SC) |DC falls cleanly between Slot 14 (-6..-1) and Slot 15 (+1..+6)
+|Pilots in UL data symbols |None (0) |Channel estimated from UL Sync comb-6 (Symbol 9) and held across 143.75 µs
+|Mics |6 |RQ-2
+|Slots per mic per symbol |5 slots x 5 data SC = 25 data SC/mic/symbol |187.5 kHz data cluster + 37.5 kHz guard per slot
+|Total SC per mic per frame |125 data SC (25 SC x 5 symbols) |
+|Coded bits per mic per frame |250 (125 SC x 2 bits/SC at QPSK) |
+|Net info bits (R=3/4) |187 bits/mic/frame |168 required + 6 tail = 174 -> +13 spare bits/mic/frame (R=2/3 yields 166 b, -8 short)
+|===
+
+=== 6.2 Bijective UL slot placement algorithm
+
+Index the 30 slots k in \{0..29} from lowest frequency (bins -90..-85) to highest frequency (bins +85..+90), skipping DC bin 0 between k = 14 and k = 15. Within each 6-bin slot, the first 5 bins carry QPSK data and the 6th bin is a 1-SC inter-slot guard (37.5 kHz).
+
+Partition the 30 slots into 5 frequency groups q = floor(k / 6) in \{0..4}, with intra-group offset r = k mod 6 in \{0..5}. Let u = 5f + t be the global UL symbol counter (frame f, UL data symbol t in \{0..4}).
+
+____
+mic(k, u) = (r + u + q) mod 6, where q = floor(k / 6), r = k mod 6, u = 5f + t +
+Equivalently, mic m in \{0..5} gets slots: k(m, u, q) = 6*q + ((m - u - q) mod 6), q = 0..4
+____
+
+Properties: Bijective; minimum center separation = 6 slots = 36 bins = 1.35 MHz nominal (1.125 MHz minimum accounting for wrap/DC, meeting >= 1.1 MHz M1 gate); 1-SC physical guard suffices because TA bounds timing error to < 1 sample (104 ns vs. 2.08 µs CP) and DCXO bounds residual CFO to ±6.5 Hz (0.017% of SCS).
+
+== 7. Pilot pattern
+
+* Downlink Data Symbols (1–8): 14 BPSK pilots (+1, +3 dB power boost) at bins ±6, ±19, ±32, ±45, ±58, ±71, ±84 (12-bin step across DC from -6 to +6; 13-bin step elsewhere).
+* Uplink Data Symbols (10–14): Zero embedded pilots; all 150 non-guard bins carry data.
+* Uplink Sync Symbol (9): Orthogonal comb-6 per-mic ZC-90 pilots across bins ±1..±90 (30 tones per mic).
+* Channel Estimation: LS at pilot tones, linear frequency interpolation across active bins, one-tap IIR frame smoothing (lambda = 0.9 on DL).
+
+== 8. Downlink modulation, control SCs, and FEC
+
+Data SCs: 16-QAM Gray-coded, K=7 convolutional code ([171, 133]_8) punctured to R=3/4 in 10-pair mode (128 SC/pair -> 512 coded b -> 384 info b; 378 used, 6 spare) or R=2/3 in 8-pair fallback mode (160 SC/pair -> 640 coded b -> 426 info b; 378 used, 48 spare). Depth-128 per-pair interleaver and soft-input erasure-aware Viterbi (3-bit LLR scaled by |H_k|^2).
+
+Control SCs (10/symbol at D[8 + 17k] = 80/frame): Broadcast QPSK Gray-coded, K=7 R=1/2 convolutional code -> 80 info bits/frame carrying 24-bit epoch/activation header + 16-bit CRC + 34 reserved bits + 6 convolutional tail bits.
+
+== 9. Uplink modulation and FEC
+
+QPSK Gray-coded, K=7 convolutional code punctured to R=3/4 (125 SC/frame -> 250 coded bits -> 187 info bits: 168 payload + 6 tail + 13 spare). R=2/3 yields 166 bits and is unsupported on UL.
+
+== 10. Channel estimation and equalization
+
+DL: 14-pilot LS + linear interpolation + IIR smoothing (lambda=0.9) + MMSE equalization W_k = H_k^* / (|H_k|^2 + sigma^2) on switched-diversity (D=1 spatial) beltpack RX. UL: Symbol 9 comb-6 LS per mic across 2 RX antennas + linear interpolation + 2x2 MRC combining + MMSE equalization.
+
+== 11. Link budget and capacity reconciliation
+
+=== 11.1 Frame capacity reconciliation table
+
+[width="99%",cols="20%,16%,16%,16%,16%,16%",options="header",]
+|===
+|*Configuration* |*SC / Pair* |*Coded Bits* |*Info Bits* |*Spare vs. 378 b* |*Feasibility / Role*
+|10 pairs, 16-QAM R=3/4 |128 |512 |384 |+6 bits |Baseline mode (326 audio + 52 overhead = 378 b)
+|10 pairs, 16-QAM R=2/3 |128 |512 |341 |-37 bits |Infeasible (-37 bits short)
+|8 pairs, 16-QAM R=2/3 |160 |640 |426 |+48 bits |Preferred D1 fallback (~3 dB coding gain)
+|8 pairs, 16-QAM R=3/4 |160 |640 |480 |+102 bits |Secondary fallback (same R=3/4 FEC)
+|UL Mic (125 SC, QPSK R=3/4) |125 / mic |250 |187 |+13 vs. 174 b |Baseline UL mode (R=2/3 gives 166 b = -8 short)
+|===
+
+=== 11.2 RF link budget (650 MHz, 50 m stage radius, 15 dB body loss)
+
+Using a consistent receiver noise figure NF = 6.1 dB (kTB = -174 + 10*log10(BW) dBm): DL noise BW = 6.90 MHz -> kTB+NF = -105.6 + 6.1 = -99.5 dBm; UL noise BW = 25 SC x 37.5 kHz = 0.9375 MHz -> kTB+NF = -114.3 + 6.1 = -108.2 dBm. Note: +17.0 dBm ERP corresponds to +19.15 dBm EIRP (~82 mW, +2.15 dB over ERP); the OFDMA PSD gain row is removed from UL so the narrowed 25-SC noise bandwidth is not double-counted:
+
+[width="100%",cols="25%,25%,25%,25%",options="header",]
+|===
+|*Parameter* |*DL (17 dBm ERP / 19.15 dBm EIRP)* |*DL (13 dBm EIRP cap)* |*UL (11 dBm ERP / 13.15 dBm EIRP)*
+|TX Output |+17.0 dBm ERP (+19.15 EIRP) |+13.0 dBm EIRP |+11.0 dBm ERP (+13.15 EIRP)
+|Path Loss (50 m) + Body Fade |-77.7 dB (-62.7 - 15.0) |-77.7 dB |-77.7 dB
+|RX Diversity Gain |+1.5 dB (D=1 switched div) |+1.5 dB |+4.5 dB (2x2 MRC)
+|RX Power at Port |-59.2 dBm |-63.2 dBm |-62.2 dBm (11 - 62.7 - 15 + 4.5)
+|Thermal Noise (kTB + NF, NF=6.1 dB) |-99.5 dBm (6.90 MHz) |-99.5 dBm (6.90 MHz) |-108.2 dBm (25 SC = 0.9375 MHz)
+|SNR |40.3 dB |36.3 dB |46.0 dB
+|Required SNR (10^-7 frame loss) |+22.0 dB (16-QAM R=3/4) |+22.0 dB (16-QAM R=3/4) |+12.5 dB (QPSK R=3/4)
+|Link Margin |+18.3 dB (D1 gate) |+14.3 dB |+33.5 dB
+|===
+
+=== 11.3 Regulatory & margin notes
+
+Uplink margin is +33.5 dB (46.0 dB SNR vs. 12.5 dB required), confirming high UL robustness without double-counting PSD gain. Because +17 dBm ERP equals +19.15 dBm EIRP (~82 mW), a 13 dBm EIRP cap is a 6.15 dB reduction relative to +19.15 dBm EIRP (+17 dBm ERP), leaving +14.3 dB margin on DL before D1 coding gain.
+
+== 12–15. Power control, timing advance, rotation, and coexistence
+
+UL closed-loop power control (1 dB step, 30 dB range, -55 dBm target, slew >= 20 dB/s per D4) and timing advance (1-sample = 104 ns resolution, 2*t_prop advance in FPGA TX buffer) operate per v6.2.2-B/D. Coexistence gating (mesh_tx_enable derived from tdd_phase[3:0]) restricts 2.4 GHz TX strictly to UHF-idle intervals.
+
+== 16–17. Open decisions and M1/M2/M3 pass criteria
+
+Gate M1 Mandatory Bijectivity & Allocation Pass Criteria (adopted verbatim):
+
+* Every data SC assigned once per symbol: 4 clusters of 4 SC/pair/sym at 10 pairs (160 data SCs); 5 clusters of 4 SC/pair/sym at 8 pairs; 5 slots of 5 data SC/mic/sym on UL (150 data SCs + 30 guard SCs).
+* No DL data cluster contains any of the 14 pilot SCs or 10 control SCs.
+* Minimum inter-cluster center separation >= 1.5 MHz on DL (1.5375 MHz achieved; 9-cluster gap = 36 data SCs = 41 bins) and >= 1.1 MHz on UL (1.125–1.35 MHz achieved).
+* Narrowband-interferer sweep: for a <=1-cluster-wide (150 kHz) interferer, erased SC fraction per pair <= 1/32 (3.125%) per frame on DL.
+* Rotation completeness: across 10 consecutive symbols (1.25 frames), every pair visits all 10 clusters per group on DL; 6 UL symbols on UL.
+* Exhaustive Bijectivity Test: enumerate all (p, n) and (m, u) across 100 frames and verify 1-to-1 coverage of every data SC per symbol.
