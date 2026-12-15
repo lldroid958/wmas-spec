@@ -1,0 +1,90 @@
+# Arithmetic reconciliation: every derived number in the spec is asserted here.
+# expr is evaluated over the flat parameter namespace (see tools/params.py).
+# A numeric result is compared to `expect` (abs tolerance `tol`, default 0); a boolean expr must be True.
+# `known_issue` downgrades a failure to a warning and keeps it visible in CI output.
+checks:
+  # ---- PHY framing --------------------------------------------------------
+  - {id: PHY-01, expr: "fft_n + cp_samples", expect: 276, ref: sym_samples}
+  - {id: PHY-02, expr: "sym_samples / f_s * 1e6", expect: 28.75, tol: 1e-9}
+  - {id: PHY-03, expr: "guard_samples / f_s * 1e6", expect: 34.375, tol: 1e-9}
+  - {id: PHY-04, expr: "(n_sym_dl_sync + n_sym_dl_data + n_sym_ul_sync + n_sym_ul_data) * sym_samples + 2 * guard_samples", expect: 4800}
+  - {id: PHY-05, expr: "superframe_samples / f_s * 1e6", expect: 500.0, tol: 1e-9}
+  - {id: PHY-06, expr: "f_s / scs", expect: 256, tol: 1e-9}
+  - {id: PHY-07, expr: "f_s / audio_fs_hz", expect: 200, tol: 1e-9}
+  - {id: PHY-08, expr: "(n_sym_dl_sync + n_sym_dl_data) * sym_period_us", expect: 258.75, tol: 1e-9}
+  - {id: PHY-09, expr: "(n_sym_ul_sync + n_sym_ul_data) * sym_period_us", expect: 172.50, tol: 1e-9}
+  - {id: PHY-10, expr: "active_sc_dl - pilots_dl", expect: 170}
+  - {id: PHY-11, expr: "non_pilot_sc_dl - control_sc", expect: 160}
+  - {id: PHY-12, expr: "data_sc_dl / cluster_size_dl", expect: 40}
+  - {id: PHY-13, expr: "n_pairs_nominal * clusters_per_pair_10", expect: 40}
+  - {id: PHY-14, expr: "n_pairs_fallback * clusters_per_pair_8", expect: 40}
+  - {id: PHY-15, expr: "active_sc_dl * scs / 1e6", expect: 6.90, tol: 1e-9}
+  - {id: PHY-16, expr: "ul_slots * (ul_slot_data_sc + ul_slot_guard_sc)", expect: 180}
+  - {id: PHY-17, expr: "ul_active_bins / ul_comb", expect: 30, tol: 1e-9}
+  - {id: PHY-18, expr: "ul_comb * scs", expect: 225000}
+  # ---- DL payload ---------------------------------------------------------
+  - {id: BIT-01, expr: "sum(mode0_mid_bits) + sum(mode0_side_bits)", expect: 53}
+  - {id: BIT-02, expr: "53 * samples_per_frame + 2 * bfp_exp_bits", expect: 326, ref: dl_audio_bits_total}
+  - {id: BIT-03, expr: "hdr_mode_bits + hdr_anchor_bits + hdr_crc_bits", expect: 30}
+  - {id: BIT-04, expr: "n_bands * band_crc_bits", expect: 16}
+  - {id: BIT-05, expr: "30 + 16 + tail_bits", expect: 52}
+  - {id: BIT-06, expr: "dl_audio_bits_total + 52", expect: 378, ref: dl_required_bits_total}
+  - {id: BIT-07, expr: "n_sym_dl_data * clusters_per_pair_10 * cluster_size_dl", expect: 128}
+  - {id: BIT-08, expr: "floor(128 * bits_per_sym_16qam * rate_r34)", expect: 384, ref: dl_info_bits_10pair_r34}
+  - {id: BIT-09, expr: "dl_info_bits_10pair_r34 - dl_required_bits_total", expect: 6, ref: dl_spare_10pair_r34}
+  - {id: BIT-10, expr: "n_sym_dl_data * clusters_per_pair_8 * cluster_size_dl", expect: 160}
+  - {id: BIT-11, expr: "floor(160 * bits_per_sym_16qam * rate_r23)", expect: 426, ref: dl_info_bits_8pair_r23}
+  - {id: BIT-12, expr: "dl_info_bits_8pair_r23 - dl_required_bits_total", expect: 48, ref: dl_spare_8pair_r23}
+  - {id: BIT-13, expr: "floor(160 * bits_per_sym_16qam * rate_r34)", expect: 480, ref: dl_info_bits_8pair_r34}
+  - {id: BIT-14, expr: "dl_info_bits_8pair_r34 - dl_required_bits_total", expect: 102, ref: dl_spare_8pair_r34}
+  - {id: BIT-15, expr: "floor(128 * bits_per_sym_16qam * rate_r23) - dl_required_bits_total", expect: -37, ref: dl_shortfall_10pair_r23}
+  # ---- UL payload ---------------------------------------------------------
+  - {id: BIT-20, expr: "sum(ul_bits_per_sample) * samples_per_frame", expect: 144, ref: ul_audio_bits_total}
+  - {id: BIT-21, expr: "ul_exp_anchor_bits + ul_crc_bits + ul_audio_bits_total + tail_bits", expect: 174, ref: ul_required_bits_total}
+  - {id: BIT-22, expr: "ul_slot_data_sc * 5 * n_sym_ul_data", expect: 125}
+  - {id: BIT-23, expr: "floor(125 * bits_per_sym_qpsk * rate_r34)", expect: 187, ref: ul_info_bits_r34}
+  - {id: BIT-24, expr: "ul_info_bits_r34 - ul_required_bits_total", expect: 13, ref: ul_spare_bits}
+  # ---- Band 0 BFP ---------------------------------------------------------
+  - {id: BFP-01, expr: "e_b_max - e_b_min + 1", expect: 16}
+  - {id: BFP-02, expr: "2 ** e_b_bits", expect: 16}
+  - {id: BFP-03, expr: "ms_peak_log2 - scale_offset", expect: 15, ref: "e_b=0 maps 2^24 -> 2^15"}
+  - {id: BFP-04, expr: "abs(e_b_max * 20 * log10(2) - tracking_range_db) < 0.5", expect: true}
+  - {id: BFP-05, expr: "abs(20 * log10(2 ** pcm_bits) - sqnr_sine_peak_db) < 0.05", expect: true}
+  - {id: BFP-06, expr: "abs((sqnr_sine_peak_db - sine_crest_db) - sqnr_sine_rms_db) < 0.05", expect: true}
+  - {id: BFP-07, expr: "sqnr_sine_peak_db >= sqnr_requirement_db", expect: true}
+  # ---- Latency ------------------------------------------------------------
+  - {id: LAT-01, expr: "stage_dante_in_spec + stage_framing_spec + stage_decode_spec + stage_elastic_spec + stage_out_iem_spec", expect: 2.82, tol: 5e-4, ref: total_iem_spec}
+  - {id: LAT-02, expr: "stage_dante_in_fast + stage_framing_fast + stage_decode_fast + stage_elastic_fast + stage_out_iem_fast", expect: 2.16, tol: 5e-4, ref: total_iem_fast}
+  - {id: LAT-03, expr: "framing_delay_ms + cmfb_delay_ms", expect: 1.458, tol: 5e-4}
+  - {id: LAT-04, expr: "dl_airtime_ms + enc_spec + dec_spec", expect: 0.730, tol: 5e-4}
+  - {id: LAT-05, expr: "dl_airtime_ms + enc_fast + dec_fast + cdc_fifo_fast", expect: 0.290, tol: 5e-4}
+  - {id: LAT-06, expr: "n_sym_dl_data * sym_period_us / 1000", expect: 0.230, tol: 5e-4}
+  - {id: LAT-07, expr: "limit_ms - total_iem_spec", expect: 0.18, tol: 5e-4}
+  - {id: LAT-08, expr: "limit_ms - total_iem_fast", expect: 0.84, tol: 5e-4}
+  - {id: LAT-09, expr: "total_iem_fast + asrc_penalty", expect: 2.66, tol: 5e-4, ref: free_iem_fast_005}
+  - {id: LAT-10, expr: "total_iem_fast - stage_elastic_fast + stage_elastic_spec", expect: 2.37, tol: 5e-4, ref: phase_iem_fast_026}
+  - {id: LAT-11, expr: "phase_iem_fast_026 + asrc_penalty", expect: 2.87, tol: 5e-4, ref: free_iem_fast_026}
+  - {id: LAT-12, expr: "total_iem_spec + asrc_penalty", expect: 3.32, tol: 5e-4, ref: free_iem_spec_026}
+  - {id: LAT-13, expr: "total_iem_fast - stage_out_iem_fast + stage_out_mic_fast", expect: 2.01, tol: 5e-4, ref: total_mic_fast}
+  - {id: LAT-14, expr: "total_mic_fast + asrc_penalty", expect: 2.51, tol: 5e-4, ref: free_mic_fast_005}
+  - {id: LAT-15, expr: "total_mic_spec + asrc_penalty", expect: 3.17, tol: 5e-4, ref: free_mic_spec_026}
+  - id: LAT-16
+    expr: "total_mic_spec - (total_iem_spec - stage_out_iem_spec) >= 0"
+    expect: true
+    known_issue: >
+      Under the same stage-equality assumption that reconciles the fast column (LAT-13),
+      the 2.67 ms spec-allowance mic total implies a mic output stage of -0.028 ms.
+      The mic stage breakdown is not printed in v6.2.2-A section 6.0; needs an ECO or a mic column.
+  # ---- Clock / reliability / RF ------------------------------------------
+  - {id: CLK-01, expr: "audio_fs_hz * pll_ratio", expect: 40000000, ref: clock_ref_hz}
+  - {id: CLK-02, expr: "clock_ppm * 1e-6 * audio_fs_hz", expect: 0.96, tol: 1e-9, ref: drift_samples_per_s}
+  - {id: CLK-03, expr: "n_iem_channels + n_mic_channels", expect: 26}
+  - {id: CLK-04, expr: "26 * frames_per_s * frame_loss_rejected", expect: 0.52, tol: 1e-9, ref: glitch_rate_rejected}
+  - {id: CLK-05, expr: "abs(1 / glitch_rate_rejected - glitch_interval_s) < 0.01", expect: true}
+  - {id: CLK-06, expr: "frames_per_s * superframe_us", expect: 1000000, tol: 1e-6}
+  - {id: RF-01, expr: "26 / tv_channel_mhz", expect: 3.25, tol: 1e-9, ref: tdd_channel_density}
+  - {id: RF-02, expr: "tdd_channel_density >= tdd_channel_density_min", expect: true}
+  - {id: RF-03, expr: "abs(10 ** (uhf_erp_dbm / 10) - uhf_erp_mw) < 1", expect: true}
+  - {id: RF-04, expr: "abs(uhf_erp_dbm + dipole_gain_dbi - uhf_eirp_dbm) < 0.005", expect: true}
+  - {id: RF-05, expr: "abs(10 ** (uhf_eirp_dbm / 10) - uhf_eirp_mw) < 1", expect: true}
+  - {id: RF-06, expr: "n_iem_channels == 2 * n_pairs_nominal", expect: true}
