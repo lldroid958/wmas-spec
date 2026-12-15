@@ -328,9 +328,9 @@ The mesh is never in the frame-level swap loop. Coexistence gating disables 2.4 
 |RK-6 |Latency margin if processing exceeds fast estimates |2.82 ms phase-locked spec allowance leaves 0.18 ms margin vs 3.00 ms |Fast pipeline yields 2.16 ms; M2/M3 confirms |v6.2.2-A / M3
 |RK-7 |4th harmonic of 614–620.875 MHz lands in 2.4 GHz band |Lower-band operation restricted |Gating mitigates; measured in M3 |M3
 |RK-8 |Dante PTP <-> 40 MHz TDD clock domain mismatch; free-running ASRC exceeds 3.0 ms |Buffer slip every 2.5–13 s or >3.0 ms latency |Single clock master (Option A/B) mandated in §6.1 |v6.2.2-A / M3 / M4
-|RK-9 |ADPCM predictor drift or pole instability under burst erasures or transients (`v6.3-REV1` §8.2 RK-4) |Bands 1–3 divergence |Stability-triangle clamp and zero-on-relock verified in M1-COD-2; M2 RTL and GAP-7 (`M_b(q)`/`Delta_min`) pending |v6.3-REV1-C / M2
+|RK-9 |ADPCM predictor drift or pole instability under burst erasures or transients (`v6.3-REV1` §8.2 RK-4) |Bands 1–3 divergence |Stability-triangle clamp, zero-on-relock, and Jayant tables (`GAP-7`) verified; M2 RTL and ADPCM dither amplitude (`GAP-9`) pending |v6.3-REV1-C / M2
 |RK-10 |Uplink Symbol 9 comb-6 inter-carrier interference under residual mic CFO (`v6.3-REV1` §8.2 RK-5) |UL channel estimation degradation |CLOSED (M1 Verified): mandatory DCXO pre-lock and unwrapped comb-6 interpolation verified in UL-SYNC-COMB6 |v6.3-REV1-B
-|RK-11 |Fixed-point quantization or cycle-latency drift between Python reference and FPGA RTL (`v6.3-REV1` §8.2 RK-6) |RTL mismatch vs. M1 baseline |ACTIVE — M2 GATE: bit-accurate RTL testbenches required in M2 (`GAP-3` and `GAP-7` must close prior to M2 freeze) |v6.3-REV1-E / M2
+|RK-11 |Fixed-point quantization or cycle-latency drift between Python reference and FPGA RTL (`v6.3-REV1` §8.2 RK-6) |RTL mismatch vs. M1 baseline |ACTIVE — M2 GATE: bit-accurate RTL testbenches required in M2 (`GAP-3` dither PRNG and `GAP-9` ADPCM dither amplitude must close prior to M2 freeze) |v6.3-REV1-E / M2
 |RK-12 |Venue multipath coherence bandwidth (B_c < 150 kHz) or adjacent-channel RF coexistence (`v6.3-REV1` §8.2 RK-8) |Cluster flatness / coex failure |ACTIVE — M2/M3 GATE: `tdd_phase[3:0]` coex interface in M2 (`M2-COEX-1`); venue B_c sounding in M3 (D2) |v6.3-REV1-B / M2-M3
 |===
 

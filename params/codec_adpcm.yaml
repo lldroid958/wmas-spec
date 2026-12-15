@@ -10,3 +10,4 @@ adpcm_relock_full_samples:  {value: 516,  unit: samples, spec: "v6.3 §7.3 / M1-
 d5_q1_threshold:            {value: 0.90, unit: quality, spec: "A §11 D5 / v6.3 §7.4"}
 d5_q2_threshold:            {value: 0.80, unit: quality, spec: "A §11 D5 / v6.3 §7.4"}
 d5_q3_threshold:            {value: 0.60, unit: quality, spec: "A §11 D5 / v6.3 §7.4"}
+cmfb_npr_error_max_db:      {value: -80,  unit: dB,      spec: "E §2 M2-COD-1 (L=48 CMFB NPR error < -80 dB)"}

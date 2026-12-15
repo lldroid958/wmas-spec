@@ -1,4 +1,4 @@
-Status: Freeze candidate for Milestone M2 FPGA RTL (WMAS-SPEC-v6.3-REV1; M1 gates verified per WMAS-RPT-M1-FULL-001-REV1; formal freeze requires closing GAP-3/GAP-7 and creating freeze/manifest-<tag>.json + signed annotated tag)
+Status: Freeze candidate for Milestone M2 FPGA RTL (WMAS-SPEC-v6.3-REV1; M1 gates verified per WMAS-RPT-M1-FULL-001-REV1; formal freeze requires closing GAP-3/GAP-9 and creating freeze/manifest-<tag>.json + signed annotated tag)
 
 Supersedes: v6.2.2, patch v6.2.3, initial v6.3 draft, v6.2.1, v6.2, and v6.1-A through v6.1-E
 

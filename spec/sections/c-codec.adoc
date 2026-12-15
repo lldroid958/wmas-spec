@@ -1,6 +1,6 @@
 = v6.3-REV1-C — Codec Specification
 
-Document: v6.3-REV1-C Codec Specification (updated from v6.2.2-C by ECO v6.3-rev1) | Status: Freeze candidate for Milestone M2 FPGA RTL (pending GAP-3/GAP-7 closure and signed freeze tag); D5 threshold logic closed (subjective listening deferred to M2/M3) | Parent: WMAS-SPEC-v6.3-REV1 | Supersedes: v6.2.2-C, v6.2.1-C
+Document: v6.3-REV1-C Codec Specification (updated from v6.2.2-C by ECO v6.3-rev1) | Status: Freeze candidate for Milestone M2 FPGA RTL (GAP-7 closed; GAP-3 dither PRNG/seed and GAP-9 ADPCM dither amplitude pending before signed freeze tag); D5 threshold logic closed (subjective listening deferred to M2/M3) | Parent: WMAS-SPEC-v6.3-REV1 | Supersedes: v6.2.2-C, v6.2.1-C
 
 == 1–4. Signal flow, Joint M/S transform, and L=48 NPR CMFB
 
@@ -38,12 +38,18 @@ Band 0 Mid and Side streams use stateless Block-Floating-Point PCM per 6-sample 
 Bands 1, 2, and 3 use 2nd-order backward-adaptive ADPCM with decoder-identical state updates:
 
 * Prediction: s_tilde_b[n] = a_\{1,b} * s_hat_b[n-1] + a_\{2,b} * s_hat_b[n-2]
-* Residual & Dither: r_b[n] = x_b[n] - s_tilde_b[n]; r'_b[n] = r_b[n] + d_1 - d_2
+* Residual & Dither (`GAP-9`): r_b[n] = x_b[n] - s_tilde_b[n]; r'_b[n] = r_b[n] + d_1 - d_2 (note: `m1_codec_sim.py` applies half-LSB `+-0.5 * Delta_b[n]` TPDF dither rather than full-LSB `+-1.0 * Delta_b[n]`; human decision required prior to M2 freeze).
 * Quantize & Reconstruct: q_b[n] = clamp(round(r'_b[n] / Delta_b[n]), -2^\{B_b-1}, 2^\{B_b-1}-1); r_hat_b[n] = q_b[n] * Delta_b[n]
 * Leak-Free State Update (alpha = 1): s_hat_b[n] = s_tilde_b[n] + r_hat_b[n] (no 31/32 leak factor).
-* Step-Size Adaptation & Bound: Delta_b[n+1] = clamp(Delta_b[n] * M_b(q_b[n]), Delta_min, Delta_max), with Delta_max = 2^\{24 - B_b + 1} LSB (so Delta_max * 2^\{B_b - 1} = 2^\{24} full-scale across bands: e.g., B=10 -> Delta_max = 2^15 = 32,768; B=6 -> 2^19 = 524,288; B=3 -> 2^22 = 4,194,304). Note (`GAP-7`): `M_b(q_b[n])` and `Delta_min` SHALL be tabulated before Bands 1–3 ADPCM can be frozen for bit-exact M2 RTL sign-off.
-* Decoder-Identical Sign-Sign LMS Update: a_\{1,b} <- a_\{1,b} + (1/1024)*sign(q_b[n])*sign(s_hat_b[n-1]); a_\{2,b} <- a_\{2,b} + (1/2048)*sign(q_b[n])*sign(s_hat_b[n-2]) (using reconstructed q_b[n] rather than encoder-only r_b[n] so encoder and decoder predictors stay locked).
-* Stability-Triangle Clamping: After LMS update, clamp a_\{2,b} in [-0.75, +0.75] and a_\{1,b} in [-(1 - a_\{2,b} - 0.05), +(1 - a_\{2,b} - 0.05)].
+* Step-Size Adaptation & Bound (`GAP-7` closed): Delta_b[n+1] = clamp(Delta_b[n] * M_b(q_b[n]), {p_adpcm_delta_min}, Delta_max), with Delta_min = {p_adpcm_delta_min} LSB and Delta_max = 2^\{24 - B_b + 1} LSB (so Delta_max * 2^\{B_b - 1} = 2^\{24} full-scale across bands: e.g., B=10 -> Delta_max = 2^15 = 32,768; B=6 -> 2^19 = 524,288; B=3 -> 2^22 = 4,194,304).
+* Jayant Step-Size Multipliers `M_b(q)` (`GAP-7` closed):
+** For B_b = 1 (indexed by |q| in \{0, 1}): `[{p_adpcm_jayant_b1}]`.
+** For B_b = 2 (indexed by |q| in \{0, 1, 2}): `[{p_adpcm_jayant_b2}]`.
+** For B_b = 3 (indexed by |q| in \{0..3}): `[{p_adpcm_jayant_b3}]`.
+** For B_b = 4 (indexed by |q| in \{0..7}): `[{p_adpcm_jayant_b4}]`.
+** For B_b > 4, let `ell = min(63, floor(log2(|q| + 1)))`: `ell = 0 -> 0.95`, `ell = 1 -> 0.98`, `ell in 2..3 -> 1.02`, `ell in 4..7 -> 1.05`, `ell in 8..15 -> 1.10`, `ell in 16..63 -> 1.15`.
+* Decoder-Identical Sign-Sign LMS Update: a_\{1,b} <- a_\{1,b} + (1/{p_adpcm_lms_a1_step_denom})*sign(q_b[n])*sign(s_hat_b[n-1]); a_\{2,b} <- a_\{2,b} + (1/{p_adpcm_lms_a2_step_denom})*sign(q_b[n])*sign(s_hat_b[n-2]) (using reconstructed q_b[n] rather than encoder-only r_b[n] so encoder and decoder predictors stay locked).
+* Stability-Triangle Clamping: After LMS update, clamp a_\{2,b} in [-{p_adpcm_a2_max}, +{p_adpcm_a2_max}] and a_\{1,b} in [-(1 - a_\{2,b} - {p_adpcm_a1_margin}), +(1 - a_\{2,b} - {p_adpcm_a1_margin})].
 
 === 5.3 Relock and resync transient specification
 

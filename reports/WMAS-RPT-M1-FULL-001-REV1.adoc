@@ -132,7 +132,9 @@ The base station receiver estimates each mic's frequency-domain channel `H_m[k]`
 
 === 5.1 4-Band Subband Architecture & Mode 00 Bit Allocation
 
-The WMAS audio codec processes 48 kHz, 24-bit signed PCM audio (`[-2^23, +2^23 - 1]`), decomposing each `0.50 ms` superframe (24 PCM samples/channel) into four critically sampled 6 kHz subbands at 12 kHz (6 subband samples/frame/band):
+The WMAS audio codec processes 48 kHz, 24-bit signed PCM audio (`[-2^23, +2^23 - 1]`), decomposing each `0.50 ms` superframe (24 PCM samples/channel) into four 6 kHz subbands at 12 kHz (6 subband samples/frame/band):
+
+NOTE: In `m1_codec_sim.py`, `M1-COD-1` quantizes the raw 48 kHz input directly via L/R->M/S->BFP without passing through the filterbank, and `M1-COD-2` uses a prototype block-DCT 4-band splitter (`24-point DCT` / `6-point IDCT`) rather than the `L=48` NPR CMFB (`0.979 ms` group delay). Bit-accurate `L=48` CMFB filterbank verification (`0.979 ms` group delay, NPR error `< -80 dB`) is explicitly gated in `M2-COD-1`.
 
 * Band 0 (0-6 kHz): Mid/Side (`M = L + R`, `S = L - R` in 25-bit signed domain `[-2^24, +2^24 - 1]`) stateless Block Floating Point (BFP) PCM with a shared per-frame 4-bit unsigned exponent `e_b in {0..15}` per channel (8 bits/frame/pair) and post-scaling 1-LSB (16-bit quantizer) TPDF dither.
 * Bands 1-3 (6-12 kHz, 12-18 kHz, 18-24 kHz): 2nd-order backward-adaptive ADPCM with `alpha = 1` leak-free state integration, decoder-identical `sign(q_b[n]) * sign(s_hat_b[n-k])` LMS coefficient adaptation, `Delta_max = 2^(24 - B + 1)` step ceiling, stability-triangle coefficient clamping, and zero-on-relock reset.
@@ -168,6 +170,7 @@ Bands 1-3 were verified under both a nominal wideband multi-tone signal (1 kHz, 
 
 * Nominal Multi-Tone & Relock Convergence: With `alpha = 1` leak-free accumulation and forced relock at Frame 20 (zeroing predictor taps `(a1, a2) = (0, 0)`, history states `s_hat[-1] = s_hat[-2] = 0`, and anchoring step size `Delta`), Band 1 Mid (10-bit) achieved `0.0218` normalized MSE over the initial 5 ms (60 subband samples) partial-lock window and converged to steady-state `0.0042` NMSE within 43 ms (516 subband samples).
 * Adversarial Stability-Triangle Boundary Stress Test: Applying a high-amplitude swept FM chirp (200 Hz to 5.2 kHz) plus a mid-burst step transient drove the LMS predictor updates against the causal stability boundary (`a2 in [-0.75, +0.75]`, `|a1| <= 1 - a2 - 0.05`). The clamping logic engaged `242 times` (all at the `|a2| = +-0.75` boundary; `max |a1| = 0.7730` occurred at `a2 = -0.75`, where the `|a1|` boundary is `1.70` — `a1` never hit its clamp) with zero pole escape or limit-cycle oscillation.
+* Note on ADPCM Dither & Filterbank Scope: `m1_codec_sim.py` uses `split_4_subbands_framewise` (block 24-pt DCT / 6-pt IDCT prototype, not the `L=48` CMFB) and scales `tpdf_1lsb` by `0.5 * Delta` (`+-0.5 * Delta` vs. `+-1.0 * Delta` in `c-codec.adoc` §5.2; see `GAP-9`). Also note `float_to_q14_hex(0.95)` returns `0x3CCD` (`round(0.95 * 16384) = 15565`; the `0x3CCC` docstring in `m1_codec_sim.py` is from an earlier truncating version).
 
 === 5.4 M1-COD-3: D5 Partial Decode Gating & Objective Erasure Comparison
 

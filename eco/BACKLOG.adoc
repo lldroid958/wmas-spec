@@ -30,10 +30,14 @@ See tools/derive_check.py check LAT-16.
 B §12-15, C §1-4 and §8-12, D §1-10 and E are summaries that defer to v6.0 to v6.2.1 documents not in this repository.
 Import those baselines as earlier commits, or restate the normative content, before the first freeze.
 
-== GAP-7  ADPCM step-size multiplier table M_b(q) & Delta_min (M2 FREEZE BLOCKER)
-C §5.2 specifies `Delta_b[n+1] = clamp(Delta_b[n] * M_b(q_b[n]), Delta_min, Delta_max)` without tabulating `M_b(q)` or `Delta_min` (absent from `v6.2.2`, `WMAS-SPEC-v6.3-REV1`, and `WMAS-RPT-M1-FULL-001-REV1`).
-Required from `m1_codec_sim.py` or a dedicated ECO before Bands 1–3 ADPCM can be implemented bit-exactly in `reference/wmas_ref/` and frozen for M2 FPGA RTL.
+== GAP-7  ADPCM step-size multiplier table M_b(q) & Delta_min (CLOSED by ECO v6.3-rev1)
+C §5.2 previously specified `Delta_b[n+1] = clamp(Delta_b[n] * M_b(q_b[n]), Delta_min, Delta_max)` without tabulating `M_b(q)` or `Delta_min`.
+Imported from `m1_codec_sim.py` (`Delta_min = 1.0`, Jayant tables for `B = 1..4` and `B > 4` via `ell = min(63, floor(log2(|q| + 1)))`) into `params/codec_quant.yaml`, `spec/sections/c-codec.adoc` §5.2, and `reference/wmas_ref/adpcm.py`.
 
 == GAP-8  v6.3-REV1 summary PDF vs. repo discrepancies (RESOLVED in ECO v6.3-rev1)
 Three summary-PDF discrepancies were resolved in `spec/sections/a-system.adoc` §12:
 the 10 MHz RF channel (§2.1) and 5-row latency / LDPC wording (§2.2) in `WMAS-SPEC-v6.3-REV1` are marked non-normative (normative values remain `8.0` MHz `tv_channel_mhz`, `0.979 ms` `L=48` CMFB, and `K=7` convolutional), and `WMAS-SPEC-v6.3-REV1` §8.2 `RK-4..RK-8` are renumbered to `RK-9..RK-12`.
+
+== GAP-9  Bands 1–3 ADPCM dither amplitude (+-1.0 Delta vs. +-0.5 Delta) (M2 FREEZE BLOCKER)
+C §5.2 writes `r'_b[n] = r_b[n] + d_1 - d_2` (+-1.0 Delta in quantizer LSB units), whereas `m1_codec_sim.py` computes `tpdf_1lsb(rng, 1)[0] * delta * 0.5` (+-0.5 Delta).
+Human decision required prior to M2 freeze: confirm whether normative ADPCM dither is `+-1.0 Delta` (update `m1_codec_sim.py`) or `+-0.5 Delta` (document `+-0.5 Delta` in `spec/sections/c-codec.adoc` §5.2).

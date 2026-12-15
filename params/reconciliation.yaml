@@ -76,6 +76,11 @@ checks:
   # ---- Bands 1-3 ADPCM ---------------------------------------------------
   - {id: ADPCM-01, expr: "adpcm_relock_partial_samples / adpcm_subband_rate_khz", expect: 5, ref: adpcm_relock_partial_ms}
   - {id: ADPCM-02, expr: "adpcm_relock_full_samples / adpcm_subband_rate_khz", expect: 43, ref: adpcm_relock_full_ms}
+  - {id: ADPCM-03, expr: "adpcm_jayant_b1[0] < 1.0 and adpcm_jayant_b1[1] > 1.0", expect: true}
+  - {id: ADPCM-04, expr: "adpcm_jayant_b2[0] < 1.0 and adpcm_jayant_b2[1] == 1.0 and adpcm_jayant_b2[2] > 1.0", expect: true}
+  - {id: ADPCM-05, expr: "adpcm_jayant_b3[0] < 1.0 and adpcm_jayant_b3[3] > 1.0", expect: true}
+  - {id: ADPCM-06, expr: "adpcm_jayant_b4[0] < 1.0 and adpcm_jayant_b4[7] > 1.0", expect: true}
+  - {id: ADPCM-07, expr: "adpcm_delta_min >= 1.0", expect: true}
   # ---- Latency ------------------------------------------------------------
   - {id: LAT-01, expr: "stage_dante_in_spec + stage_framing_spec + stage_decode_spec + stage_elastic_spec + stage_out_iem_spec", expect: 2.82, tol: 5e-4, ref: total_iem_spec}
   - {id: LAT-02, expr: "stage_dante_in_fast + stage_framing_fast + stage_decode_fast + stage_elastic_fast + stage_out_iem_fast", expect: 2.16, tol: 5e-4, ref: total_iem_fast}
