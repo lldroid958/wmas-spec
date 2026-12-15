@@ -1,0 +1,4 @@
+signal,crest_db,peak_to_noise_db,vs_rms_db_min,vs_rms_db_max,role,spec
+full_scale_1khz_sine,3,96.3,93.3,93.3,normative RQ-10 / M1-COD-1,C §4.5
+speech,12,96.3,84,84,M1 subjective,C §4.5
+music,10-15,96.3,81,86,M1 subjective,C §4.5

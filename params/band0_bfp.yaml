@@ -1,0 +1,11 @@
+# Band 0 stateless block-floating-point PCM.  Normative text: C §5.1.
+e_b_min:           {value: 0,   unit: index, spec: "C §5.1"}
+e_b_max:           {value: 15,  unit: index, spec: "C §5.1"}
+e_b_bits:          {value: 4,   unit: bits,  spec: "C §5.1"}
+scale_offset:      {value: 9,   unit: log2,  spec: "C §5.1 (scale = 2^(e_b - 9))"}
+pcm_bits:          {value: 16,  unit: bits,  spec: "C §5.1"}
+ms_peak_log2:      {value: 24,  unit: log2,  spec: "C §5.1 (|x| <= 2^24, 25-bit M/S)"}
+step_db:           {value: 6.02, unit: dB,   spec: "C §5.1"}
+tracking_range_db: {value: 90,  unit: dB,    spec: "C §5.1"}
+dither_lsb:        {value: 1,   unit: LSB,   spec: "C §5.1 (TPDF d1 - d2)"}
+level_floor_dbfs:  {value: -90, unit: dBFS,  spec: "C §5.1"}

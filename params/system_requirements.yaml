@@ -1,0 +1,21 @@
+n_iem_channels:       {value: 20,   unit: channels, spec: "A §3.1 RQ-1"}
+n_mic_channels:       {value: 6,    unit: channels, spec: "A §3.1 RQ-2"}
+frame_loss_target:    {value: 1.0e-7, unit: prob,   spec: "A §3.1 RQ-9"}
+frame_loss_rejected:  {value: 1.0e-5, unit: prob,   spec: "A §2"}
+glitch_rate_rejected: {value: 0.52, unit: 1/s,      spec: "A §2"}
+glitch_interval_s:    {value: 1.92, unit: s,        spec: "A §2"}
+sqnr_requirement_db:  {value: 95,   unit: dB,       spec: "A §3.1 RQ-10"}
+sqnr_sine_peak_db:    {value: 96.3, unit: dB,       spec: "C §4.5"}
+sqnr_sine_rms_db:     {value: 93.3, unit: dB,       spec: "C §4.5"}
+sine_crest_db:        {value: 3.0,  unit: dB,       spec: "C §4.5"}
+tdd_channel_density:  {value: 3.25, unit: ch/MHz,   spec: "A §3.3 RQ-18"}
+tdd_channel_density_min: {value: 3.0, unit: ch/MHz, spec: "A §3.3 RQ-18"}
+uhf_erp_dbm:          {value: 17,   unit: dBm,      spec: "A §3.3 RQ-15"}
+uhf_erp_mw:           {value: 50,   unit: mW,       spec: "A §3.3 RQ-15"}
+uhf_eirp_dbm:         {value: 19.15, unit: dBm,     spec: "A §3.3 RQ-15"}
+uhf_eirp_mw:          {value: 82,   unit: mW,       spec: "A §3.3 RQ-15"}
+dipole_gain_dbi:      {value: 2.15, unit: dB,       spec: "A §3.3 RQ-15 (EIRP = ERP + 2.15)"}
+uhf_low_mhz:          {value: 614.00, unit: MHz,    spec: "A §3.3 RQ-14"}
+uhf_high_mhz:         {value: 698.00, unit: MHz,    spec: "A §3.3 RQ-14"}
+ctrl_24ghz_eirp_dbm:  {value: 20,   unit: dBm,      spec: "A §3.3 RQ-16"}
+ctrl_24ghz_eirp_mw:   {value: 100,  unit: mW,       spec: "A §3.3 RQ-16"}

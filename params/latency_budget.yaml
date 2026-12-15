@@ -1,0 +1,41 @@
+# Latency budget, milliseconds.  Stage table: A §6.0.  Totals/limits: A §3.2, §6.
+limit_ms:             {value: 3.00,  unit: ms, spec: "A §3.2 RQ-11/12"}
+stage_dante_in_spec:  {value: 0.250, unit: ms, spec: "A §6.0"}
+stage_dante_in_fast:  {value: 0.200, unit: ms, spec: "A §6.0"}
+stage_framing_spec:   {value: 1.458, unit: ms, spec: "A §6.0"}
+stage_framing_fast:   {value: 1.458, unit: ms, spec: "A §6.0"}
+framing_delay_ms:     {value: 0.479, unit: ms, spec: "A §6.0"}
+cmfb_delay_ms:        {value: 0.979, unit: ms, spec: "A §6.0 (47 samples @ 48 kHz)"}
+stage_decode_spec:    {value: 0.730, unit: ms, spec: "A §6.0"}
+stage_decode_fast:    {value: 0.290, unit: ms, spec: "A §6.0"}
+dl_airtime_ms:        {value: 0.230, unit: ms, spec: "A §6.0 note"}
+enc_spec:             {value: 0.250, unit: ms, spec: "A §6.0"}
+dec_spec:             {value: 0.250, unit: ms, spec: "A §6.0"}
+enc_fast:             {value: 0.020, unit: ms, spec: "A §6.0"}
+dec_fast:             {value: 0.035, unit: ms, spec: "A §6.0"}
+cdc_fifo_fast:        {value: 0.005, unit: ms, spec: "A §6.0"}
+stage_elastic_spec:   {value: 0.260, unit: ms, spec: "A §6.0"}
+stage_elastic_fast:   {value: 0.050, unit: ms, spec: "A §6.0"}
+stage_out_iem_spec:   {value: 0.122, unit: ms, spec: "A §6.0"}
+stage_out_iem_fast:   {value: 0.162, unit: ms, spec: "A §6.0"}
+stage_out_mic_fast:   {value: 0.012, unit: ms, spec: "A §6.0"}
+total_iem_spec:       {value: 2.82,  unit: ms, spec: "A §6.0"}
+total_iem_fast:       {value: 2.16,  unit: ms, spec: "A §6.0"}
+total_mic_spec:       {value: 2.67,  unit: ms, spec: "A §6.0"}
+total_mic_fast:       {value: 2.01,  unit: ms, spec: "A §6.0"}
+asrc_penalty:         {value: 0.50,  unit: ms, spec: "A §6.1 Option C"}
+free_iem_fast_005:    {value: 2.66,  unit: ms, spec: "A §6.0"}
+free_iem_fast_026:    {value: 2.87,  unit: ms, spec: "A §6.0"}
+free_iem_spec_026:    {value: 3.32,  unit: ms, spec: "A §6.0"}
+phase_iem_fast_026:   {value: 2.37,  unit: ms, spec: "A §6.0"}
+free_mic_fast_005:    {value: 2.51,  unit: ms, spec: "A §6.0"}
+free_mic_spec_026:    {value: 3.17,  unit: ms, spec: "A §6.0"}
+microfade_min_ms:     {value: 1.0,   unit: ms, spec: "A §7 Regime 2"}
+microfade_max_ms:     {value: 1.5,   unit: ms, spec: "A §7 Regime 2"}
+emergency_mute_min_ms: {value: 2.0,  unit: ms, spec: "A §7 Regime 3"}
+emergency_mute_max_ms: {value: 5.0,  unit: ms, spec: "A §7 Regime 3"}
+clock_ref_hz:         {value: 40000000, unit: Hz, spec: "A §6.1"}
+audio_fs_hz:          {value: 48000,    unit: Hz, spec: "A §3.1 RQ-3"}
+pll_ratio:            {value: "2500/3", unit: ratio, spec: "A §6.1 Option B"}
+clock_ppm:            {value: 20,       unit: ppm, spec: "A §6.1"}
+drift_samples_per_s:  {value: 0.96,     unit: samples/s, spec: "A §6.1"}

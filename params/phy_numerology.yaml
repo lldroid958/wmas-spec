@@ -1,0 +1,45 @@
+# PHY numerology and allocation.  Source of truth for numbers; prose references these.
+# Each entry: value, unit, spec (where the normative sentence lives).
+f_s:               {value: 9600000, unit: Hz,    spec: "B §2"}
+fft_n:             {value: 256,     unit: bins,  spec: "B §2"}
+scs:               {value: 37500,   unit: Hz,    spec: "B §2"}
+cp_samples:        {value: 20,      unit: samples, spec: "B §2"}
+sym_samples:       {value: 276,     unit: samples, spec: "B §2"}
+sym_period_us:     {value: 28.75,   unit: us,    spec: "B §2"}
+superframe_us:     {value: 500.00,  unit: us,    spec: "A §5, B §2"}
+superframe_samples: {value: 4800,   unit: samples, spec: "B §2"}
+guard_us:          {value: 34.375,  unit: us,    spec: "A §5, B §2"}
+guard_samples:     {value: 330,     unit: samples, spec: "B §2"}
+dl_slot_us:        {value: 258.75,  unit: us,    spec: "A §4.1"}
+ul_slot_us:        {value: 172.50,  unit: us,    spec: "A §4.1"}
+n_sym_dl_sync:     {value: 1,       unit: symbols, spec: "B §3"}
+n_sym_dl_data:     {value: 8,       unit: symbols, spec: "B §3"}
+n_sym_ul_sync:     {value: 1,       unit: symbols, spec: "B §3"}
+n_sym_ul_data:     {value: 5,       unit: symbols, spec: "B §3"}
+active_sc_dl:      {value: 184,     unit: SC,    spec: "B §2"}
+pilots_dl:         {value: 14,      unit: SC,    spec: "B §5.1"}
+non_pilot_sc_dl:   {value: 170,     unit: SC,    spec: "B §5.1"}
+control_sc:        {value: 10,      unit: SC,    spec: "B §5.1"}
+data_sc_dl:        {value: 160,     unit: SC,    spec: "B §5.1"}
+cluster_size_dl:   {value: 4,       unit: SC,    spec: "B §5.1 (D2)"}
+clusters_dl:       {value: 40,      unit: clusters, spec: "B §5.1"}
+clusters_per_pair_10: {value: 4,    unit: clusters/pair/sym, spec: "B §5.1"}
+clusters_per_pair_8:  {value: 5,    unit: clusters/pair/sym, spec: "B §5.1"}
+occupied_bw_mhz:   {value: 6.90,    unit: MHz,   spec: "A §3.1 RQ-4"}
+tv_channel_mhz:    {value: 8.0,     unit: MHz,   spec: "A §3.1 RQ-4"}
+zc_len:            {value: 90,      unit: samples, spec: "B §4.1"}
+zc_roots:          {value: [7, 13], unit: index, spec: "B §4.1"}
+ul_active_bins:    {value: 180,     unit: bins,  spec: "B §2"}
+ul_slots:          {value: 30,      unit: slots, spec: "B §6.1 (D2)"}
+ul_slot_data_sc:   {value: 5,       unit: SC,    spec: "B §6.1"}
+ul_slot_guard_sc:  {value: 1,       unit: SC,    spec: "B §6.1"}
+ul_comb:           {value: 6,       unit: bins,  spec: "B §4.2"}
+n_mics:            {value: 6,       unit: channels, spec: "A §3.1 RQ-2"}
+n_pairs_nominal:   {value: 10,      unit: pairs, spec: "A §3.1 RQ-1"}
+n_pairs_fallback:  {value: 8,       unit: pairs, spec: "A §3.1 RQ-1 (D1)"}
+bits_per_sym_16qam: {value: 4,      unit: bits/SC, spec: "B §8"}
+bits_per_sym_qpsk:  {value: 2,      unit: bits/SC, spec: "B §9"}
+rate_r34:          {value: "3/4",   unit: ratio, spec: "B §8, §9"}
+rate_r23:          {value: "2/3",   unit: ratio, spec: "B §8 (D1 fallback)"}
+turnaround_relock_us: {value: 25,   unit: us,    spec: "A §5"}
+frames_per_s:      {value: 2000,    unit: 1/s,   spec: "A §2"}
