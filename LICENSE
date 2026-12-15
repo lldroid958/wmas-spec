@@ -1,0 +1,21 @@
+License & Commercial Use
+
+This project is dual-licensed:
+1. Non-Commercial & Research Use (PolyForm Noncommercial 1.0.0)
+You are free to view, clone, modify, and run this software—including the WMAS PHY/MAC parameters, DSP algorithms, audio codec implementation, and radio SDK configurations—for personal, educational, or academic research purposes under the terms of the PolyForm Noncommercial License 1.0.0 (see LICENSE).
+2. Commercial & OEM Use (Paid License Required)
+Any commercial use requires a separate written commercial license from the copyright holder prior to use. This includes, without limitation:
+	• Integrating any part of this codebase, parameters, or algorithms into commercial wireless microphone, IEM, or RF hardware/software products.
+	• Internal corporate R&D, prototyping, or product evaluation at a commercial entity.
+	• Providing commercial engineering, consulting, or integration services using this repository.
+Commercial Evaluation & OEM Licensing Inquiries:
+Time-limited commercial evaluation licenses (for benchtop bring-up and internal feasibility testing) as well as OEM production licenses (per-unit royalty or royalty-free buyout) are available.
+To request commercial terms, please contact: [millenniavc@gmail.com] with a brief overview of your company and intended application.
+
+Third-Party Components
+
+Third-party vendor SDKs (e.g., RF transceiver no-OS drivers, FPGA IP cores) referenced or linked by this repository remain subject to their respective original vendor licenses and are not covered by the grants above.
+
+Contributions
+
+By submitting a pull request or patch to this repository, you agree to sign our Contributor License Agreement (CLA), granting the maintainer the right to distribute your contribution under both the PolyForm Noncommercial 1.0.0 license and commercial licenses.
