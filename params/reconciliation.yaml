@@ -37,6 +37,8 @@ checks:
   - {id: PHY-31, expr: "1 / (n_sym_dl_data * clusters_per_pair_10)", expect: 0.03125, tol: 1e-9, ref: nb_erasure_max_10pair}
   - {id: PHY-32, expr: "1 / (n_sym_dl_data * clusters_per_pair_8)", expect: 0.025, tol: 1e-9, ref: nb_erasure_max_8pair}
   - {id: PHY-33, expr: "coex_setup_samples / f_s * 1e9", expect: 208.333333333, tol: 0.1}
+  - {id: PHY-34, expr: "ul_slots / n_mics", expect: 5, ref: ul_slots_per_mic}
+  - {id: PHY-35, expr: "ul_slots_per_mic * (ul_slot_data_sc + ul_slot_guard_sc)", expect: 30, ref: ul_min_sep_bins}
   # ---- DL payload ---------------------------------------------------------
   - {id: BIT-01, expr: "sum(mode0_mid_bits) + sum(mode0_side_bits)", expect: 53}
   - {id: BIT-02, expr: "53 * samples_per_frame + 2 * bfp_exp_bits", expect: 326, ref: dl_audio_bits_total}
@@ -56,7 +58,7 @@ checks:
   # ---- UL payload ---------------------------------------------------------
   - {id: BIT-20, expr: "sum(ul_bits_per_sample) * samples_per_frame", expect: 144, ref: ul_audio_bits_total}
   - {id: BIT-21, expr: "ul_exp_anchor_bits + ul_crc_bits + ul_audio_bits_total + tail_bits", expect: 174, ref: ul_required_bits_total}
-  - {id: BIT-22, expr: "ul_slot_data_sc * 5 * n_sym_ul_data", expect: 125}
+  - {id: BIT-22, expr: "ul_slot_data_sc * ul_slots_per_mic * n_sym_ul_data", expect: 125}
   - {id: BIT-23, expr: "floor(125 * bits_per_sym_qpsk * rate_r34)", expect: 187, ref: ul_info_bits_r34}
   - {id: BIT-24, expr: "ul_info_bits_r34 - ul_required_bits_total", expect: 13, ref: ul_spare_bits}
   # ---- Band 0 BFP ---------------------------------------------------------

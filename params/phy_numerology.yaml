@@ -31,6 +31,7 @@ zc_len:            {value: 90,      unit: samples, spec: "B §4.1"}
 zc_roots:          {value: [7, 13], unit: index, spec: "B §4.1"}
 ul_active_bins:    {value: 180,     unit: bins,  spec: "B §2"}
 ul_slots:          {value: 30,      unit: slots, spec: "B §6.1 (D2)"}
+ul_slots_per_mic:  {value: 5,       unit: slots/mic/sym, spec: "B §6.1"}
 ul_slot_data_sc:   {value: 5,       unit: SC,    spec: "B §6.1"}
 ul_slot_guard_sc:  {value: 1,       unit: SC,    spec: "B §6.1"}
 ul_comb:           {value: 6,       unit: bins,  spec: "B §4.2"}

@@ -30,12 +30,10 @@ See tools/derive_check.py check LAT-16.
 B §12-15, C §1-4 and §8-12, D §1-10 and E are summaries that defer to v6.0 to v6.2.1 documents not in this repository.
 Import those baselines as earlier commits, or restate the normative content, before the first freeze.
 
-== GAP-7  ADPCM step-size multiplier table M_b(q) & Delta_min
-C §5.2 specifies `Delta_b[n+1] = clamp(Delta_b[n] * M_b(q_b[n]), Delta_min, Delta_max)` without tabulating `M_b(q)` or `Delta_min`.
-Needed before a bit-exact Bands 1–3 ADPCM reference model can live in `reference/wmas_ref/`.
+== GAP-7  ADPCM step-size multiplier table M_b(q) & Delta_min (M2 FREEZE BLOCKER)
+C §5.2 specifies `Delta_b[n+1] = clamp(Delta_b[n] * M_b(q_b[n]), Delta_min, Delta_max)` without tabulating `M_b(q)` or `Delta_min` (absent from `v6.2.2`, `WMAS-SPEC-v6.3-REV1`, and `WMAS-RPT-M1-FULL-001-REV1`).
+Required from `m1_codec_sim.py` or a dedicated ECO before Bands 1–3 ADPCM can be implemented bit-exactly in `reference/wmas_ref/` and frozen for M2 FPGA RTL.
 
-== GAP-8  v6.3-REV1 vs. v6.2.2 discrepancies (see ECO v6.3-rev1)
-Three items in `WMAS-SPEC-v6.3-REV1` differ from `v6.2.2` and need a human resolution:
-10 MHz RF channel (§2.1) vs. 8.0 MHz TV channel (`tv_channel_mhz`);
-illustrative 5-row latency table / LDPC mention (§2.2) vs. L=48 CMFB `0.979 ms` / K=7 convolutional code;
-and `RK-4..RK-8` ID reuse (§8.2) vs. `spec/sections/a-system.adoc` §12.
+== GAP-8  v6.3-REV1 summary PDF vs. repo discrepancies (RESOLVED in ECO v6.3-rev1)
+Three summary-PDF discrepancies were resolved in `spec/sections/a-system.adoc` §12:
+the 10 MHz RF channel (§2.1) and 5-row latency / LDPC wording (§2.2) in `WMAS-SPEC-v6.3-REV1` are marked non-normative (normative values remain `8.0` MHz `tv_channel_mhz`, `0.979 ms` `L=48` CMFB, and `K=7` convolutional), and `WMAS-SPEC-v6.3-REV1` §8.2 `RK-4..RK-8` are renumbered to `RK-9..RK-12`.

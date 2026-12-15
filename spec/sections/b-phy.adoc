@@ -1,6 +1,6 @@
 = v6.3-REV1-B — PHY Specification
 
-Document: v6.3-REV1-B PHY Specification (updated from v6.2.2-B by ECO v6.3-rev1) | Status: Frozen for Milestone M2 FPGA RTL; D1 (10 pairs R=3/4 vs. 8 pairs R=2/3 fallback / stage radius) and D2 (cluster size / venue B_c) M3-gated | Parent: WMAS-SPEC-v6.3-REV1 | Supersedes: v6.2.2-B, v6.2.1-B
+Document: v6.3-REV1-B PHY Specification (updated from v6.2.2-B by ECO v6.3-rev1) | Status: Freeze candidate for Milestone M2 FPGA RTL (pending signed freeze tag); D1 (10 pairs R=3/4 vs. 8 pairs R=2/3 fallback / stage radius) and D2 (cluster size / venue B_c) M3-gated | Parent: WMAS-SPEC-v6.3-REV1 | Supersedes: v6.2.2-B, v6.2.1-B
 
 == 1. Purpose and scope
 
@@ -139,7 +139,7 @@ mic(k, u) = (r + u + q) mod 6, where q = floor(k / 6), r = k mod 6, u = 5f + t +
 Equivalently, mic m in \{0..5} gets slots: k(m, u, q) = 6*q + ((m - u - q) mod 6), q = 0..4
 ____
 
-Properties: Bijective; advancing q -> q + 1 steps by {p_clusters_per_pair_8} slots = {p_ul_min_sep_bins} active bins = {p_ul_min_sep_mhz} MHz minimum same-symbol center separation (meeting >= {p_ul_min_sep_gate_mhz} MHz M1 gate); across nulled DC bin 0, slot k = 14 occupies data bins [-6..-2] (center -4.0) with guard bin -1 and slot k = 15 occupies data bins [+1..+5] (center +3.0) with guard bin +6, enforcing a {p_ul_dc_gap_bins}-bin ({p_ul_dc_gap_mhz} MHz) center gap; 1-SC physical guard suffices because TA bounds timing error to < 1 sample (104 ns vs. 2.08 µs CP) and DCXO bounds residual CFO within << {p_cfo_steady_state_ppm} ppm.
+Properties: Bijective; advancing q -> q + 1 steps by {p_ul_slots_per_mic} slots = {p_ul_min_sep_bins} active bins = {p_ul_min_sep_mhz} MHz minimum same-symbol center separation (meeting >= {p_ul_min_sep_gate_mhz} MHz M1 gate); across nulled DC bin 0, slot k = 14 occupies data bins [-6..-2] (center -4.0) with guard bin -1 and slot k = 15 occupies data bins [+1..+5] (center +3.0) with guard bin +6, enforcing a {p_ul_dc_gap_bins}-bin ({p_ul_dc_gap_mhz} MHz) center gap; 1-SC physical guard suffices because TA bounds timing error to < 1 sample (104 ns vs. 2.08 µs CP) and DCXO bounds residual CFO within << {p_cfo_steady_state_ppm} ppm.
 
 == 7. Pilot pattern
 
