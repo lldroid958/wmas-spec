@@ -1,5 +1,7 @@
-n_iem_channels:       {value: 20,   unit: channels, spec: "A §3.1 RQ-1"}
-n_mic_channels:       {value: 6,    unit: channels, spec: "A §3.1 RQ-2"}
+n_iem_channels:          {value: 20,   unit: channels, spec: "A §3.1 RQ-1"}
+n_iem_channels_fallback: {value: 16,   unit: channels, spec: "A §3.1 RQ-1 (D1 fallback)"}
+n_mic_channels:          {value: 6,    unit: channels, spec: "A §3.1 RQ-2"}
+tdd_total_channels_fallback: {value: 22, unit: channels, spec: "A §3.3 RQ-18 / §11 D1"}
 frame_loss_target:    {value: 1.0e-7, unit: prob,   spec: "A §3.1 RQ-9"}
 frame_loss_rejected:  {value: 1.0e-5, unit: prob,   spec: "A §2"}
 glitch_rate_rejected: {value: 0.52, unit: 1/s,      spec: "A §2"}
@@ -12,8 +14,10 @@ sqnr_m1_sine_peak_db: {value: 96.04, unit: dB,      spec: "WMAS-RPT-M1-FULL-001-
 sqnr_m1_sine_rms_db:  {value: 93.03, unit: dB,      spec: "WMAS-RPT-M1-FULL-001-REV1 §5.2 (report-sourced from m1_codec_sim.py)"}
 sqnr_m1_sweep_min_db: {value: 96.25, unit: dB,      spec: "WMAS-RPT-M1-FULL-001-REV1 §5.2 (report-sourced from m1_codec_sim.py)"}
 sqnr_m1_sweep_max_db: {value: 96.91, unit: dB,      spec: "WMAS-RPT-M1-FULL-001-REV1 §5.2 (report-sourced from m1_codec_sim.py)"}
-tdd_channel_density:  {value: 3.25, unit: ch/MHz,   spec: "A §3.3 RQ-18"}
-tdd_channel_density_min: {value: 3.0, unit: ch/MHz, spec: "A §3.3 RQ-18"}
+tdd_channel_density:          {value: 3.77, unit: ch/MHz, spec: "A §3.3 RQ-18 (26 ch / 6.90 MHz occupied BW; ECO v6.3-rev1.1)"}
+tdd_channel_density_fallback: {value: 3.19, unit: ch/MHz, spec: "A §3.3 RQ-18 / §11 D1 (22 ch / 6.90 MHz occupied BW; ECO v6.3-rev1.1)"}
+tdd_channel_density_min:      {value: 3.0,  unit: ch/MHz, spec: "A §3.3 RQ-18"}
+digital_guard_total_mhz:      {value: 1.1,  unit: MHz,    spec: "A §3.3 RQ-18 / B §2 (8.0 - 6.90 MHz)"}
 uhf_erp_dbm:          {value: 17,   unit: dBm,      spec: "A §3.3 RQ-15"}
 uhf_erp_mw:           {value: 50,   unit: mW,       spec: "A §3.3 RQ-15"}
 uhf_eirp_dbm:         {value: 19.15, unit: dBm,     spec: "A §3.3 RQ-15"}
