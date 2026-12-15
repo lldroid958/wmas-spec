@@ -1,0 +1,29 @@
+= WMAS Milestone M1 Verification Addendum — PREREQ-1 Cross-Frame Rotation (Addendum 1)
+
+Document ID: WMAS-RPT-M1-FULL-001-ADD1 +
+Companion To: `WMAS-RPT-M1-FULL-001-REV1`, `WMAS-NOTE-D1-SNR-REV1.1` +
+Specification Baseline: `WMAS-SPEC-v6.3-REV1` + `ECO v6.3-rev1.2` (`PREREQ-1`) +
+Verification Module: `reference/wmas_ref/phy_alloc.py` (`reference/tests/test_phy_alloc.py`) +
+Status: PASS (all `M1-PHY-1` 8-pair gates including `PREREQ-1` cross-frame owner rotation and frame-aligned completeness verified over 100 frames)
+
+== 1. Scope
+
+This addendum records execution of the `PREREQ-1` 8-pair DL fallback cluster mapper update (`j(p, f, s, b) = 8b + ((p + s + f) mod 8)`) over 100 superframes (`800` DL symbols, `f = 0..99`, `s = 0..7`) per `WMAS-NOTE-D1-SNR-REV1.1` §7 and §10.
+
+== 2. Executed Results (100 Frames / 800 DL Symbols)
+
+[width="100%",cols="28%,28%,28%,16%",options="header",]
+|===
+|*Check* |*Legacy `(p + n) mod 8`* |*`PREREQ-1` `(p + s + f) mod 8`* |*Verdict*
+|Strict bijection per symbol (160 data SC) |100.0% (`0` collisions) |100.0% (`0` collisions) |PASS
+|Min same-symbol cluster separation |`1.36875 MHz` (`36.5` bins) |`1.36875 MHz` (`36.5` bins) |PASS
+|Max 150 kHz narrowband erasure per frame |`1/40` (`2.50%`) |`1/40` (`2.50%`) |PASS
+|Frame-aligned within-frame 40-cluster completeness |`0 / 100` frames fail |`0 / 100` frames fail |PASS
+|Arbitrary straddling 8-symbol windows |`0 / 793` fail |`693 / 793` fail (mathematically incompatible with cross-frame rotation when `P = 8`) |Expected (gate redefined to frame-aligned)
+|Cross-frame owner count at fixed `(cluster, s)` |`1 / 8` (period-1 freeze) |`8 / 8` (full 8-frame rotation) |PASS
+|Static-interferer symbol-position max erasure share |`100.0%` |`13.0%` |PASS
+|===
+
+== 3. Sign-Off
+
+`PREREQ-1` restores cross-frame owner decorrelation (`8/8` owners, `100% -> 13%` symbol-position erasure concentration) while preserving bijection, `1.36875 MHz` minimum separation, `1/40` per-frame erasure, and frame-aligned within-frame 40-cluster completeness across all 100 simulated frames.
