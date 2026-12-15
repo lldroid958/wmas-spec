@@ -1,26 +1,34 @@
-= v6.2.2-E — Verification Plan (M1–M3 Measurement Gates)
+= v6.3-REV1-E — Verification Plan & M1 Closure Summary
 
-Document: v6.2.2-E Verification Plan Summary | Status: Committed | Parent: v6.2.2-A System Specification
+Document: v6.3-REV1-E Verification Plan Summary (updated by ECO v6.3-rev1) | Status: Milestone M1 CLOSED (`WMAS-RPT-M1-FULL-001-REV1`); M2 FPGA RTL gates active | Parent: WMAS-SPEC-v6.3-REV1
 
-== 1. Milestone M1 (DSP Reference Model) Verification
+== 1. Milestone M1 (DSP Reference Model) Verification — CLOSED
 
-[width="100%",cols="34%,33%,33%",options="header",]
+All Milestone M1 verification gates (`M1-PHY-1`, `M1-PHY-2`, `UL-SYNC-COMB6`, `M1-COD-1`, `M1-COD-2`, `M1-COD-3`) are verified against `WMAS-SPEC-v6.3-REV1` in `reports/WMAS-RPT-M1-FULL-001-REV1.adoc` (`m1_phy_sync_alloc.py` and `m1_codec_sim.py`).
+
+[width="100%",cols="25%,25%,25%,25%",options="header",]
 |===
-|*Test ID* |*Module* |*Procedure & Pass Criterion*
-|M1-PHY-1 |DL/UL Cluster Bijection & Sweep |Enumerate all (p, n) and (m, u) across 100 frames; verify 100% 1-to-1 coverage (10-pair R=3/4 and 8-pair R=2/3 DL modes; UL 30 slots), DL separation >= 1.5 MHz (1.5375 MHz achieved), UL separation >= 1.1 MHz, <=1/32 DL erasure for a <=1-cluster (150 kHz) narrowband interferer, and 10-symbol (1.25-frame) rotation completeness.
-|M1-PHY-2 |DL Sync ZC-90 n^2 CAZAC & Periodicity |Verify even-length N_ZC = 90 sequence x[n] = exp(-j*pi*u*n^2 / 90) (u = 7 or 13) satisfies x[n + 90] = x[n], exhibits zero periodic sidelobes (CAZAC), matches CP cyclic extension without sign inversion, and achieves ±1 sample correlator timing lock.
-|M1-COD-1 |16-Bit Band 0 BFP PCM |Verify Mode 0 Mid SQNR >= 95 dB peak (~96.3 dB theoretical / ~96 dB achieved; ~93.3 dB RMS) against a full-scale 1 kHz sine test tone, 4-bit unsigned exponent e in \{0..15} scaling over 90 dB peak range, 0-sample resync after frame loss, and program-material audible-artifact evaluation.
-|M1-COD-2 |Bands 1–3 ADPCM |Verify alpha=1 leak-free update with decoder-identical sign(q_b[n])*sign(s_hat_b[n-1]) LMS, Delta_max = 2^(24-B+1) LSB, stability-triangle clamping, and zero-on-relock (~5 ms partial prediction-gain restoration / ~43 ms full convergence at 12 kHz).
-|M1-COD-3 |Per-Band Partial Decode |Inject band erasures (D5 gate) and burst losses; verify Band 0 4-bit CRC gating (no soft-LLR trust metric) and Bands 1–3 partial decode against D5 thresholds (0.90/0.80/0.60).
+|*Test ID* |*Module* |*Procedure & Pass Criterion* |*M1 Status*
+|M1-PHY-1 |DL/UL Cluster Bijection & Sweep |Enumerate all (p, n) and (m, u) across 100 frames; verify 100% 1-to-1 coverage (10-pair R=3/4 and 8-pair R=2/3 DL modes; UL 30 slots), DL separation >= {p_dl_min_sep_10pair_gate_mhz} MHz ({p_dl_min_sep_10pair_mhz} MHz achieved) / >= {p_dl_min_sep_8pair_gate_mhz} MHz ({p_dl_min_sep_8pair_mhz} MHz achieved), UL separation >= {p_ul_min_sep_gate_mhz} MHz ({p_ul_min_sep_mhz} MHz achieved) with {p_ul_dc_gap_bins}-bin DC gap, <=1/32 (10-pair) / <=1/40 (8-pair) DL erasure for a 150 kHz narrowband interferer, and 10-symbol / 8-symbol rotation completeness. |PASS (`WMAS-RPT-M1-FULL-001-REV1`)
+|M1-PHY-2 |DL Sync ZC-90 n^2 CAZAC & Periodicity |Verify even-length N_ZC = 90 sequence x[n] = exp(-j*pi*u*n^2 / 90) (u = 7 or 13) satisfies x[n + 90] = x[n], exhibits zero periodic sidelobes (CAZAC), matches CP cyclic extension without sign inversion, and achieves ±1 sample correlator timing lock across ±{p_cfo_acq_bound_df} df with <= {p_cfo_acq_loss_max_db} dB loss (< {p_cfo_dcxo_loss_max_db} dB within ±{p_cfo_dcxo_bound_df} df). |PASS (`WMAS-RPT-M1-FULL-001-REV1`)
+|UL-SYNC-COMB6 |UL Symbol 9 Comb-6 Channel Estimator |Verify 6-mic comb-6 ZC-90 pilots (30 tones/mic, {p_ul_sync_comb_spacing_khz} kHz spacing) under mandatory DCXO pre-lock (<= ±{p_cfo_dcxo_bound_df} df, << {p_cfo_steady_state_ppm} ppm) achieve two-ray multipath NMSE < {p_ul_sync_nmse_gate_db} dB and 0-sample timing error. |PASS (`WMAS-RPT-M1-FULL-001-REV1`)
+|M1-COD-1 |16-Bit Band 0 BFP PCM |Verify Mode 0 Mid SQNR >= {p_sqnr_requirement_db} dB peak ({p_sqnr_m1_sine_peak_db} dB peak / {p_sqnr_m1_sine_rms_db} dB RMS verified on 48 kHz 24-bit FS sine; {p_sqnr_m1_sweep_min_db}–{p_sqnr_m1_sweep_max_db} dB across e_b in \{0..15}) with post-scaling 1-LSB TPDF dither and 0-sample resync after frame loss. |PASS (`WMAS-RPT-M1-FULL-001-REV1`)
+|M1-COD-2 |Bands 1–3 ADPCM |Verify alpha={p_adpcm_alpha} leak-free update with decoder-identical sign(q_b[n])*sign(s_hat_b[n-1]) LMS, Delta_max = 2^(24-B+1) LSB, stability-triangle clamping under nominal and adversarial chirp+step stress, and zero-on-relock (~{p_adpcm_relock_partial_ms} ms / {p_adpcm_relock_partial_samples} samples partial; ~{p_adpcm_relock_full_ms} ms / {p_adpcm_relock_full_samples} samples full convergence at {p_adpcm_subband_rate_khz} kHz). |PASS (`WMAS-RPT-M1-FULL-001-REV1`; M2 RTL pending)
+|M1-COD-3 |Per-Band Partial Decode |Inject band erasures (D5 gate) and verify Band 0 4-bit CRC gating (no soft-LLR trust metric) and Bands 1–3 partial decode against D5 thresholds ({p_d5_q1_threshold}/{p_d5_q2_threshold}/{p_d5_q3_threshold}) with objective NMSE reduction. |CONDITIONAL PASS (threshold logic PASS; subjective listening deferred to M2/M3)
 |===
 
 == 2. Milestone M2 (FPGA RTL) & Milestone M3 (Bench RF/Clock) Measurements
+
+Milestone M2 FPGA RTL implementation and self-checking testbench verification proceed against `WMAS-SPEC-v6.3-REV1` across four RTL blocks (`tdd_timing_gen` / `tdd_phase[3:0]`, `dl_sync_corr` & `ul_sync_est`, `dl_cluster_map` & `ul_slot_map`, and `wmas_subband_codec`).
 
 [width="100%",cols="34%,33%,33%",options="header",]
 |===
 |*Test ID* |*Gate* |*Measurement & Pass Criterion*
 |M2-LAT-1 |M2 RTL |Measure exact clock-cycle latency per stage (Dante/ADC, framing + L=48 CMFB, block-complete -> decoded incl. 230 µs airtime + 5 µs CDC/FIFO sync, elastic buffer, DAC/Dante TX) on Zynq-7020 and Artix-7 35T; confirm <= 20 µs encode and <= 35 µs decode fast-pipeline targets (2.16 ms phase-locked IEM; 2.82 ms spec-allowance phase-locked IEM).
-|M2-COEX-1 |M2 RTL |Verify tdd_phase[3:0] wrap at 4,800 samples and mesh_tx_enable 2-sample setup margin prior to permitted slots.
+|M2-COEX-1 |M2 RTL |Verify `tdd_timing_gen` and `tdd_phase[3:0]` wrap at {p_superframe_samples} samples at 9.60 MSPS and `mesh_tx_enable` {p_coex_setup_samples}-sample ({p_coex_setup_ns} ns) setup margin ahead of Guard 1 and Guard 2 transitions.
+|M2-PHY-1 |M2 RTL |Verify `dl_sync_corr` (Symbol 0 ZC-90 n^2, u in \{7, 13}, ±{p_cfo_acq_bound_df} df acquisition search, <= ±{p_cfo_dcxo_bound_df} df AFC lock gate) and `ul_sync_est` (Symbol 9 comb-6 unwrapped-phase channel estimator, < {p_ul_sync_nmse_gate_db} dB NMSE).
+|M2-PHY-2 |M2 RTL |Verify `dl_cluster_map` (runtime `mode_8pair` selector supporting 10-pair `(r + n + q) mod 10` and 8-pair `8b + ((p + n) mod 8)`) and `ul_slot_map` (`6q + ((m - u - q) mod 6)` with nulled DC bin 0 skip) bit-accurate against M1 Python reference.
+|M2-COD-1 / M2-COD-2 |M2 RTL |Verify `wmas_subband_codec` (4-band polyphase filterbank, 16-bit Band 0 BFP with post-scaling 1-LSB TPDF dither >= {p_sqnr_requirement_db} dB peak SQNR, alpha={p_adpcm_alpha} Bands 1–3 ADPCM with stability-triangle clamp under adversarial chirp+step stress and zero-on-relock, and D5 {p_d5_q1_threshold}/{p_d5_q2_threshold}/{p_d5_q3_threshold} gating plus M2/M3 listening test hook).
 |M3-CLK-1 |M3 Bench |Measure drift rate between 40.000 MHz clock and Dante PTP; validate Option A (PTP GM) or Option B (2500/3 fractional-N PLL) and confirm elastic buffer stability (0.05 ms target).
 |M3-LAT-2 |M3 Bench |Empirically measure Dante TX/RX packetization delay, AD9361 digital filter group delay, and ES9038Q2M DAC group delay to verify <= 3.00 ms end-to-end latency.
 |M3-RF-1 |M3 Bench |Measure venue coherence bandwidth B_c (D2), DL PER under Rayleigh + 15 dB body shadow at 50 m (D1: 10 pairs R=3/4 vs. 8 pairs R=2/3 fallback), PA ACLR against ETSI EN 300 422-1 (D6), Regime 1 TDD turnaround, and 2.4 GHz desense (< 1 dB).

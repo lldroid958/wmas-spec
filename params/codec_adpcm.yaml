@@ -1,0 +1,12 @@
+# Bands 1-3 leak-free ADPCM and D5 partial decode gating.  Normative text: C §5.2-5.3, §8-12 / v6.3 §7.3-7.4.
+adpcm_alpha:                {value: 1,    unit: ratio,   spec: "C §5.2 / v6.3 §7.3"}
+adpcm_a2_max:               {value: 0.75, unit: coeff,   spec: "C §5.2 / v6.3 §7.3"}
+adpcm_a1_margin:            {value: 0.05, unit: coeff,   spec: "C §5.2 / v6.3 §7.3"}
+adpcm_subband_rate_khz:     {value: 12,   unit: kHz,     spec: "C §1-4 / v6.3 §7.1"}
+adpcm_relock_partial_ms:    {value: 5,    unit: ms,      spec: "C §5.3 / v6.3 §7.3"}
+adpcm_relock_partial_samples: {value: 60, unit: samples, spec: "C §5.3 / v6.3 §7.3"}
+adpcm_relock_full_ms:       {value: 43,   unit: ms,      spec: "C §5.3 / v6.3 §7.3"}
+adpcm_relock_full_samples:  {value: 516,  unit: samples, spec: "v6.3 §7.3 / M1-COD-2"}
+d5_q1_threshold:            {value: 0.90, unit: quality, spec: "A §11 D5 / v6.3 §7.4"}
+d5_q2_threshold:            {value: 0.80, unit: quality, spec: "A §11 D5 / v6.3 §7.4"}
+d5_q3_threshold:            {value: 0.60, unit: quality, spec: "A §11 D5 / v6.3 §7.4"}

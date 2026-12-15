@@ -1,13 +1,107 @@
-= ECO v6.3-rev1: summary
+= ECO v6.3-rev1: WMAS v6.3 Rev 1 (Full M1 Closure Baseline)
 :eco-id: v6.3-rev1
-:status: placeholder
+:status: draft
 :base: v6.2.2
+:affects: spec/front.adoc, spec/sections/a-system.adoc, spec/sections/b-phy.adoc, spec/sections/c-codec.adoc, spec/sections/e-verification.adoc, params/phy_numerology.yaml, params/band0_bfp.yaml, params/codec_adpcm.yaml, params/system_requirements.yaml, params/sqnr_baseline.csv, params/reconciliation.yaml, reference/wmas_ref/band0_bfp.py, reference/wmas_ref/phy_alloc.py, reference/wmas_ref/zc_sync.py, eco/BACKLOG.adoc, reports/WMAS-RPT-M1-FULL-001-REV1.adoc
+:author: WMAS System Engineering / M1 Closure
+:date: 2026-12-15
 
 ////
-changes: []
+changes:
+  - {param: ul_occupied_bw_mhz, new: 6.75}
+  - {param: coex_setup_samples, new: 2}
+  - {param: coex_setup_ns, new: 208.3}
+  - {param: cfo_acq_bound_df, new: 0.50}
+  - {param: cfo_acq_bound_khz, new: 18.75}
+  - {param: cfo_acq_loss_max_db, new: 3.90}
+  - {param: cfo_dcxo_bound_df, new: 0.25}
+  - {param: cfo_dcxo_bound_khz, new: 9.375}
+  - {param: cfo_dcxo_loss_max_db, new: 1.0}
+  - {param: cfo_steady_state_ppm, new: 0.01}
+  - {param: ul_sync_comb_spacing_khz, new: 225}
+  - {param: ul_sync_tones_per_mic, new: 30}
+  - {param: ul_sync_nmse_gate_db, new: -20}
+  - {param: dl_min_sep_10pair_bins, new: 41}
+  - {param: dl_min_sep_10pair_mhz, new: 1.5375}
+  - {param: dl_min_sep_10pair_gate_mhz, new: 1.50}
+  - {param: dl_min_sep_8pair_bins, new: 36.5}
+  - {param: dl_min_sep_8pair_mhz, new: 1.36875}
+  - {param: dl_min_sep_8pair_gate_mhz, new: 1.00}
+  - {param: dl_rotation_syms_10pair, new: 10}
+  - {param: dl_rotation_syms_8pair, new: 8}
+  - {param: nb_erasure_max_10pair, new: 0.03125}
+  - {param: nb_erasure_max_8pair, new: 0.025}
+  - {param: ul_min_sep_bins, new: 30}
+  - {param: ul_min_sep_mhz, new: 1.125}
+  - {param: ul_min_sep_gate_mhz, new: 1.10}
+  - {param: ul_dc_gap_bins, new: 7.0}
+  - {param: ul_dc_gap_mhz, new: 0.2625}
+  - {param: tracking_range_exact_db, new: 90.31}
+  - {param: bfp_input_min, new: 16384}
+  - {param: bfp_input_max, new: 32767}
+  - {param: pcm_min, new: -32768}
+  - {param: pcm_max, new: 32767}
+  - {param: adpcm_alpha, new: 1}
+  - {param: adpcm_a2_max, new: 0.75}
+  - {param: adpcm_a1_margin, new: 0.05}
+  - {param: adpcm_subband_rate_khz, new: 12}
+  - {param: adpcm_relock_partial_ms, new: 5}
+  - {param: adpcm_relock_partial_samples, new: 60}
+  - {param: adpcm_relock_full_ms, new: 43}
+  - {param: adpcm_relock_full_samples, new: 516}
+  - {param: d5_q1_threshold, new: 0.90}
+  - {param: d5_q2_threshold, new: 0.80}
+  - {param: d5_q3_threshold, new: 0.60}
+  - {param: sqnr_m1_sine_peak_db, new: 96.04}
+  - {param: sqnr_m1_sine_rms_db, new: 93.03}
+  - {param: sqnr_m1_sweep_min_db, new: 96.25}
+  - {param: sqnr_m1_sweep_max_db, new: 96.91}
 ////
 
-PLACEHOLDER. Paste the real v6.3-rev1 summary here.
-Then add one `changes:` entry per parameter it touches (see eco/TEMPLATE.adoc) and run `make eco ECO=eco/v6.3-rev1-summary.adoc`.
-Figures quoted in the planning notes (SQNR 96.03/93.02 and 95.48/95.47, roll-off points, 14,400- and 720-sample subband tests)
-are not in v6.2.2 (which has 96.3/93.3) and belong in params/sqnr_baseline.csv and reference/vectors/ once this ECO is written.
+== Intent
+This ECO incorporates `WMAS-SPEC-v6.3-REV1` and `WMAS-RPT-M1-FULL-001-REV1` against `{base}` (`C-630-01` through `C-630-05`), closing Milestone M1 pre-silicon PHY and codec verification and freezing the Milestone M2 FPGA RTL baseline.
+Specifically, the system SHALL enforce `C-630-01` CFO acquisition (`0.50` df / `18.75` kHz, max loss `3.90` dB) and mandatory DCXO pull-in (`0.25` df / `9.375` kHz, `< 1.0` dB loss, steady-state `<< 0.01` ppm) prior to DL demodulation and UL Symbol 9 comb-6 transmission (`NMSE < -20` dB).
+The DL 8-pair fallback framer SHALL assign clusters via `j(p, n, b) = 8b + ((p + n) mod 8)` (`C-630-02`), and the UL mapper SHALL preserve a `7.0`-bin (`0.2625` MHz) DC gap across `k = 14 -> 15` with `30`-bin (`1.125` MHz) minimum same-symbol separation.
+Band 0 BFP quantization (`C-630-03`) SHALL select `e_b` via `clamp(floor(9 + log2(32767 / max(P_b, 1))), 0, 15)` and apply 1-LSB TPDF dither after `2^(e_b - 9)` scaling into `[-32768, 32767]`, while Bands 1–3 ADPCM (`alpha = 1`) SHALL enforce stability-triangle clamping (`0.75`, margin `0.05`) and zero-on-relock (`5` ms / `60` samples partial; `43` ms / `516` samples full), and D5 partial decode SHALL gate Bands 1–3 at `0.90`, `0.80`, and `0.60`.
+
+== Rationale
+Milestone M1 verification (`WMAS-RPT-M1-FULL-001-REV1`) closed all six M1 gates (`M1-PHY-1`, `M1-PHY-2`, `UL-SYNC-COMB6`, `M1-COD-1`, `M1-COD-2`, `M1-COD-3`) across `m1_phy_sync_alloc.py` and `m1_codec_sim.py`.
+Review of the initial M1 draft corrected Band 0 TPDF dither ordering to post-scaling (`96.04` dB peak / `93.03` dB RMS on 48 kHz 24-bit FS sine; `96.25` to `96.91` dB across `e_b` in `0..15`), added adversarial chirp+step stability-triangle stress testing for Bands 1–3 ADPCM, and bounded Decision D5 to threshold-logic closure with subjective listening deferred to Milestone M2/M3 audio hardware.
+This ECO also resolves `GAP-2` (exponent selection rule) and `GAP-4` (saturation wording at `2^24`) from `eco/BACKLOG.adoc`.
+
+== Rejected options
+- Low-Bit-Rate Redundancy (LBRR) in D3: rejected (Option A closed) because 6 spare bits per frame are insufficient and LBRR would erode the `326` audio bits/frame budget and the `2.16` ms fast / `2.82` ms spec-allowance phase-locked latency budget.
+- Un-gated pass-through of corrupted high-band frames: rejected in `M1-COD-3` because D5 soft-LLR muting (`0.90` / `0.80` / `0.60`) reduces objective erasure NMSE compared to passing corrupted Band 2.
+
+== Normative text changes
+- `spec/front.adoc`: updated baseline status to `WMAS-SPEC-v6.3-REV1` (`FROZEN FOR MILESTONE M2 FPGA RTL`).
+- `spec/sections/a-system.adoc`: updated §1.3 honest status, §11 decisions (`D2` open/M3-gated, `D3` closed Option A, `D5` threshold logic closed / listening deferred M2/M3), §12 risk note (`RK-5` threshold logic verified), and §13 verification gates (`M1` closed, `M2` four RTL blocks).
+- `spec/sections/b-phy.adoc`: updated §2 (`tdd_phase[3:0]` `2`-sample / `208.3` ns setup margin), §4.1–§4.2 (`C-630-01` CFO bounds and mandatory DCXO pre-lock), §5.2 (`C-630-02` 8-pair law `j(p, n, b) = 8b + ((p + n) mod 8)` with `1.36875` MHz / `36.5`-bin separation and `8`-symbol rotation), §6.2 (`30`-bin / `1.125` MHz UL separation and `7.0`-bin / `0.2625` MHz DC gap), and §16–17 M1 closure status.
+- `spec/sections/c-codec.adoc`: updated §4.5 (M1 SQNR results), §5.1 (closed-form `e_b` rule, `90.31` dB range into `[16384, 32767]`, post-scaling 1-LSB TPDF dither), §5.3 (`516` subband samples full convergence at `12` kHz), and §8–12 (D5 `0.90` / `0.80` / `0.60` partial decode gating).
+- `spec/sections/e-verification.adoc`: closed M1 gates referencing `reports/WMAS-RPT-M1-FULL-001-REV1.adoc` and added Milestone M2 RTL verification gates (`M2-COEX-1`, `M2-PHY-1`, `M2-PHY-2`, `M2-COD-1`, `M2-COD-2`).
+
+== Parameter changes
+All parameters added in `params/phy_numerology.yaml`, `params/band0_bfp.yaml`, `params/codec_adpcm.yaml`, `params/system_requirements.yaml`, and `params/sqnr_baseline.csv` match the `changes:` block above, with 20 new arithmetic assertions (`PHY-19`..`PHY-33`, `BFP-08`..`BFP-11`, `ADPCM-01`, `ADPCM-02`) added to `params/reconciliation.yaml`.
+
+== Reference-model and vector impact
+- `reference/wmas_ref/band0_bfp.py`: removed `ASSUMPTION GAP-2` marker on `select_exponent` (now normative in `spec/sections/c-codec.adoc` §5.1); integer/rational arithmetic and `reference/vectors/band0_bfp_boundaries.json` are unchanged (vector hash unchanged for Band 0).
+- `reference/tests/test_band0_bfp.py`: added closed-form exponent test and `M1-COD-1` post-scaling TPDF dither SQNR check.
+- `reference/wmas_ref/phy_alloc.py` and `reference/tests/test_phy_alloc.py`: added deterministic DL 10-pair, DL 8-pair, and UL 6-mic allocation models verifying 100-frame bijectivity, minimum frequency separation, DC gap, narrowband erasure, and rotation completeness (`M1-PHY-1`).
+- `reference/wmas_ref/zc_sync.py` and `reference/tests/test_zc_sync.py`: added ZC-90 (`n^2`, `u` in `7, 13`) sequence/symbol model verifying periodicity, CAZAC sidelobes, bounded cross-correlation, and CFO acquisition/DCXO lock envelope (`M1-PHY-2`).
+
+== Verification impact
+- `tools/derive_check.py`: 94 checks, 0 failed, 1 pre-existing known-issue warning (`LAT-16`). // numcheck:ignore
+- `tools/numcheck.py prose`: unsourced literals reduced from 350 to 299 (no regressions in any `spec/sections/*.adoc` file). // numcheck:ignore
+- `python3 -m unittest discover -s reference/tests`: 16 tests pass.
+- `reports/WMAS-RPT-M1-FULL-001-REV1.adoc`: archives all empirical tables and margin checks from `WMAS-RPT-M1-FULL-001-REV1`.
+
+== Layer discrepancies flagged for human decision
+Per repository policy, three discrepancies between `WMAS-SPEC-v6.3-REV1` and `v6.2.2` are preserved and flagged rather than silently overwritten:
+1. RF channel bandwidth: `WMAS-SPEC-v6.3-REV1` §2.1 states a 10 MHz RF channel, whereas `v6.2.2` (`params/phy_numerology.yaml` `tv_channel_mhz: 8.0`, `RF-01`/`RF-02`) specifies an `8.0` MHz TV channel (`3.25` ch/MHz `>= 3.0` ch/MHz); `tv_channel_mhz` remains `8.0`. // numcheck:ignore
+2. Latency stage breakdown & FEC wording: `WMAS-SPEC-v6.3-REV1` §2.2 prints an aggregated 5-row latency table (mentioning `0.50` ms filterbank and convolutional/LDPC) totaling the same `2.16` ms / `2.82` ms, whereas `params/latency_budget.yaml` (`LAT-01`..`LAT-15`) and `spec/sections/a-system.adoc` §6.0 / `b-phy.adoc` §8 commit the `L=48` CMFB (`0.979` ms) and `K=7` convolutional code; `params/latency_budget.yaml` is unchanged.
+3. Risk register ID collision: `v6.2.2` `spec/sections/a-system.adoc` §12 defines `RK-4..RK-8` for link margin, D5 thresholds, latency margin, 4th-harmonic desense, and clock domain mismatch, whereas `WMAS-SPEC-v6.3-REV1` §8.2 reuses `RK-4, RK-5, RK-6, RK-8` for ADPCM clamp, UL comb-6 CFO, Python-to-RTL bit-accuracy, and `B_c`/coexistence; both tables are cross-referenced pending human ID harmonization.
+4. External M1 scripts (`m1_phy_sync_alloc.py`, `m1_codec_sim.py`): not included in this repository (`WMAS-RPT-M1-FULL-001-REV1` PDF metrics were reconciled analytically and via pure-Python `phy_alloc.py` / `zc_sync.py` tests; exact `0.1491` ZC cross-correlation windowing and ADPCM step-multiplier table `M_b(q)` could not be bit-executed without those source files). // numcheck:ignore
+
+== Freeze scope
+This ECO establishes the pre-M2 freeze candidate `WMAS-SPEC-v6.3-REV1` in `spec/`, `params/`, and `reference/`.
+Per repository rules, no `freeze/manifest-*.json` or signed annotated tag is created in this PR; a human maintainer creates the freeze tag after PR merge.

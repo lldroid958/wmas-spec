@@ -43,3 +43,31 @@ rate_r34:          {value: "3/4",   unit: ratio, spec: "B §8, §9"}
 rate_r23:          {value: "2/3",   unit: ratio, spec: "B §8 (D1 fallback)"}
 turnaround_relock_us: {value: 25,   unit: us,    spec: "A §5"}
 frames_per_s:      {value: 2000,    unit: 1/s,   spec: "A §2"}
+ul_occupied_bw_mhz: {value: 6.75,   unit: MHz,   spec: "B §2 / v6.3 §6.1"}
+coex_setup_samples: {value: 2,      unit: samples, spec: "v6.3 §3.1 (tdd_phase[3:0])"}
+coex_setup_ns:      {value: 208.3,  unit: ns,    spec: "v6.3 §3.1"}
+cfo_acq_bound_df:   {value: 0.50,   unit: df,    spec: "v6.3 §4.1"}
+cfo_acq_bound_khz:  {value: 18.75,  unit: kHz,   spec: "v6.3 §4.1"}
+cfo_acq_loss_max_db: {value: 3.90,  unit: dB,    spec: "v6.3 §4.1 (3.88-3.90 dB)"}
+cfo_dcxo_bound_df:  {value: 0.25,   unit: df,    spec: "v6.3 §4.1"}
+cfo_dcxo_bound_khz: {value: 9.375,  unit: kHz,   spec: "v6.3 §4.1"}
+cfo_dcxo_loss_max_db: {value: 1.0,  unit: dB,    spec: "v6.3 §4.1"}
+cfo_steady_state_ppm: {value: 0.01, unit: ppm,   spec: "v6.3 §4.1"}
+ul_sync_comb_spacing_khz: {value: 225, unit: kHz, spec: "B §4.2 / v6.3 §4.2"}
+ul_sync_tones_per_mic: {value: 30,  unit: tones, spec: "B §4.2 / v6.3 §4.2"}
+ul_sync_nmse_gate_db: {value: -20,  unit: dB,    spec: "v6.3 §4.2"}
+dl_min_sep_10pair_bins: {value: 41, unit: bins,  spec: "B §5.2 / v6.3 §5.2"}
+dl_min_sep_10pair_mhz: {value: 1.5375, unit: MHz, spec: "B §5.2 / v6.3 §5.2"}
+dl_min_sep_10pair_gate_mhz: {value: 1.50, unit: MHz, spec: "B §16-17 / v6.3 §8.1"}
+dl_min_sep_8pair_bins: {value: 36.5, unit: bins, spec: "v6.3 §5.2"}
+dl_min_sep_8pair_mhz: {value: 1.36875, unit: MHz, spec: "v6.3 §5.2 (reported 1.3687 MHz)"}
+dl_min_sep_8pair_gate_mhz: {value: 1.00, unit: MHz, spec: "v6.3 §8.1"}
+dl_rotation_syms_10pair: {value: 10, unit: symbols, spec: "B §5.2 / v6.3 §5.2"}
+dl_rotation_syms_8pair: {value: 8,   unit: symbols, spec: "v6.3 §5.2"}
+nb_erasure_max_10pair: {value: "1/32", unit: ratio, spec: "B §5.2 / v6.3 §5.2"}
+nb_erasure_max_8pair: {value: "1/40", unit: ratio, spec: "v6.3 §5.2"}
+ul_min_sep_bins:    {value: 30,     unit: bins,  spec: "v6.3 §6.2"}
+ul_min_sep_mhz:     {value: 1.125,  unit: MHz,   spec: "B §6.2 / v6.3 §6.2"}
+ul_min_sep_gate_mhz: {value: 1.10,  unit: MHz,   spec: "B §16-17"}
+ul_dc_gap_bins:     {value: 7.0,    unit: bins,  spec: "v6.3 §6.2"}
+ul_dc_gap_mhz:      {value: 0.2625, unit: MHz,   spec: "v6.3 §6.2"}

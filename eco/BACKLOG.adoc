@@ -7,21 +7,19 @@ C §5.1 and §5.2 use `round()` without defining tie behavior.
 reference/wmas_ref/band0_bfp.py assumes half away from zero.
 The ECO SHALL name the rule, because ties are common at integer-valued scaled samples.
 
-== GAP-2  Exponent selection rule
-C §5.1 says "select e_b" without a rule.
-The text implies each e_b covers peaks up to 2^(24-e_b), where the scaled peak is exactly 2^15, one above the int16 maximum.
-The model instead picks the largest e_b with no avoidable saturation, so an exact power-of-two peak takes the next-lower exponent.
-The ECO SHALL state the rule and the saturation behavior at the boundary.
+== GAP-2  Exponent selection rule (CLOSED by ECO v6.3-rev1)
+C §5.1 originally said "select e_b" without a rule.
+WMAS-SPEC-v6.3-REV1 §7.2 freezes `e_b = clamp(floor(9 + log2(32767 / max(P_b, 1))), 0, 15)`, which is mathematically identical to `reference/wmas_ref/band0_bfp.py` `select_exponent()`.
+Closed in `spec/sections/c-codec.adoc` §5.1 and `reference/wmas_ref/band0_bfp.py`.
 
 == GAP-3  TPDF dither generator
-C §5.1 and §5.2 specify `d_1 - d_2` but no generator, word width, or seed.
+C §5.1 and §5.2 specify `d_1 - d_2` (clarified in WMAS-SPEC-v6.3-REV1 §7.2 as post-scaling `u_1 + u_2`, `u_1, u_2 ~ U(-0.5, +0.5)` in 16-bit quantizer LSB units) but no PRNG algorithm, word width, or seed.
 Bit-exact vectors with dither are impossible until this is fixed.
 Until then dither is an input to the model, and vectors are zero-dither.
 
-== GAP-4  "Without saturation" at e_b = 0
-C §5.1 claims 2^24 peaks map to 2^15 without saturation.
-2^15 exceeds +32767, so the positive full-scale peak saturates by one LSB (the negative peak fits).
-Harmless at about 0.0003 dB, but the sentence is false as written.
+== GAP-4  "Without saturation" at e_b = 0 (CLOSED by ECO v6.3-rev1)
+C §5.1 originally claimed 2^24 peaks map to 2^15 without saturation.
+WMAS-SPEC-v6.3-REV1 §7.2 replaces that phrasing with mapping into `[16,384, 32,767]`, and `spec/sections/c-codec.adoc` §5.1 now notes that a positive full-scale `2^24` M/S peak clamps at `+32767` by 1 LSB (the negative peak `-2^24` fits at `-32768`).
 
 == GAP-5  Mic spec-allowance latency total
 A §6.0 lists IEM stage values only.
@@ -31,3 +29,13 @@ See tools/derive_check.py check LAT-16.
 == GAP-6  Sub-spec stubs
 B §12-15, C §1-4 and §8-12, D §1-10 and E are summaries that defer to v6.0 to v6.2.1 documents not in this repository.
 Import those baselines as earlier commits, or restate the normative content, before the first freeze.
+
+== GAP-7  ADPCM step-size multiplier table M_b(q) & Delta_min
+C §5.2 specifies `Delta_b[n+1] = clamp(Delta_b[n] * M_b(q_b[n]), Delta_min, Delta_max)` without tabulating `M_b(q)` or `Delta_min`.
+Needed before a bit-exact Bands 1–3 ADPCM reference model can live in `reference/wmas_ref/`.
+
+== GAP-8  v6.3-REV1 vs. v6.2.2 discrepancies (see ECO v6.3-rev1)
+Three items in `WMAS-SPEC-v6.3-REV1` differ from `v6.2.2` and need a human resolution:
+10 MHz RF channel (§2.1) vs. 8.0 MHz TV channel (`tv_channel_mhz`);
+illustrative 5-row latency table / LDPC mention (§2.2) vs. L=48 CMFB `0.979 ms` / K=7 convolutional code;
+and `RK-4..RK-8` ID reuse (§8.2) vs. `spec/sections/a-system.adoc` §12.

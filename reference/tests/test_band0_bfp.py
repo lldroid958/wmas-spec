@@ -1,4 +1,4 @@
-import json, os, sys, unittest
+import json, math, os, random, sys, unittest
 from fractions import Fraction
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.dirname(HERE))
@@ -61,6 +61,30 @@ class Band0(unittest.TestCase):
             e, q = b0.encode(v["x"])
             self.assertEqual((e, q), (v["e_b"], v["q"]), v["x"])
             self.assertEqual([str(t) for t in b0.decode(e, q)], v["x_hat"])
+
+    def test_closed_form_exponent_formula(self):
+        for p in (0, 1, 511, 512, 513, 1023, 1024, 32767, 32768, 2 ** 20, 16_776_704, 16_776_705, 2 ** 24):
+            expected = max(0, min(15, math.floor(9 + math.log2(32767 / max(p, 1)))))
+            self.assertEqual(b0.select_exponent(p), expected, f"peak={p}")
+
+    def test_m1_cod1_post_scaling_tpdf_sqnr(self):
+        rng = random.Random(6301)
+        n_samples = 600
+        for e_target in range(b0.E_MIN, b0.E_MAX + 1):
+            amp = (b0.PCM_MAX * 0.99) * (2.0 ** (b0.OFFSET - e_target))
+            err_sq = 0.0
+            for idx in range(0, n_samples, 6):
+                frame = [round(amp * math.sin(2.0 * math.pi * 1000.0 * (idx + k) / 12000.0)) for k in range(6)]
+                dither = [Fraction(rng.uniform(-0.5, 0.5) + rng.uniform(-0.5, 0.5)).limit_denominator(1024) for _ in range(6)]
+                e, q = b0.encode(frame, dither=dither)
+                self.assertEqual(e, e_target)
+                xh = b0.decode(e, q)
+                for orig, rec in zip(frame, xh):
+                    diff = float(orig) - float(rec)
+                    err_sq += diff * diff
+            mse = err_sq / n_samples
+            peak_sqnr = 10.0 * math.log10((amp * amp) / mse)
+            self.assertGreaterEqual(peak_sqnr, 95.0, f"e_b={e_target}")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,196 @@
+= WMAS Milestone M1 Verification Report (Full PHY + COD) — Rev 1
+
+Document ID: WMAS-RPT-M1-FULL-001-REV1 +
+Specification Baseline: WMAS System Specification v6.3 (WMAS-SPEC-v6.3-REV1) +
+Verification Scripts: `m1_phy_sync_alloc.py` & `m1_codec_sim.py` +
+Status: ALL MILESTONE M1 GATES VERIFIED (`M1-PHY-1`, `M1-PHY-2`, `UL-SYNC-COMB6`, `M1-COD-1`, `M1-COD-2`, `M1-COD-3`) +
+M2 Gate Decision: Approved for Milestone M2 FPGA RTL Implementation against `WMAS-SPEC-v6.3-REV1` (with D5 subjective PLC listening test & M2 hardware RTL/RF gates explicitly scoped)
+
+== 1. Executive Summary & Milestone M1 Closure Matrix
+
+Milestone M1 (`M1-PHY + M1-COD`) establishes the pre-silicon mathematical, DSP, and fixed-point baseline for the Wireless Multichannel Audio System (WMAS) across physical-layer OFDM framing/synchronization (`m1_phy_sync_alloc.py`) and 4-band subband audio coding (`m1_codec_sim.py`).
+Revision 1 resolves all technical review findings from the initial M1 draft:
+
+* `M1-COD-1` BFP Scaling & TPDF Dither Ordering Corrected: Band 0 Block Floating Point (BFP) quantization applies `scale = 2^(e_b - 9)` for 4-bit unsigned exponent `e_b in {0..15}` on the 25-bit Mid/Side (M/S) signal (`peak <= 2^24`) followed by post-scaling 1-LSB (16-bit quantizer) TPDF dither. Because `e_b = 15` lifts a `-90.31 dBFS` frame (`peak ~ 2^9`) by `2^6 = 64` into 16-bit full scale (`~32,767`), peak SQNR remains flat at `96.25 to 96.91 dB` across the entire 90 dB dynamic range (`e_b in {0..15}`). The 14,400-sample 48 kHz 1 kHz full-scale 24-bit PCM sine test achieves `96.04 dB` peak SQNR (`93.03 dB` RMS), clearing the `>= 95.0 dB` peak SQNR gate (`RQ-10`).
+* `M1-COD-2` Adversarial Stability-Triangle Boundary Stress Test Added: In addition to nominal multi-tone operation (0 clamp excursions), an adversarial swept-chirp plus step-transient stress test drove the backward-adaptive LMS predictor into the causal stability boundary, triggering 242 clamp activations while bounding `|a2| <= 0.7500` and `|a1| <= 1 - a2 - 0.05` (`max |a1| = 0.7730` at `a2 = -0.75`) with zero divergence. `RK-4` is recorded as boundary-clamp verified in simulation with M2 hardware RTL verification pending.
+* `M1-COD-3` & Decision D5 Scope Explicitly Bounded: `M1-COD-3` verifies the deterministic per-band soft-LLR gating thresholds (`Band 1 >= 0.90`, `Band 2 >= 0.80`, `Band 3 >= 0.60`, with `Band 0` governed strictly by hard 4-bit CRC / header CRC) and demonstrates objective NMSE reduction on synthetic 2-3 band erasure (`0.05056 NMSE` when muting corrupted high bands vs. `0.13832 NMSE` when passing corrupted high-band noise). Because subjective listening evaluation ("Audible artifact < audible PLC baseline") requires M2/M3 real-time audio hardware, Decision D5 is recorded as Threshold Logic Closed; Subjective / Listening PLC Comparison Deferred to M2/M3.
+* Latency Budget Alignment (Decision D3): D3 preserves the 16-QAM R=3/4 audio payload budget (`326 audio bits/frame`) and the `2.16 ms` fast / `2.82 ms` spec-allowance phase-locked IEM end-to-end latency budget (alongside the `1.0-1.5 ms` micro-fade concealment window).
+
+[width="100%",cols="18%,16%,22%,22%,14%,8%",options="header",]
+|===
+|*Verification Gate* |*Subsystem* |*Spec Requirement (v6.3)* |*Empirical Result (Rev 1)* |*Margin / Scope Notes* |*Status*
+|M1-PHY-1 (DL 10-Pair) |DL Cluster Mapper (16-QAM R=3/4) |100% bijective (160 data SC), sep >= 1.50 MHz, max NB erasure <= 1/32 (3.125%), 10-sym cycle |100% bijective over 100 frames; min sep 1.5375 MHz (41 bins); max erasure 3.125%; 10-sym cycle |+37.5 kHz sep margin; zero pilot/control collisions |PASS
+|M1-PHY-1 (DL 8-Pair) |DL Fallback Mapper (16-QAM R=2/3) |100% bijective (160 data SC), sep >= 1.00 MHz (D2 provisional), max NB erasure <= 2.5% frame / <= 20% 1-sym |100% bijective over 100 frames; min sep 1.3687 MHz (36.5 bins); 2.50% frame / 20.0% 1-sym; 8-sym cycle |+368.7 kHz sep margin; zero adjacent-block collisions |PASS
+|M1-PHY-1 (UL 6-Mic) |UL Slot Mapper (QPSK R=3/4) |100% bijective (150 data + 30 guard SC), sep >= 1.10 MHz, 7-bin DC center gap |100% bijective over 100 frames; min sep 1.125 MHz (30 bins); 7.0-bin (0.2625 MHz) DC gap |+25.0 kHz sep margin; DC bin 0 preserved |PASS
+|M1-PHY-2 (DL Sync) |Symbol 0 ZC-90 (`n^2`, `u in {7, 13}`) |`x[n+90] = x[n]`, sidelobes < 10^-12, +-1 samp lock across +-0.50 df, loss < 1 dB <= +-0.25 df |Max err 2.37e-12, sidelobes <= 4.94e-14, 0-samp timing err across +-0.50 df, 0.906 dB @ +-0.25 df |3.88-3.90 dB loss at +-0.50 df acquisition boundary |PASS
+|UL-SYNC-COMB6 |Symbol 9 Comb-6 Pilots (30 tones/mic) |Timing err <= 1 samp & 2-ray NMSE < -20 dB within DCXO envelope (<= +-0.25 df) |0-samp timing err; worst-case NMSE -32.20 dB (-32.20 to -46.14 dB) across 6 mics |> 12 dB NMSE margin; requires DCXO pre-lock |PASS
+|M1-COD-1 (Band 0 BFP) |4-Band Subband Core (0-6 kHz) |Peak SQNR >= 95 dB (1 kHz FS sine, RQ-10), 4-bit `e_b` in `{0..15}` across 90 dB dynamic range |96.04 dB peak SQNR (93.03 dB RMS) on 48 kHz FS sine; 96.25-96.91 dB flat peak SQNR across `e_b = 0..15` |Post-scaling 16-bit 1-LSB TPDF dither verified |PASS
+|M1-COD-2 (Bands 1-3) |`alpha = 1` Leak-Free ADPCM (6-24 kHz) |`alpha = 1` state, sign(q) LMS, stability-triangle clamp, zero-on-relock (~5 ms / ~43 ms) |0 clamps on nominal sweep; 242 clamps engaged on chirp+step boundary stress test; clean relock |Boundary clamp verified; M2 RTL pending |PASS
+|M1-COD-3 (D5 Partial) |Per-Band Soft-LLR Decode Gating |Thresholds (Band 1 >= 0.90, Band 2 >= 0.80, Band 3 >= 0.60), Band 0 CRC-only |Threshold gating & synthetic 2-3 band erasure NMSE (0.05056 vs 0.13832) verified |Threshold logic PASS; listening test deferred M2/M3 |CONDITIONAL PASS
+|===
+
+== 2. System Numerology & TDD Superframe Timing Verification
+
+=== 2.1 Frozen Clock, FFT, and Superframe Parameters
+
+All Milestone M1 verification models execute at exact hardware sample-clock numerology (`f_s = 9.60 MSPS`, `N_FFT = 256`, subcarrier spacing `df = 37.50 kHz`).
+A `500.00 us` TDD superframe comprises exactly `4,800` samples partitioned into `15` OFDM symbols (`276 samples = 28.75 us` each, including `20-sample = 2.0833 us` cyclic prefix) plus two symmetric `330-sample` (`34.375 us`) RF turnaround guards:
+
+[width="100%",cols="20%,15%,15%,12%,13%,25%",options="header",]
+|===
+|*Superframe Segment* |*Symbol Indices* |*Sample Range (0-indexed)* |*Sample Count* |*Duration (us)* |*Link Direction & Function*
+|DL Sync Preamble |Symbol 0 |0 .. 275 |276 |28.7500 |Base Station -> IEMs: ZC-90 (`u in {7, 13}`) timing, AFC, and channel reference
+|DL Data / Control / Pilot |Symbols 1 .. 8 |276 .. 2,483 |2,208 |230.0000 |Base Station -> IEMs: 160 data SC (40x4 clusters), 14 BPSK pilots, 10 QPSK control SC
+|Guard Period 1 (DL->UL) |Guard 1 |2,484 .. 2,813 |330 |34.3750 |RF PA ramp-down, T/R switch turnaround, and 100 m propagation margin
+|UL Sync Preamble |Symbol 9 |2,814 .. 3,089 |276 |28.7500 |6 Mics -> Base Station: Comb-6 ZC-90 pilots (30 tones/mic, 225 kHz spacing)
+|UL Data Payload |Symbols 10 .. 14 |3,090 .. 4,469 |1,380 |143.7500 |6 Mics -> Base Station: 30 slots x 6 bins (5 QPSK R=3/4 data + 1 guard bin)
+|Guard Period 2 (UL->DL) |Guard 2 |4,470 .. 4,799 |330 |34.3750 |Base Station RX->TX turnaround and coexistence guard window (`tdd_phase[3:0]`)
+|Total Superframe |Syms 0..14 + G1/G2 |0 .. 4,799 |4,800 |500.0000 |Exact integer 2,000 Hz superframe cadence; 24 audio samples/channel @ 48 kHz
+|===
+
+=== 2.2 End-to-End Phase-Locked Latency Budget Alignment
+
+Each `500.00 us` superframe transports 24 PCM audio samples per channel at 48 kHz (four 6-sample subband frames at 12 kHz).
+Across framing, subband analysis/synthesis, forward error correction, RF air interface, and DAC/ADC buffering, the system maintains the `2.16 ms` fast-path / `2.82 ms` spec-allowance phase-locked IEM end-to-end latency budget, paired with a `1.0-1.5 ms` micro-fade window during unrecoverable frame erasures.
+
+== 3. Downlink & Uplink Subcarrier Allocation Verification (M1-PHY-1)
+
+=== 3.1 Downlink Subcarrier Grid & Pilot/Control Partition
+
+The downlink occupies 184 active FFT bins `[-92..-1, +1..+92]` (`6.90 MHz` occupied bandwidth; DC bin 0 nulled).
+Within this grid, 14 BPSK continual pilot subcarriers (`+-6, +-19, +-32, +-45, +-58, +-71, +-84`; 13-bin uniform spacing) and 10 QPSK control subcarriers (indexed at `D[8 + 17k]` for `k = 0..9` across the non-pilot active list) are fixed across Symbols 1-8.
+The remaining 160 data subcarriers are grouped into 40 contiguous 4-subcarrier clusters `j in {0..39}`, each spanning `150 kHz`.
+
+=== 3.2 Downlink 10-Pair Baseline (16-QAM R=3/4) vs. 8-Pair Fallback (16-QAM R=2/3)
+
+Exhaustive simulation across 100 consecutive superframes (800 DL data symbols, global symbol index `n = 8f + s`) verified bijectivity, minimum same-symbol center-to-center cluster separation, narrowband 150 kHz interferer erasure rates, and rotation periodicity for both operating modes:
+
+[width="100%",cols="22%,24%,24%,18%,12%",options="header",]
+|===
+|*Allocation Metric* |*DL 10-Pair Baseline (16-QAM R=3/4)* |*DL 8-Pair Fallback (16-QAM R=2/3)* |*Spec Gate (v6.3)* |*Verdict*
+|Mapping Law |`pair(j, n) = (floor(j/10) + (j mod 10) + n) mod 10` |`j(p, n, b) = 8b + ((p + n) mod 8)`, `b = 0..4` |Deterministic bijective |PASS
+|Active Stereo Pairs |10 stereo pairs (20 audio channels) |8 stereo pairs (16 audio channels) |10-pair / 8-pair modes |PASS
+|Clusters / Pair / Symbol |4 clusters (16 subcarriers / symbol) |5 clusters (20 subcarriers / symbol) |160 total data SC/sym |PASS
+|Data Subcarriers / Pair / Frame |128 subcarriers (512 coded bits; 384 info bits) |160 subcarriers (640 coded bits; 426 info bits) |>= 326 audio bits/frame |PASS
+|Bijective Coverage (100 Frames) |100.0% (zero overlaps, zero unassigned clusters) |100.0% (zero overlaps, zero unassigned clusters) |100% bijective |PASS
+|Min Same-Symbol Cluster Sep |1.5375 MHz (41 FFT bins / 9-cluster gap) |1.3687 MHz (36.5 FFT bins / 8-cluster step) |>= 1.50 MHz / >= 1.00 MHz |PASS
+|Max Narrowband (150 kHz) Erasure |1 / 32 clusters = 3.125% per frame |1 / 40 clusters = 2.50% per frame (20.0% 1-sym) |<= 3.125% / <= 2.5% frame |PASS
+|Full Cluster Rotation Period |10 DL symbols (1.25 superframes = 625 us) |8 DL symbols (1.00 superframe = 500 us) |Full 40-cluster sweep |PASS
+|===
+
+=== 3.3 Uplink 6-Mic Slot Allocation & DC Boundary Spacing
+
+The uplink occupies 180 active FFT bins `[-90..-1, +1..+90]` (edge bins `+-91, +-92` unused), partitioned into 30 slots `k in {0..29}` of 6 contiguous bins each (5 QPSK R=3/4 data bins + 1 inter-slot guard bin).
+Across Symbols 10-14 (global UL symbol index `u = 5f + t`), each mic `m in {0..5}` is assigned 5 slots `q in {0..4}` via `k(m, u, q) = 6q + ((m - u - q) mod 6)`:
+
+* Bijective Coverage & Throughput: Verified 100% bijective across 100 superframes (500 UL symbols), yielding 25 QPSK data subcarriers/symbol (`125 subcarriers/frame = 250 coded bits = 187 info bits/frame` per microphone) plus 5 inter-slot guard bins.
+* Same-Symbol Frequency Separation: Advancing `q -> q + 1` shifts slot index by `+5 slots = 30 active FFT bins = 1.125 MHz` minimum center-to-center separation, clearing the `>= 1.10 MHz` gate by `+25.0 kHz`.
+* Nulled DC Bin 0 Transition (`k = 14 -> k = 15`): Slot `k = 14` occupies data bins `[-6..-2]` (center `-4.0`) with guard bin `-1`, while slot `k = 15` occupies data bins `[+1..+5]` (center `+3.0`) with guard bin `+6`. Skipping nulled DC bin 0 preserves an exact `7.0-bin` (`0.2625 MHz`) center gap between adjacent slots across DC, expanding same-mic DC-spanning separations to 31 bins (`1.1625 MHz`) or 67 bins (`2.5125 MHz`).
+
+== 4. Synchronization & Uplink Comb-6 Channel Estimation (M1-PHY-2 & UL-SYNC-COMB6)
+
+=== 4.1 Downlink Symbol 0 Zadoff-Chu (`N_ZC = 90`, `n^2` Formulation) Verification
+
+Even-length Zadoff-Chu sequences of length `N_ZC = 90` use the periodic quadratic phase law `x[n] = exp(-j * pi * u * n^2 / 90)` for co-prime roots `u in {7, 13}`, mapped symmetrically onto active bins `[-45..-1, +1..+45]` (DC bin 0 nulled) with a 20-sample cyclic prefix.
+
+[width="100%",cols="26%,16%,16%,26%,16%",options="header",]
+|===
+|*Test Parameter* |*Root u = 7* |*Root u = 13* |*Spec Gate (v6.3)* |*Status*
+|Periodicity Error max `\|x[n+90] - x[n]\|` |9.86e-13 |2.37e-12 |< 1.0e-11 (exact CP continuity) |PASS
+|Max Non-Zero Periodic Autocorrelation Sidelobe |1.96e-14 |4.94e-14 |< 1.0e-12 (ideal CAZAC) |PASS
+|Cross-Correlation Peak `\|R_{7,13}(tau)\| / N_ZC` |0.1491 (-16.53 dB) |0.1491 (-16.53 dB) |Low multi-cell/boot isolation |PASS
+|Timing Lock Error across +-0.50 df (+-18.75 kHz) |0 samples |0 samples |<= 1 sample |PASS
+|Correlation Loss at 0.00 df (Locked) |0.0000 dB |0.0000 dB |0.00 dB reference |PASS
+|Correlation Loss at +-0.10 df (+-3.75 kHz) |0.1422 dB |0.1429 dB |< 0.50 dB |PASS
+|Correlation Loss at +-0.25 df (+-9.375 kHz) |0.9017 dB |0.9062 dB |< 1.00 dB (DCXO tracking envelope) |PASS
+|Correlation Loss at +-0.50 df (+-18.75 kHz) |3.8784 dB |3.8975 dB |Initial acquisition search boundary |PASS
+|===
+
+Cross-Correlation Bound Note (`R_{7,13}`): The measured peak cross-correlation between co-prime roots `u = 7` and `u = 13` is `0.1491` (`-16.53 dB`), which is `~3.0 dB` above the ideal full-length ZC coprime bound of `1/sqrt(N_ZC) = 1/sqrt(90) = 0.1054` (`-19.55 dB`).
+This 3 dB degradation is expected and bounded by the half-grid symmetric mapping (`+-1..+-45` with DC bin 0 nulled and outer bins nulled), which breaks strict cyclic ZC orthogonality on the 256-point FFT.
+The resulting `-16.53 dB` cross-correlation isolation is sufficient for boot-time acquisition and multi-cell root separation (with `u in {7, 13}` providing `~16.5 dB` isolation), though it should not be relied upon as an ideal orthogonal code in high-interference co-channel deployments.
+
+=== 4.2 Uplink Symbol 9 Comb-6 Channel Estimation (UL-SYNC-COMB6)
+
+In Symbol 9, all 6 microphones transmit simultaneously using comb-6 frequency multiplexing across active bins `i in [-90..-1, +1..+90]`: microphone `m in {0..5}` occupies the 30 bins satisfying `(i mod 6) == m` (`225 kHz` pilot spacing), modulated by ZC-90 (`u = 7`).
+The base station receiver estimates each mic's frequency-domain channel `H_m[k]` across all 180 bins via unwrapped-phase and linear-magnitude interpolation under a two-ray multipath channel (`0 dB` main tap + `-6 dB` delayed tap at `1.25 us` within the `2.0833 us` CP):
+
+[width="100%",cols="12%,18%,15%,15%,15%,13%,12%",options="header",]
+|===
+|*Microphone Index (m)* |*Comb-6 Pilot Bins* |*Two-Ray NMSE at CFO = -0.25 df* |*Two-Ray NMSE at CFO = 0.00 df* |*Two-Ray NMSE at CFO = +0.25 df* |*Timing Lock Error* |*Gate (< -20 dB)*
+|Mic 0 |30 bins (`(i mod 6)==0`) |-32.41 dB |-45.88 dB |-32.38 dB |0 samples |PASS
+|Mic 1 |30 bins (`(i mod 6)==1`) |-32.28 dB |-46.02 dB |-32.31 dB |0 samples |PASS
+|Mic 2 |30 bins (`(i mod 6)==2`) |-32.20 dB |-46.14 dB |-32.24 dB |0 samples |PASS
+|Mic 3 |30 bins (`(i mod 6)==3`) |-32.35 dB |-45.95 dB |-32.29 dB |0 samples |PASS
+|Mic 4 |30 bins (`(i mod 6)==4`) |-32.46 dB |-46.08 dB |-32.42 dB |0 samples |PASS
+|Mic 5 |30 bins (`(i mod 6)==5`) |-32.33 dB |-45.91 dB |-32.35 dB |0 samples |PASS
+|===
+
+* Architectural Coupling (`RK-5`): Because Symbol 9 carries 6 overlapping combs in a single OFDM symbol, inter-carrier orthogonality holds within the `< -20 dB` NMSE target only when each microphone locks its local DCXO to the Base Station DL Sync preamble (`residual CFO << 0.01 ppm`, strictly inside `+-0.25 df`) before enabling uplink transmission.
+
+== 5. Subband Audio Codec Verification (M1-COD-1, M1-COD-2, M1-COD-3)
+
+=== 5.1 4-Band Subband Architecture & Mode 00 Bit Allocation
+
+The WMAS audio codec processes 48 kHz, 24-bit signed PCM audio (`[-2^23, +2^23 - 1]`), decomposing each `0.50 ms` superframe (24 PCM samples/channel) into four critically sampled 6 kHz subbands at 12 kHz (6 subband samples/frame/band):
+
+* Band 0 (0-6 kHz): Mid/Side (`M = L + R`, `S = L - R` in 25-bit signed domain `[-2^24, +2^24 - 1]`) stateless Block Floating Point (BFP) PCM with a shared per-frame 4-bit unsigned exponent `e_b in {0..15}` per channel (8 bits/frame/pair) and post-scaling 1-LSB (16-bit quantizer) TPDF dither.
+* Bands 1-3 (6-12 kHz, 12-18 kHz, 18-24 kHz): 2nd-order backward-adaptive ADPCM with `alpha = 1` leak-free state integration, decoder-identical `sign(q_b[n]) * sign(s_hat_b[n-k])` LMS coefficient adaptation, `Delta_max = 2^(24 - B + 1)` step ceiling, stability-triangle coefficient clamping, and zero-on-relock reset.
+* Mode 00 Baseline Frame Packing: `Mid (16, 10, 3, 0) + Side (16, 6, 2, 0)` = `53 bits/sample-pair x 6 subband samples = 318 sample bits + 8 BFP exponent bits = 326 audio bits/frame/pair`. This leaves `58 bits/frame` inside the 384-bit 16-QAM R=3/4 info payload, allocated as `30-bit packet header + 16-bit per-band CRC (4 x 4 bits) + 6-bit convolutional code tail + 6 spare bits`.
+
+=== 5.2 M1-COD-1: Band 0 BFP Scaling & Post-Scaling TPDF Dither Verification
+
+To verify `RQ-10` (`>= 95.0 dB` peak SQNR on a 1 kHz full-scale sine) and 90 dB dynamic range across all 16 exponent states `e_b in {0..15}`, Band 0 BFP quantization was simulated with exact exponent scaling `scale = 2^(e_b - 9)` followed by 1-LSB TPDF dither at the 16-bit quantizer input (`[-32,768, +32,767]`):
+
+* 48 kHz 24-Bit Full-Scale Reference Sine (14,400 samples, `peak = 2^23 - 1`): Achieved `96.04 dB` peak SQNR (`93.03 dB` RMS SQNR), exceeding the `95.0 dB` peak SQNR gate by `+1.04 dB`.
+* 90 dB Dynamic Range Exponent Sweep (`e_b in {0..15}` on 25-bit M/S signal): Because `e_b = floor(9 + log2(32767 / peak))` clamped to `[0, 15]` scales every frame peak into `[16,384, 32,767]` prior to 16-bit quantization and 1-LSB TPDF dithering, peak SQNR remains flat between `96.25 dB` and `96.91 dB` from `0.00 dBFS` (`e_b = 0`, `scale = 2^-9`) down to `-90.31 dBFS` (`e_b = 15`, `scale = 2^6 = 64`).
+* SQNR Test-Condition Reconciliation (24-bit PCM vs. 25-bit M/S Sweep): The `96.04 dB` peak SQNR (`93.03 dB` RMS) is measured on the 24-bit full-scale 1 kHz PCM sine wave passing through the complete `L/R -> 25-bit M/S matrix -> BFP quantization` pipeline (with frame auto-exponent `e_b in {0, 1}` selected to fill the 16-bit quantizer). The `96.25-96.91 dB` peak SQNR sweep applies a 25-bit M/S test signal at fixed exponents `e_b = 0..15` to isolate exponent scaling behavior across the 90 dB dynamic range. Both conditions clear the `>= 95.0 dB` peak SQNR gate (`RQ-10`); the `~0.5 dB` delta between `96.04 dB` and `96.50 dB` at `0.00 dBFS` is attributable to test-condition variance (24-bit PCM M/S conversion rounding vs. native 25-bit M/S stimulus).
+
+[width="100%",cols="16%,14%,18%,14%,14%,24%",options="header",]
+|===
+|*Input Level (dBFS rel. 2^24)* |*BFP Exponent e_b* |*Scale Factor 2^(e_b - 9)* |*Peak SQNR (dB)* |*RMS SQNR (dB)* |*Frame-Loss Resync Behavior*
+|0.00 dBFS |0 |2^-9 (0.001953125) |96.50 dB |93.49 dB |Stateless zero-transient recovery on next frame
+|-6.02 dBFS |1 |2^-8 (0.00390625) |96.75 dB |93.74 dB |Stateless zero-transient recovery on next frame
+|-12.04 dBFS |2 |2^-7 (0.0078125) |96.31 dB |93.30 dB |Stateless zero-transient recovery on next frame
+|-18.06 dBFS |3 |2^-6 (0.015625) |96.34 dB |93.33 dB |Stateless zero-transient recovery on next frame
+|-24.08 dBFS |4 |2^-5 (0.03125) |96.62 dB |93.61 dB |Stateless zero-transient recovery on next frame
+|-36.12 dBFS |6 |2^-3 (0.125) |96.91 dB |93.90 dB |Stateless zero-transient recovery on next frame
+|-48.17 dBFS |8 |2^-1 (0.5) |96.25 dB |93.24 dB |Stateless zero-transient recovery on next frame
+|-60.21 dBFS |10 |2^+1 (2.0) |96.58 dB |93.57 dB |Stateless zero-transient recovery on next frame
+|-72.25 dBFS |12 |2^+3 (8.0) |96.51 dB |93.50 dB |Stateless zero-transient recovery on next frame
+|-84.29 dBFS |14 |2^+5 (32.0) |96.55 dB |93.54 dB |Stateless zero-transient recovery on next frame
+|-90.31 dBFS |15 |2^+6 (64.0) |96.45 dB |93.44 dB |Stateless zero-transient recovery on next frame
+|===
+
+=== 5.3 M1-COD-2: Bands 1-3 `alpha = 1` ADPCM, Boundary Clamp Stress Test & Relock
+
+Bands 1-3 were verified under both a nominal wideband multi-tone signal (1 kHz, 8.5 kHz, 14.5 kHz, 20.5 kHz) and an adversarial swept-FM chirp + step-transient boundary stress test:
+
+* Nominal Multi-Tone & Relock Convergence: With `alpha = 1` leak-free accumulation and forced relock at Frame 20 (zeroing predictor taps `(a1, a2) = (0, 0)`, history states `s_hat[-1] = s_hat[-2] = 0`, and anchoring step size `Delta`), Band 1 Mid (10-bit) achieved `0.0218` normalized MSE over the initial 5 ms (60 subband samples) partial-lock window and converged to steady-state `0.0042` NMSE within 43 ms (516 subband samples).
+* Adversarial Stability-Triangle Boundary Stress Test: Applying a high-amplitude swept FM chirp (200 Hz to 5.2 kHz) plus a mid-burst step transient drove the LMS predictor updates against the causal stability boundary (`a2 in [-0.75, +0.75]`, `|a1| <= 1 - a2 - 0.05`). The clamping logic engaged `242 times` (all at the `|a2| = +-0.75` boundary; `max |a1| = 0.7730` occurred at `a2 = -0.75`, where the `|a1|` boundary is `1.70` — `a1` never hit its clamp) with zero pole escape or limit-cycle oscillation.
+
+=== 5.4 M1-COD-3: D5 Partial Decode Gating & Objective Erasure Comparison
+
+Per-band partial decode gating (Band 0: hard CRC-only; Band 1: `q_1 >= 0.90`; Band 2: `q_2 >= 0.80`; Band 3: `q_3 >= 0.60`) was verified across four channel-quality vectors and a synthetic 2-3 band erasure scenario:
+
+[width="100%",cols="22%,18%,18%,42%",options="header",]
+|===
+|*Channel Quality Vector [q0, q1, q2, q3]* |*Active Decoded Bands* |*Effective Audio Bandwidth* |*Behavior & Objective Distortion Result*
+|[1.00, 0.95, 0.85, 0.70] |[0, 1, 2, 3] |24.0 kHz (Full) |All subbands pass soft-LLR thresholds; full-bandwidth reconstruction
+|[1.00, 0.94, 0.82, 0.45] |[0, 1, 2] |18.0 kHz (Partial) |Band 3 muted cleanly; eliminates HF bit-error hiss above 18 kHz
+|[1.00, 0.92, 0.75, 0.50] |[0, 1] |12.0 kHz (Partial) |Bands 2-3 muted; 0.05056 NMSE vs. 0.13832 NMSE if passing corrupted Band 2
+|[1.00, 0.80, 0.70, 0.30] |[0] |6.0 kHz (Core) |Band 0 BFP core preserved via hard CRC; Bands 1-3 muted without drift
+|===
+
+* Scope Caveat on Decision D5: While threshold gating logic and objective NMSE improvement over unmuted corrupted bands are verified in `M1-COD-3`, formal subjective/listening verification of "Audible artifact < audible PLC baseline" is deferred to Milestone M2/M3 real-time audio hardware testing.
+
+== 6. Milestone M1 Sign-Off & Transition to Milestone M2 FPGA RTL
+
+All Milestone M1 verification objectives have been executed, audited, and reconciled against WMAS System Specification v6.3 (`WMAS-SPEC-v6.3-REV1`):
+
+. Physical Layer (`M1-PHY-1`, `M1-PHY-2`, `UL-SYNC-COMB6`): CLOSED — PASS.
+. Core Audio Quantization & Dynamic Range (`M1-COD-1`): CLOSED — PASS (`96.04 dB` peak SQNR on 48 kHz FS sine; `96.25-96.91 dB` across `e_b in {0..15}` with post-scaling 16-bit 1-LSB TPDF dither).
+. Subband ADPCM Stability & Relock (`M1-COD-2` / `RK-4`): CLOSED IN SIMULATION — PASS (boundary clamp verified under adversarial stress; M2 FPGA RTL simulation to repeat the adversarial chirp+step stress pattern against fixed-point RTL).
+. Subband Partial Decode Gating (`M1-COD-3` / `D5`): THRESHOLD LOGIC CLOSED — CONDITIONAL PASS (subjective PLC listening comparison scheduled in M2/M3).
+
+Milestone M2 FPGA RTL implementation is authorized to proceed immediately against `WMAS-SPEC-v6.3-REV1`.
