@@ -38,3 +38,7 @@ A disagreement between layers is a defect, resolved by an ECO.
 The prose is a mechanical conversion of the Word file.
 It is not yet in RFC 2119 language and many numbers are still literals in prose; the ratchet baseline records the current count.
 Sub-specs B, C, D and E contain summary stubs that defer to earlier documents (see `eco/BACKLOG.adoc`, GAP-6).
+
+## License
+
+This project is dual-licensed - see the [LICENSE](./LICENSE) file for details.
