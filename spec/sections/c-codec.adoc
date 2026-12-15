@@ -38,7 +38,7 @@ Band 0 Mid and Side streams use stateless Block-Floating-Point PCM per 6-sample 
 Bands 1, 2, and 3 use 2nd-order backward-adaptive ADPCM with decoder-identical state updates:
 
 * Prediction: s_tilde_b[n] = a_\{1,b} * s_hat_b[n-1] + a_\{2,b} * s_hat_b[n-2]
-* Residual & Dither (`GAP-9`): r_b[n] = x_b[n] - s_tilde_b[n]; r'_b[n] = r_b[n] + d_1 - d_2 (note: `m1_codec_sim.py` applies half-LSB `+-0.5 * Delta_b[n]` TPDF dither rather than full-LSB `+-1.0 * Delta_b[n]`; human decision required prior to M2 freeze).
+* Residual & Dither (`GAP-9`): r_b[n] = x_b[n] - s_tilde_b[n]; r'_b[n] = r_b[n] + d_1 - d_2 (note: `m1_codec_sim.py` applies half-LSB `±0.5 * Delta_b[n]` TPDF dither rather than full-LSB `±1.0 * Delta_b[n]`; human decision required prior to M2 freeze).
 * Quantize & Reconstruct: q_b[n] = clamp(round(r'_b[n] / Delta_b[n]), -2^\{B_b-1}, 2^\{B_b-1}-1); r_hat_b[n] = q_b[n] * Delta_b[n]
 * Leak-Free State Update (alpha = 1): s_hat_b[n] = s_tilde_b[n] + r_hat_b[n] (no 31/32 leak factor).
 * Step-Size Adaptation & Bound (`GAP-7` closed): Delta_b[n+1] = clamp(Delta_b[n] * M_b(q_b[n]), {p_adpcm_delta_min}, Delta_max), with Delta_min = {p_adpcm_delta_min} LSB and Delta_max = 2^\{24 - B_b + 1} LSB (so Delta_max * 2^\{B_b - 1} = 2^\{24} full-scale across bands: e.g., B=10 -> Delta_max = 2^15 = 32,768; B=6 -> 2^19 = 524,288; B=3 -> 2^22 = 4,194,304).
