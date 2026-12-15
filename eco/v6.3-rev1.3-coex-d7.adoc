@@ -1,0 +1,76 @@
+= ECO v6.3-rev1.3: Coexistence gating windows fix, D7 mic control path, RK-13, and D1 cap-aware fallback ordering
+:eco-id: v6.3-rev1.3
+:status: draft
+:base: v6.3-rev1.2
+:affects: spec/front.adoc, spec/sections/a-system.adoc, spec/sections/b-phy.adoc, spec/sections/d-control-plane.adoc, params/coex_windows.yaml, params/reconciliation.yaml, reference/wmas_ref/coex_gating.py, reference/tests/test_coex_gating.py, reports/WMAS-RPT-M1-FULL-001-ADD1.adoc
+:author: WMAS System Engineering
+:date: 2026-12-15
+
+////
+changes:
+  - {param: dl_sync_start_sample, new: 0}
+  - {param: dl_sync_end_sample, new: 275}
+  - {param: dl_data_start_sample, new: 276}
+  - {param: dl_data_end_sample, new: 2483}
+  - {param: guard1_start_sample, new: 2484}
+  - {param: guard1_end_sample, new: 2813}
+  - {param: ul_sync_start_sample, new: 2814}
+  - {param: ul_sync_end_sample, new: 3089}
+  - {param: ul_data_start_sample, new: 3090}
+  - {param: ul_data_end_sample, new: 4469}
+  - {param: guard2_start_sample, new: 4470}
+  - {param: guard2_end_sample, new: 4799}
+  - {param: coex_beltpack_rx_sym_start, new: 0}
+  - {param: coex_beltpack_rx_sym_end, new: 8}
+  - {param: coex_mic_rx_sym_start, new: 0}
+  - {param: coex_mic_rx_sym_end, new: 0}
+  - {param: coex_mic_ext_rx_sym_start, new: 0}
+  - {param: coex_mic_ext_rx_sym_end, new: 8}
+  - {param: coex_base_rx_sym_start, new: 9}
+  - {param: coex_base_rx_sym_end, new: 14}
+  - {param: coex_beltpack_rx_samples, new: 2484}
+  - {param: coex_mic_rx_samples, new: 276}
+  - {param: coex_base_rx_samples, new: 1656}
+  - {param: coex_mic_duty_pct, new: 5.75}
+  - {param: coex_mic_ext_duty_pct, new: 51.75}
+  - {param: d7_mesh_preload_lead_ms, new: 50}
+  - {param: d1_nominal_radius_m, new: 50}
+  - {param: d1_fallback_radius_m, new: 30}
+  - {param: ctrl_band_ghz, new: 2.4}
+////
+
+== Intent
+This ECO corrects inverted 2.4 GHz coexistence gating windows across `A §8`, `B §12–15`, and `D §9.3` so `mesh_tx_enable` disables 2.4 GHz TX during each device's actual UHF RX slots (`2`-sample setup margin).
+It registers Decision `D7` (mic control-path architecture: `5.75%`-duty mesh-preloaded path at `>= 50` ms preload lead as baseline vs. `51.75%` DL RX window, M3-gated), adds Risk `RK-13` (DL estimation-limited failure `NMSE > -33` dB not rescued by 8-pair fallback), and updates `D1` fallback ordering so `30` m radius is preferred over 8-pair `R=2/3` when the `13.0` dBm EIRP cap binds.
+
+== Rationale
+As previously written in `A §8`, the coexistence gating windows were inverted relative to their stated intent ("disable 2.4 GHz TX during UHF RX slots"), which would enable 2.4 GHz TX during UHF RX and fail `M2-COEX-1` desense.
+Additionally, a `5.75%`-duty mic receiving only DL Sync symbol `0` cannot read DL control SCs (symbols `1–8`), requiring explicit registration of `D7` and the `50` ms mesh-preload contract in `D §4–10` before `M2-COEX-1` RTL freeze.
+Finally, under the `13.0` dBm EIRP cap (`d_eff = 3`), 10-pair fails (`-4.3` dB) and `30` m radius preserves `26` channels and `RQ-18` compliance (`3.77` ch/MHz), while `RK-13` flags that estimation-limited failure (`NMSE > -33` dB) must be diagnosed via `SR-1` rather than framer fallback.
+
+== Rejected options
+- Keeping the inverted `A §8` windows (`beltpack: UL slot only; mic: DL data 1–8; base: DL 1–8`): rejected because beltpack RX is DL `0–8`, mic baseline RX is DL Sync `0`, and base RX is UL `9–14`. // numcheck:ignore
+- Silently picking one `D7` path without M3 power/desense measurements: rejected; both `5.75%` mesh-preload (baseline) and `51.75%` extended RX are explicitly documented as `D7` (`OPEN`, M3-gated).
+- Preferring 8-pair `R=2/3` over `30` m radius when the `13.0` dBm EIRP cap binds: rejected because `30` m radius preserves all `26` channels (`3.77` ch/MHz).
+
+== Normative text changes
+- `spec/front.adoc`: appended `ECO v6.3-rev1.3`.
+- `spec/sections/a-system.adoc`: updated header, §8 coexistence gating windows (`beltpack: DL 0–8`, `mic: DL Sync 0`, `base: UL 9–14`), §11 (`D1` cap-aware fallback ordering and new `D7` entry), and §12 (new `RK-13` entry, dated per §14).
+- `spec/sections/b-phy.adoc`: updated header and §12–15 coexistence gating prose.
+- `spec/sections/d-control-plane.adoc`: updated header to `v6.3-REV1.3-D` (per `A §14`), added §4–10 `D7` `50` ms mesh-preload contract, and added §9.3 RTL coexistence gating windows with `2`-sample (`208.3` ns) setup margin.
+- `reports/WMAS-RPT-M1-FULL-001-ADD1.adoc`: archived `PREREQ-1` 100-frame addendum report.
+
+== Parameter changes
+Added `params/coex_windows.yaml` (28 parameters matching the `changes:` block above) and `COEX-01`..`COEX-04` in `params/reconciliation.yaml`. // numcheck:ignore
+
+== Reference-model and vector impact
+- `reference/wmas_ref/coex_gating.py`: added `mesh_tx_enable(phase, mode, device)` and test-vector helpers implementing blanking across each device's UHF RX window with `2`-sample setup margin.
+- `reference/tests/test_coex_gating.py`: verifies 2.4 GHz TX blanking across every device's UHF RX window and `2`-sample setup margin.
+
+== Verification impact
+- `tools/derive_check.py`: `129` checks (`COEX-01`..`COEX-04` added), `0` failed, `1` pre-existing `LAT-16` warning. // numcheck:ignore
+- `python3 -m unittest discover -s reference/tests -v`: `23` tests pass (`test_coex_gating` added). // numcheck:ignore
+- `M2-COEX-1` RTL verifies the corrected gating windows; `D7` closes at M3.
+
+== Freeze scope
+Stacked on `v6.3-rev1.2` before the signed M2 freeze tag; does not re-open M1 codec/sync closure.
