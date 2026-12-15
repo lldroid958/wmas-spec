@@ -122,3 +122,23 @@ checks:
   - {id: RF-09, expr: "round(tdd_total_channels_fallback / occupied_bw_mhz, 2)", expect: 3.19, tol: 1e-9, ref: tdd_channel_density_fallback}
   - {id: RF-10, expr: "tdd_channel_density_fallback >= tdd_channel_density_min", expect: true}
   - {id: RF-11, expr: "tv_channel_mhz - occupied_bw_mhz", expect: 1.1, tol: 1e-9, ref: digital_guard_total_mhz}
+  # ---- Link budget & D1 SNR derivation (WMAS-NOTE-D1-SNR-REV1) -----------
+  - {id: LINK-01, expr: "uhf_eirp_dbm - dl_fspl_50m_db - dl_body_loss_db + dl_rx_div_gain_db", expect: -57.05, tol: 1e-9, ref: dl_rx_port_nominal_dbm}
+  - {id: LINK-02, expr: "dl_eirp_cap_dbm - dl_fspl_50m_db - dl_body_loss_db + dl_rx_div_gain_db", expect: -63.2, tol: 1e-9, ref: dl_rx_port_cap_dbm}
+  - {id: LINK-03, expr: "ul_eirp_dbm - dl_fspl_50m_db - dl_body_loss_db + ul_rx_div_gain_db", expect: -60.05, tol: 1e-9, ref: ul_rx_port_dbm}
+  - {id: LINK-04, expr: "abs((dl_rx_port_nominal_dbm - dl_noise_floor_dbm) - dl_snr_nominal_db) <= 0.06", expect: true}
+  - {id: LINK-05, expr: "dl_rx_port_cap_dbm - dl_noise_floor_dbm", expect: 36.3, tol: 1e-9, ref: dl_snr_cap_db}
+  - {id: LINK-06, expr: "abs((ul_rx_port_dbm - ul_noise_floor_dbm) - ul_snr_db) <= 0.06", expect: true}
+  - {id: LINK-07, expr: "round(10 * log10((dl_required_bits_total * dl_ad_placeholder * 126 / frame_loss_target) ** (1 / 5)), 1)", expect: 25.4, tol: 1e-9, ref: dl_req_esn0_deff5_opt_db}
+  - {id: LINK-08, expr: "dl_req_esn0_deff5_opt_db + dl_impl_allowance_db", expect: 27.4, tol: 1e-9, ref: dl_req_esn0_deff5_db}
+  - {id: LINK-09, expr: "round(10 * log10((dl_required_bits_total * dl_ad_placeholder * 462 / frame_loss_target) ** (1 / 6)), 1)", expect: 22.1, tol: 1e-9, ref: dl_req_esn0_deff6_opt_db}
+  - {id: LINK-10, expr: "dl_req_esn0_deff6_opt_db + dl_impl_allowance_db", expect: 24.1, tol: 1e-9, ref: dl_req_esn0_deff6_db}
+  - {id: LINK-11, expr: "dl_snr_nominal_db - dl_req_esn0_deff5_db", expect: 15.0, tol: 1e-9, ref: dl_margin_10pair_deff5_db}
+  - {id: LINK-12, expr: "dl_snr_cap_db - dl_req_esn0_deff5_db", expect: 8.9, tol: 1e-9, ref: dl_margin_10pair_cap_deff5_db}
+  - {id: LINK-13, expr: "dl_snr_cap_db - dl_req_esn0_deff3_db", expect: -4.3, tol: 1e-9, ref: dl_margin_10pair_cap_deff3_db}
+  - {id: LINK-14, expr: "dl_snr_nominal_db - dl_req_esn0_deff6_db", expect: 18.3, tol: 1e-9, ref: dl_margin_8pair_deff6_db}
+  - {id: LINK-15, expr: "dl_req_esn0_deff5_db - dl_req_esn0_deff6_db", expect: 3.3, tol: 1e-9, ref: dl_faded_relief_deff56_db}
+  - {id: LINK-16, expr: "13 * scs / 1000", expect: 487.5, tol: 1e-9, ref: dl_pilot_spacing_khz}
+  - {id: LINK-17, expr: "10 * log10(1 / (10**(dl_req_esn0_deff5_db/10) / 10**0.1) - 1 / 10**(dl_req_esn0_deff5_db/10)) <= dl_nmse_gate_db", expect: true}
+  - {id: LINK-18, expr: "abs(10 * log10(rate_r23 / (dl_required_bits_total / 640)) - dl_pad_credit_8pair_db) < 0.05", expect: true}
+  - {id: LINK-19, expr: "abs(10 * log10(rate_r34 / (ul_required_bits_total / 250)) - ul_pad_credit_db) < 0.05", expect: true}

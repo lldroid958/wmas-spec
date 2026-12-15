@@ -1,6 +1,6 @@
 = v6.3-REV1-B — PHY Specification
 
-Document: v6.3-REV1-B PHY Specification (updated from v6.2.2-B by ECO v6.3-rev1) | Status: Freeze candidate for Milestone M2 FPGA RTL (pending signed freeze tag); D1 (10 pairs R=3/4 vs. 8 pairs R=2/3 fallback / stage radius) and D2 (cluster size / venue B_c) M3-gated | Parent: WMAS-SPEC-v6.3-REV1 | Supersedes: v6.2.2-B, v6.2.1-B
+Document: v6.3-REV1-B PHY Specification (updated from v6.2.2-B by ECO v6.3-rev1 and ECO v6.3-rev1.2) | Status: Freeze candidate for Milestone M2 FPGA RTL (pending signed freeze tag); D1 (10 pairs R=3/4 vs. 8 pairs R=2/3 fallback / stage radius) and D2 (cluster size / venue B_c) M3-gated | Parent: WMAS-SPEC-v6.3-REV1 | Supersedes: v6.2.2-B, v6.2.1-B
 
 == 1. Purpose and scope
 
@@ -80,7 +80,7 @@ Because UL data symbols (10–14) carry no embedded pilot subcarriers, Symbol 9 
 |Control SC |10, at D[8 + 17k] for k = 0..9 |QPSK R=1/2 -> 80 info bits/frame (24-bit epoch + 16-bit CRC + 34 reserved + 6 tail)
 |Data SC |160 |170 - 10; partitioned into 40 contiguous clusters of 4 SC
 |10-Pair R=3/4 Mode (Baseline) |4 clusters/pair/sym = 128 SC/pair/frame -> 512 coded b -> 384 info b |378 required (326 audio + 52 overhead) + 6 spare bits/pair/frame (R=2/3 at 10 pairs gives 341 b = -37 short, infeasible)
-|8-Pair R=2/3 Mode (Preferred D1 Fallback) |5 clusters/pair/sym = 160 SC/pair/frame -> 640 coded b -> 426 info b |378 required + 48 spare bits/pair/frame (~3 dB coding gain for 10^-7 target)
+|8-Pair R=2/3 Mode (Preferred D1 Fallback) |5 clusters/pair/sym = 160 SC/pair/frame -> 640 coded b -> 426 info b |378 required + 48 spare bits/pair/frame (~{p_dl_awgn_coding_gain_r23_db} dB AWGN coding gain; ~{p_dl_faded_relief_deff56_db} dB faded-link relief via d_eff 5->6, D1/D2-gated, requires PREREQ-1)
 |8-Pair R=3/4 Mode (Secondary Fallback) |5 clusters/pair/sym = 160 SC/pair/frame -> 640 coded b -> 480 info b |378 required + 102 spare bits/pair/frame (same R=3/4 FEC; lower coding gain than R=2/3)
 |===
 
@@ -96,13 +96,13 @@ ____
 pair(j, n) = (r + n + q) mod 10, where q = floor(j / 10), r = j mod 10, n = 8f + s
 ____
 
-For the 8-pair fallback mode (p in \{0..7}, 5 clusters/pair/sym across the 40 clusters), the framer SHALL assign clusters according to:
+For the 8-pair fallback mode (p in \{0..7}, 5 clusters/pair/sym across the 40 clusters), the framer SHALL assign clusters with an explicit frame term (`PREREQ-1`) according to:
 
 ____
-j(p, n, b) = 8*b + ((p + n) mod 8), for pair p in \{0..7}, block b in \{0..4}, n = 8f + s
+j(p, f, s, b) = 8*b + ((p + s + f) mod 8), for pair p in \{0..7}, block b in \{0..4}, frame f, DL data symbol s in \{0..7}
 ____
 
-This 8-pair block-interleaved assignment yields {p_clusters_per_pair_8} clusters/pair/symbol ({p_dl_min_sep_8pair_mhz} MHz / {p_dl_min_sep_8pair_bins} bins minimum same-symbol center separation with zero adjacent-block collisions), {p_nb_erasure_max_8pair} maximum narrowband erasure per frame, and full 40-cluster rotation every {p_dl_rotation_syms_8pair} symbols.
+This 8-pair block-interleaved assignment yields {p_clusters_per_pair_8} clusters/pair/symbol ({p_dl_min_sep_8pair_mhz} MHz / {p_dl_min_sep_8pair_bins} bins minimum same-symbol center separation with zero adjacent-block collisions), {p_nb_erasure_max_8pair} maximum narrowband erasure per frame, frame-aligned within-frame 40-cluster completeness ({p_dl_rotation_syms_8pair} symbols per frame f), and full {p_dl_cross_frame_rot_8pair}-frame cross-frame owner rotation at every fixed symbol index s. Arbitrary straddling 8-symbol windows do not preserve 40-cluster completeness and are mathematically incompatible with cross-frame rotation when symbols/frame equals {p_dl_rotation_syms_8pair}.
 
 Guaranteed mathematical properties for the 10-pair bijection:
 
@@ -151,16 +151,20 @@ Properties: Bijective; advancing q -> q + 1 steps by {p_ul_slots_per_mic} slots 
 == 8. Downlink modulation, control SCs, and FEC
 
 Data SCs: 16-QAM Gray-coded, K=7 convolutional code ([171, 133]_8) punctured to R=3/4 in 10-pair mode (128 SC/pair -> 512 coded b -> 384 info b; 378 used, 6 spare) or R=2/3 in 8-pair fallback mode (160 SC/pair -> 640 coded b -> 426 info b; 378 used, 48 spare). Depth-128 per-pair interleaver and soft-input erasure-aware Viterbi (3-bit LLR scaled by |H_k|^2).
+Per `SR-2`, spare info bits SHALL be known zeros and the Viterbi decoder SHALL prune paths inconsistent with known-zero padding (+{p_dl_pad_credit_8pair_db} dB credit in 8-pair R=2/3).
 
 Control SCs (10/symbol at D[8 + 17k] = 80/frame): Broadcast QPSK Gray-coded, K=7 R=1/2 convolutional code -> 80 info bits/frame carrying 24-bit epoch/activation header + 16-bit CRC + 34 reserved bits + 6 convolutional tail bits.
 
 == 9. Uplink modulation and FEC
 
 QPSK Gray-coded, K=7 convolutional code punctured to R=3/4 (125 SC/frame -> 250 coded bits -> 187 info bits: 168 payload + 6 tail + 13 spare). R=2/3 yields 166 bits and is unsupported on UL.
+Per `SR-2`, the {p_ul_spare_bits} spare info bits SHALL be known zeros and the Viterbi decoder SHALL prune inconsistent paths (+{p_ul_pad_credit_db} dB credit).
 
 == 10. Channel estimation and equalization
 
-DL: 14-pilot LS + linear interpolation + IIR smoothing (lambda=0.9) + MMSE equalization W_k = H_k^* / (|H_k|^2 + sigma^2) on switched-diversity (D=1 spatial) beltpack RX. UL: Symbol 9 comb-6 LS per mic across 2 RX antennas + linear interpolation + 2x2 MRC combining + MMSE equalization.
+DL: 14-pilot LS + linear interpolation + IIR smoothing (lambda=0.9) + MMSE equalization W_k = H_k^* / (|H_k|^2 + sigma^2) on switched-diversity (D=1 spatial) beltpack RX.
+Per `SR-1`, DL channel estimation across the {p_dl_pilot_spacing_khz} kHz pilot spacing SHALL maintain NMSE <= {p_dl_nmse_gate_db} dB across D2 venue channels (measured in `M3-RF-1`).
+UL: Symbol 9 comb-6 LS per mic across 2 RX antennas + linear interpolation + 2x2 MRC combining + MMSE equalization.
 
 == 11. Link budget and capacity reconciliation
 
@@ -171,7 +175,7 @@ DL: 14-pilot LS + linear interpolation + IIR smoothing (lambda=0.9) + MMSE equal
 |*Configuration* |*SC / Pair* |*Coded Bits* |*Info Bits* |*Spare vs. 378 b* |*Feasibility / Role*
 |10 pairs, 16-QAM R=3/4 |128 |512 |384 |+6 bits |Baseline mode (326 audio + 52 overhead = 378 b)
 |10 pairs, 16-QAM R=2/3 |128 |512 |341 |-37 bits |Infeasible (-37 bits short)
-|8 pairs, 16-QAM R=2/3 |160 |640 |426 |+48 bits |Preferred D1 fallback (~3 dB coding gain)
+|8 pairs, 16-QAM R=2/3 |160 |640 |426 |+48 bits |Preferred D1 fallback (~{p_dl_awgn_coding_gain_r23_db} dB AWGN coding gain; ~{p_dl_faded_relief_deff56_db} dB faded-link relief via d_eff 5->6, D1/D2-gated, requires PREREQ-1)
 |8 pairs, 16-QAM R=3/4 |160 |640 |480 |+102 bits |Secondary fallback (same R=3/4 FEC)
 |UL Mic (125 SC, QPSK R=3/4) |125 / mic |250 |187 |+13 vs. 174 b |Baseline UL mode (R=2/3 gives 166 b = -8 short)
 |===
@@ -186,16 +190,17 @@ Using a consistent receiver noise figure NF = 6.1 dB (kTB = -174 + 10*log10(BW) 
 |TX Output |+17.0 dBm ERP (+19.15 EIRP) |+13.0 dBm EIRP |+11.0 dBm ERP (+13.15 EIRP)
 |Path Loss (50 m) + Body Fade |-77.7 dB (-62.7 - 15.0) |-77.7 dB |-77.7 dB
 |RX Diversity Gain |+1.5 dB (D=1 switched div) |+1.5 dB |+4.5 dB (2x2 MRC)
-|RX Power at Port |-59.2 dBm |-63.2 dBm |-62.2 dBm (11 - 62.7 - 15 + 4.5)
+|RX Power at Port |{p_dl_rx_port_nominal_dbm} dBm (19.15 - 62.7 - 15.0 + 1.5) |{p_dl_rx_port_cap_dbm} dBm |{p_ul_rx_port_dbm} dBm (13.15 - 62.7 - 15.0 + 4.5)
 |Thermal Noise (kTB + NF, NF=6.1 dB) |-99.5 dBm (6.90 MHz) |-99.5 dBm (6.90 MHz) |-108.2 dBm (25 SC = 0.9375 MHz)
-|SNR |40.3 dB |36.3 dB |46.0 dB
-|Required SNR (10^-7 frame loss) |+22.0 dB (16-QAM R=3/4) |+22.0 dB (16-QAM R=3/4) |+12.5 dB (QPSK R=3/4)
-|Link Margin |+18.3 dB (D1 gate) |+14.3 dB |+33.5 dB
+|SNR |{p_dl_snr_nominal_db} dB |{p_dl_snr_cap_db} dB |{p_ul_snr_db} dB
+|Required Es/N0 (10^-7 frame loss; `WMAS-NOTE-D1-SNR-REV1.1`) |{p_dl_req_esn0_deff5_db} dB (d_eff=5; {p_dl_req_esn0_deff4_db} dB @ d_eff=4; {p_dl_req_esn0_deff3_db} dB @ d_eff=3; +{p_dl_impl_allowance_db} dB allowance, D1/D2-gated; +22.0 dB Rician LOS K >= {p_dl_rician_k_min_db} dB only) |{p_dl_req_esn0_deff5_db} dB (d_eff=5; {p_dl_req_esn0_deff3_db} dB @ d_eff=3; D1/D2-gated) |~{p_ul_req_esn0_min_db}–{p_ul_req_esn0_max_db} dB (derived 2x2 MRC placeholder; formal UL addendum deferred)
+|Link Margin |+{p_dl_margin_10pair_deff5_db} dB @ d_eff=5 (+{p_dl_margin_10pair_deff4_db} dB @ d_eff=4; +{p_dl_margin_10pair_deff3_db} dB @ d_eff=3; 8-pair d_eff=6 +{p_dl_margin_8pair_deff6_db} dB) |+{p_dl_margin_10pair_cap_deff5_db} dB @ d_eff=5 (+{p_dl_margin_10pair_cap_deff4_db} dB @ d_eff=4; {p_dl_margin_10pair_cap_deff3_db} dB FAILS @ d_eff=3; 8-pair d_eff=6 +{p_dl_margin_8pair_cap_deff6_db} dB) |> {p_ul_margin_min_db} dB
 |===
 
 === 11.3 Regulatory & margin notes
 
-Uplink margin is +33.5 dB (46.0 dB SNR vs. 12.5 dB required), confirming high UL robustness without double-counting PSD gain. Because +17 dBm ERP equals +19.15 dBm EIRP (~82 mW), a 13 dBm EIRP cap is a 6.15 dB reduction relative to +19.15 dBm EIRP (+17 dBm ERP), leaving +14.3 dB margin on DL before D1 coding gain.
+Uplink margin is > {p_ul_margin_min_db} dB ({p_ul_snr_db} dB SNR vs. ~{p_ul_req_esn0_min_db}–{p_ul_req_esn0_max_db} dB required Es/N0) using isotropic EIRP ({p_ul_eirp_dbm} dBm) consistently with Friis FSPL.
+On DL, using +{p_uhf_eirp_dbm} dBm EIRP (+{p_uhf_erp_dbm} dBm ERP + {p_dipole_gain_dbi} dBi) yields {p_dl_snr_nominal_db} dB SNR and +{p_dl_margin_10pair_deff5_db} dB margin at d_eff=5 ({p_dl_req_esn0_deff5_db} dB working Es/N0 incl. +{p_dl_impl_allowance_db} dB allowance); a {p_dl_eirp_cap_dbm} dBm EIRP cap reduces SNR to {p_dl_snr_cap_db} dB, leaving +{p_dl_margin_10pair_cap_deff5_db} dB margin at d_eff=5 and {p_dl_margin_10pair_cap_deff3_db} dB (failing) at d_eff=3 unless 8-pair R=2/3 (+{p_dl_margin_8pair_cap_deff6_db} dB at d_eff=6) or 30 m radius is used.
 
 == 12–15. Power control, timing advance, rotation, and coexistence
 
@@ -209,5 +214,5 @@ Gate M1 Mandatory Bijectivity & Allocation Pass Criteria (VERIFIED — PASS in `
 * No DL data cluster contains any of the 14 pilot SCs or 10 control SCs.
 * Minimum inter-cluster center separation >= 1.5 MHz on DL (1.5375 MHz achieved; 9-cluster gap = 36 data SCs = 41 bins) and >= 1.1 MHz on UL (1.125–1.35 MHz achieved).
 * Narrowband-interferer sweep: for a <=1-cluster-wide (150 kHz) interferer, erased SC fraction per pair <= 1/32 (3.125%) per frame on DL.
-* Rotation completeness: across 10 consecutive symbols (1.25 frames), every pair visits all 10 clusters per group on DL; 6 UL symbols on UL.
+* Rotation completeness: across 10 consecutive symbols (1.25 frames), every pair visits all 10 clusters per group on DL; in 8-pair DL mode, rotation completeness is defined frame-aligned within each frame ({p_dl_rotation_syms_8pair} symbols per frame f; arbitrary straddling 8-symbol windows do not apply) paired with {p_dl_cross_frame_rot_8pair}-frame cross-frame owner rotation per `PREREQ-1` (period-1 = fail); 6 UL symbols on UL.
 * Exhaustive Bijectivity Test: enumerate all (p, n) and (m, u) across 100 frames and verify 1-to-1 coverage of every data SC per symbol.

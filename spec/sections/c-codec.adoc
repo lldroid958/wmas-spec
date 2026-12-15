@@ -90,7 +90,7 @@ Uplink Mono Allocation: Fixed (14, 7, 3, 0) = 24 bits/sample (144 audio bits/fra
 |Convolutional Tail Bits |6 |K=7 encoder termination tail (30 hdr + 16 CRC + 6 tail = 52 overhead bits)
 |Total Required per Pair/Frame |378 |326 audio + 30 header + 16 per-band CRC + 6 tail
 |Available at 10-Pair 16-QAM R=3/4 |384 |128 SC x 4 bits x 3/4 -> +6 spare bits/pair/frame
-|Available at 8-Pair 16-QAM R=2/3 |426 |160 SC x 4 bits x 2/3 -> +48 spare bits/pair/frame (preferred D1 fallback)
+|Available at 8-Pair 16-QAM R=2/3 |426 |160 SC x 4 bits x 2/3 -> +48 spare bits/pair/frame (preferred D1 fallback; known zeros per `SR-2`, +{p_dl_pad_credit_8pair_db} dB Viterbi pruning credit)
 |===
 
 === 7.2 Uplink mono block (174 bits required / 187 bits available at R=3/4)
@@ -103,7 +103,7 @@ Uplink Mono Allocation: Fixed (14, 7, 3, 0) = 24 bits/sample (144 audio bits/fra
 |Audio Payload |144 |6 samples x 24 bits/sample (Band 0 14-bit BFP PCM + Bands 1–2 ADPCM)
 |Convolutional Tail Bits |6 |K=7 encoder termination tail
 |Total Required per Mic/Frame |174 |168 block + 6 tail
-|Available at QPSK R=3/4 |187 |125 SC x 2 bits x 3/4 -> +13 spare bits/mic/frame
+|Available at QPSK R=3/4 |187 |125 SC x 2 bits x 3/4 -> +13 spare bits/mic/frame (known zeros per `SR-2`, +{p_ul_pad_credit_db} dB Viterbi pruning credit)
 |===
 
 == 8–12. Normal decode, partial decode, PLC, LBRR, and safety limiter
