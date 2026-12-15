@@ -1,0 +1,33 @@
+= ECO candidates found while building the reference model and reconciliation checks
+
+Each item is a place where v6.2.2 prose cannot yet be executed or reconciled. None changes intent; each removes an interpretation step.
+
+== GAP-1  Rounding rule
+C §5.1 and §5.2 use `round()` without defining tie behavior.
+reference/wmas_ref/band0_bfp.py assumes half away from zero.
+The ECO SHALL name the rule, because ties are common at integer-valued scaled samples.
+
+== GAP-2  Exponent selection rule
+C §5.1 says "select e_b" without a rule.
+The text implies each e_b covers peaks up to 2^(24-e_b), where the scaled peak is exactly 2^15, one above the int16 maximum.
+The model instead picks the largest e_b with no avoidable saturation, so an exact power-of-two peak takes the next-lower exponent.
+The ECO SHALL state the rule and the saturation behavior at the boundary.
+
+== GAP-3  TPDF dither generator
+C §5.1 and §5.2 specify `d_1 - d_2` but no generator, word width, or seed.
+Bit-exact vectors with dither are impossible until this is fixed.
+Until then dither is an input to the model, and vectors are zero-dither.
+
+== GAP-4  "Without saturation" at e_b = 0
+C §5.1 claims 2^24 peaks map to 2^15 without saturation.
+2^15 exceeds +32767, so the positive full-scale peak saturates by one LSB (the negative peak fits).
+Harmless at about 0.0003 dB, but the sentence is false as written.
+
+== GAP-5  Mic spec-allowance latency total
+A §6.0 lists IEM stage values only.
+Under the stage-equality assumption that reconciles the fast mic total (2.01 ms), the 2.67 ms spec-allowance mic total implies a mic output stage of -0.028 ms.
+See tools/derive_check.py check LAT-16.
+
+== GAP-6  Sub-spec stubs
+B §12-15, C §1-4 and §8-12, D §1-10 and E are summaries that defer to v6.0 to v6.2.1 documents not in this repository.
+Import those baselines as earlier commits, or restate the normative content, before the first freeze.

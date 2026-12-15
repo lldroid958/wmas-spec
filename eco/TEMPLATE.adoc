@@ -1,0 +1,36 @@
+= ECO-NNNN: <short title>
+:eco-id: ECO-NNNN
+:status: draft
+:base: <tag or commit this ECO is written against, e.g. v6.2.2>
+:affects: spec/sections/c-codec.adoc, params/band0_bfp.yaml
+:author: <name>
+:date: YYYY-MM-DD
+
+////
+changes:
+  - {param: example_param, old: 0, new: 0}
+////
+
+== Intent
+One sentence per line. State the change in terms of requirements: what SHALL differ from {base}.
+
+== Rationale
+Why now, what measurement or finding drove it.
+
+== Rejected options
+Each rejected option, one line, with the reason (this is where D3-style rejections live).
+
+== Normative text changes
+Files and sections touched. Every changed sentence uses RFC 2119 keywords.
+
+== Parameter changes
+Mirror of the `changes:` block above. Every number in this ECO SHALL exist in params/.
+
+== Reference-model and vector impact
+State whether reference/ changes, and whether golden vectors are regenerated (new vector hash).
+
+== Verification impact
+Which E-section tests or reconciliation checks change.
+
+== Freeze scope
+Which frozen items (tags) this supersedes or leaves untouched.

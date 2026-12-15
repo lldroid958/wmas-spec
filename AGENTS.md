@@ -1,0 +1,54 @@
+# Agent instructions (Claude, Gemini, any other coding agent)
+
+This repository is the WMAS system specification.
+Humans own decisions and merges.
+Agents draft ECOs, find inconsistencies, and keep the three layers in sync.
+
+## The three layers and who wins
+
+| Layer | Where | Owns |
+|---|---|---|
+| Prose (normative) | `spec/` AsciiDoc, RFC 2119 keywords | intent, requirements, rationale, rejected options, freeze scope |
+| Parameters | `params/*.yaml`, `params/*.csv` | every number; derived numbers are asserted in `params/reconciliation.yaml` |
+| Behavior | `reference/` (Python) + `reference/vectors/` | bit-exact behavior, only where prose says conformance is to the model |
+
+Prose wins on intent.
+Params win on values.
+The reference model wins on bit-exact behavior where the prose says so.
+If layers disagree, that is a defect: report it and propose an ECO.
+Never resolve it silently by editing the layer that is easiest to change.
+
+## Hard rules
+
+1. Never edit generated files: `build/**`, `reference/vectors/*.json` (regenerate with `reference/gen_vectors.py`), anything JSON.
+2. Never edit `freeze/`, create tags, or rewrite history.
+3. A parameter change SHALL ship in the same commit as an ECO whose `changes:` block lists it (see `eco/TEMPLATE.adoc`).
+4. New normative sentences use SHALL / SHALL NOT / SHOULD / MAY, one sentence per line, and no literal numbers that exist in `params/`; use `{p_<param_name>}`.
+5. Do not change `reference/` or its vectors to make a test pass.
+   A change there needs an ECO and a new vector hash.
+6. Anything in the model that the spec does not state is marked `ASSUMPTION` in code and listed in `eco/BACKLOG.adoc`.
+7. Known issues (`known_issue:` in `params/reconciliation.yaml`) are reported, not "fixed", unless the task is the ECO that fixes them.
+
+## Writing an ECO
+
+1. Branch `eco/<id>` from `main`.
+2. Copy `eco/TEMPLATE.adoc` to `eco/<id>-<slug>.adoc`; fill Intent, Rationale, Rejected options, Freeze scope.
+3. Make the prose, params, reconciliation and (if needed) reference changes the ECO describes.
+4. Add one `changes:` entry per parameter touched (`param`, `old`, `new`).
+5. Run `make check`; it must pass with no new failures.
+6. Open a PR.
+   In the description list: what changed in each layer, which reconciliation checks moved, and anything you could not verify.
+
+## Commands
+
+- `make check`: reconciliation, prose-number ratchet, reference tests, every non-placeholder ECO.
+- `make eco ECO=eco/<file>.adoc`: strict number check for one ECO (add `PROSE=1` to also require the numbers in prose).
+- `make attrs`: regenerate `build/generated/params.adoc`.
+- `make export`: JSON interchange export.
+- `make pdf`: build the PDF (needs Docker).
+
+## Style
+
+AsciiDoc, one sentence per line, sentences short enough to diff.
+Do not reflow existing paragraphs unless the task is an ECO-0000-style normative-language pass.
+State uncertainty plainly; say what you checked and what you did not.

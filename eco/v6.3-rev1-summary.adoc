@@ -1,0 +1,13 @@
+= ECO v6.3-rev1: summary
+:eco-id: v6.3-rev1
+:status: placeholder
+:base: v6.2.2
+
+////
+changes: []
+////
+
+PLACEHOLDER. Paste the real v6.3-rev1 summary here.
+Then add one `changes:` entry per parameter it touches (see eco/TEMPLATE.adoc) and run `make eco ECO=eco/v6.3-rev1-summary.adoc`.
+Figures quoted in the planning notes (SQNR 96.03/93.02 and 95.48/95.47, roll-off points, 14,400- and 720-sample subband tests)
+are not in v6.2.2 (which has 96.3/93.3) and belong in params/sqnr_baseline.csv and reference/vectors/ once this ECO is written.

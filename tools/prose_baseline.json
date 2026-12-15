@@ -1,0 +1,7 @@
+{
+ "spec/sections/a-system.adoc": 123,
+ "spec/sections/b-phy.adoc": 156,
+ "spec/sections/c-codec.adoc": 44,
+ "spec/sections/d-control-plane.adoc": 5,
+ "spec/sections/e-verification.adoc": 22
+}
