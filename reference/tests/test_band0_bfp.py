@@ -1,0 +1,67 @@
+import json, os, sys, unittest
+from fractions import Fraction
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.dirname(HERE))
+from wmas_ref import band0_bfp as b0
+sys.path.insert(0, os.path.dirname(os.path.dirname(HERE)))
+from tools.params import load_params
+
+
+class Band0(unittest.TestCase):
+    def test_constants_match_params(self):
+        p = load_params()
+        self.assertEqual((b0.E_MIN, b0.E_MAX), (p["e_b_min"]["value"], p["e_b_max"]["value"]))
+        self.assertEqual(b0.OFFSET, p["scale_offset"]["value"])
+        self.assertEqual(b0.PCM_MAX, 2 ** (p["pcm_bits"]["value"] - 1) - 1)
+
+    def test_exponent_extremes(self):
+        self.assertEqual(b0.select_exponent(0), 15)
+        # Spec C §5.1 says e_b = 15 "tracks peaks down to 2^9" and e_b = 0 maps 2^24 to 2^15.
+        # Both land exactly on 2^15 = PCM_MAX + 1, so an exact power-of-two peak is ambiguous
+        # (GAP-2).  The model's no-avoidable-saturation rule picks the next-lower exponent there.
+        self.assertEqual(b0.select_exponent(2 ** 9 - 1), 15)
+        self.assertEqual(b0.select_exponent(2 ** 9), 14)
+        self.assertEqual(b0.select_exponent(2 ** 24), 0)
+
+    def test_no_overflow_when_a_solution_exists(self):
+        for peak in (1, 100, 5000, 2 ** 15, 2 ** 20, 16_776_704):
+            e, q = b0.encode([peak, -peak, 0, 0, 0, 0])
+            self.assertTrue(all(-32768 <= v <= 32767 for v in q))
+            self.assertLess(abs(q[0]), 32768)
+            # selected exponent is the largest feasible one
+            if e < 15:
+                self.assertGreater(peak << (e + 1), b0.PCM_MAX << b0.OFFSET)
+
+    def test_full_scale_edge_saturates_by_one_lsb(self):
+        # Spec C §5.1 says e_b = 0 maps 2^24 peaks to 2^15 "without saturation".
+        # 2^15 > PCM_MAX, so the positive full-scale M/S peak does saturate (by 1 LSB).
+        e, q = b0.encode([2 ** 24 - 2, 0, 0, 0, 0, 0])
+        self.assertEqual((e, q[0]), (0, 32767))
+        e, q = b0.encode([-(2 ** 24), 0, 0, 0, 0, 0])
+        self.assertEqual((e, q[0]), (0, -32768))                 # negative side fits exactly
+
+    def test_roundtrip_error_bound(self):
+        x = [1234567, -987654, 31, -7, 0, 2 ** 20]
+        e, q = b0.encode(x)
+        xh = b0.decode(e, q)
+        lsb = Fraction(2) ** (b0.OFFSET - e)
+        for a, b in zip(x, xh):
+            self.assertLessEqual(abs(Fraction(a) - b), lsb / 2)
+
+    def test_stateless(self):
+        x = [5, 4, 3, 2, 1, 0]
+        self.assertEqual(b0.encode(x), b0.encode(x))
+
+    def test_golden_vectors(self):
+        path = os.path.join(os.path.dirname(HERE), "vectors", "band0_bfp_boundaries.json")
+        with open(path, encoding="utf-8") as fh:
+            doc = json.load(fh)
+        self.assertEqual(doc["rounding"], b0.ROUNDING)
+        for v in doc["vectors"]:
+            e, q = b0.encode(v["x"])
+            self.assertEqual((e, q), (v["e_b"], v["q"]), v["x"])
+            self.assertEqual([str(t) for t in b0.decode(e, q)], v["x_hat"])
+
+
+if __name__ == "__main__":
+    unittest.main()
