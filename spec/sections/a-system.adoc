@@ -1,6 +1,6 @@
 = v6.3-REV1-A — System Specification
 
-Document: v6.3-REV1-A System Specification (updated from v6.2.2-A by ECO v6.3-rev1; RQ-18 denominator clarified by ECO v6.3-rev1.1; D1 SNR/link budget and PREREQ-1/SR-1..3 updated by ECO v6.3-rev1.2; coexistence gating, D7, RK-13, and D1 cap-aware fallback updated by ECO v6.3-rev1.3) | Status: Freeze candidate for Milestone M2 FPGA RTL, measurement-gated (see §11, §13) | Supersedes: v6.2.2-A, v6.2.1-A | Companion documents: v6.3-REV1-B (PHY), v6.3-REV1-C (Codec), v6.3-REV1.3-D (Control Plane), v6.3-REV1-E (Verification Plan)
+Document: v6.3-REV1.4-A System Specification (updated from v6.2.2-A by ECO v6.3-rev1; RQ-18 denominator clarified by ECO v6.3-rev1.1; D1 SNR/link budget and PREREQ-1/SR-1..3 updated by ECO v6.3-rev1.2; coexistence gating, D7, RK-13, and D1 cap-aware fallback updated by ECO v6.3-rev1.3; IMDA TS SRD sub-band 27d compliance, full-band ZC-184 DL Sync, staggered pilots, DFT CP smoothing, and EVM/NMSE SINR ceiling updated by ECO v6.3-rev1.4) | Status: Freeze candidate for Milestone M2 FPGA RTL, measurement-gated (see §11, §13) | Supersedes: v6.2.2-A, v6.2.1-A | Companion documents: v6.3-REV1.4-B (PHY), v6.3-REV1-C (Codec), v6.3-REV1.4-D (Control Plane), v6.3-REV1.4-E (Verification Plan)
 
 == 1. Purpose and scope
 
@@ -9,7 +9,7 @@ Document: v6.3-REV1-A System Specification (updated from v6.2.2-A by ECO v6.3-re
 v6.2.2-A is the umbrella specification for a bidirectional, ultra-low-latency Wireless Multichannel Audio System (WMAS) operating in 614.00–698.00 MHz with an out-of-band 2.4 GHz control plane. It:
 
 * States the hard requirements.
-* Commits to the architecture, including bijective group/rotation cluster allocation (with 8-pair R=2/3 fallback support), even-length N_ZC = 90 Zadoff-Chu n^2 sync generation, stateless 16-bit Band 0 BFP PCM with 4-bit unsigned exponent e in \{0..15} (base 2^-9, 90 dB peak tracking) and leak-free Bands 1–3 ADPCM, and single-master Dante/TDD clock synchronization.
+* Commits to the architecture, including bijective group/rotation cluster allocation (with 8-pair R=2/3 fallback support), full-band even-length N_ZC = {p_zc_len} Zadoff-Chu n^2 DL sync generation with staggered pilots and DFT CP-windowed channel smoothing, stateless 16-bit Band 0 BFP PCM with 4-bit unsigned exponent e in \{0..15} (base 2^-9, 90 dB peak tracking) and leak-free Bands 1–3 ADPCM, and single-master Dante/TDD clock synchronization.
 * Defines every interface between the four companion sub-specifications.
 * Records the open decisions and residual risks explicitly, rather than assuming them away.
 
@@ -19,7 +19,7 @@ It does not duplicate the bit-exact codec design (v6.2.2-C), the PHY numerology 
 
 * It is not a claim of production readiness. Several load-bearing measurements remain outstanding (D1–D6, §11).
 * It is not a BOM. Cost figures live in v6.2.2-E §BOM and are subject to the same measurement gates.
-* It is not a regulatory submission. Compliance status is UNVERIFIED until the four IMDA action items in v6.2.2-D §10 close.
+* It is not a regulatory submission. IMDA item 1 (ERP/EIRP) aligns with published IMDA TS SRD (Issue 1 Rev 3) Table 1 sub-band 27d; compliance status for IMDA items 2–4 remains UNVERIFIED until v6.2.2-D §10 / D6 close.
 
 === 1.3 Honest status statement
 
@@ -37,7 +37,7 @@ Audio: Dante Broadway (0.25 ms) ↔ Zynq-7020 ↔ AD9361 2×2 @ 9.60 MSPS +
 Control: Zynq PS UART ↔ nRF52840 + nRF21540 (+18 dBm conducted) ↔ 2.4 GHz whip +
 Sync: Single Clock Master (TDD PTP Grandmaster OR Broadway 48 kHz fractional-N PLL [2500/3] → 40.000 MHz) +
 [C] 0.50 ms TDD SUPERFRAME (15 symbols @ 28.75 µs + 68.75 µs guard) +
-DL 258.75 µs (1 Sync ZC-90 [n²] + 8 Data, 16-QAM R=3/4 [or 8-pair R=2/3], 160 Data SC + 10 Control SC) → Guard 34.375 µs +
+DL 258.75 µs (1 Sync ZC-{p_zc_len} [n²] + 8 Data, 16-QAM R=3/4 [or 8-pair R=2/3], 160 Data SC + 10 Control SC) → Guard 34.375 µs +
 UL 172.50 µs (1 Sync Comb-6 ZC-90 + 5 OFDMA, QPSK R=3/4, 150 Data SC + 30 Guard) → Guard 34.375 µs +
 [D] STAGE ENDPOINTS (10 IEM beltpacks + 6 handheld mics) +
 IEM (switched div, D=1 spatial): AD9364 (DCXO-steered) + SKY13351 switch → Artix-7 35T → ES9038Q2M + OPA1622 +
@@ -95,8 +95,8 @@ ____
 [width="100%",cols="25%,25%,25%,25%",options="header",]
 |===
 |*ID* |*Requirement* |*Value* |*Status*
-|RQ-14 |UHF band |614.00–698.00 MHz |Committed
-|RQ-15 |UHF EIRP / ERP |<= 50 mW / +17 dBm ERP (+19.15 dBm / ~82 mW EIRP); regulatory cap alignment in v6.2.2-D §10 |UNVERIFIED (IMDA item 1)
+|RQ-14 |UHF band |{p_uhf_low_mhz}–{p_uhf_high_mhz} MHz (IMDA TS SRD Issue 1 Rev 3 Table 1 sub-band 27d; sub-band 27a {p_imda_27a_low_mhz}–{p_imda_27a_high_mhz} MHz is also <= {p_uhf_erp_mw} mW ERP, while {p_imda_mid_low_mhz}–{p_imda_mid_high_mhz} MHz is capped at {p_imda_mid_erp_mw} mW ERP) |Committed
+|RQ-15 |UHF EIRP / ERP |<= {p_uhf_erp_mw} mW / {plus}{p_uhf_erp_dbm} dBm ERP ({plus}{p_uhf_eirp_dbm} dBm / ~{p_uhf_eirp_mw} mW EIRP); UL {plus}{p_ul_erp_dbm} dBm ERP ({plus}{p_ul_eirp_dbm} dBm EIRP) |Aligned (IMDA TS SRD Issue 1 Rev 3, Sep 2023, Table 1 sub-band 27d; Singapore item 1 closed)
 |RQ-16 |2.4 GHz EIRP |<= 100 mW / +20 dBm EIRP |UNVERIFIED (IMDA item 4)
 |RQ-17 |Spectral mask |ETSI EN 300 422-1 |UNVERIFIED (IMDA item 3; D6)
 |RQ-18 |TDD channel-count convention |26 bidirectional TDD ch / {p_occupied_bw_mhz} MHz occupied BW = {p_tdd_channel_density} ch/MHz >= {p_tdd_channel_density_min} (denominator SHALL be active occupied bandwidth, excluding {p_digital_guard_total_mhz} MHz ETSI mask guard; {p_n_pairs_fallback}-pair D1 fallback = {p_tdd_total_channels_fallback} ch / {p_occupied_bw_mhz} MHz = {p_tdd_channel_density_fallback} ch/MHz, compliant) |UNVERIFIED (IMDA item 2)
@@ -124,7 +124,7 @@ ____
 |FFT size / SCS |256-pt / 37.5 kHz |Yes
 |Cyclic prefix |20 samples (2.083 µs) |Yes
 |Symbol period |28.75 µs |Yes
-|Sync ZC length |N_ZC = 90 (symmetric ±1..±45 around DC; co-prime root u = 7 or u = 13; even-N_ZC n^2 form x[n] = exp(-j*pi*u*n^2 / N_ZC)) |Yes
+|Sync ZC length (DL / UL) |DL Symbol 0: N_ZC = {p_zc_len} (full active band ±1..±92 around DC, co-prime root u = 7 or u = 13, even-N_ZC n^2 form x[n] = exp(-j*pi*u*n^2 / N_ZC), dense 37.5 kHz channel reference); UL Symbol 9: Comb-6 ZC-{p_ul_zc_len} (±1..±90) |Amended by ECO v6.3-rev1.4 (was N_ZC = 90)
 |Active subcarriers (DL) |184 (160 data + 10 control + 14 pilots per data symbol; DC null excluded) |Yes
 |Active subcarriers (UL) |180 data/guard bins (±1..±90) = 30 slots x (5 data + 1 guard); no data pilots |Yes
 |TDD superframe |500.00 µs exact |Yes
@@ -307,7 +307,7 @@ The mesh is never in the frame-level swap loop. Coexistence gating SHALL disable
 [width="100%",cols="20%,20%,20%,20%,20%",options="header",]
 |===
 |*ID* |*Decision* |*Gate* |*Pass criterion* |*Fallback if fail*
-|D1 |Does 16-QAM R=3/4 at 10 pairs (measured d_eff extracted from PER-vs-SNR slope per SR-3; switched diversity credited as +{p_dl_rx_div_gain_db} dB average gain only) meet 10^-7 at 50 m? (R=2/3 at 10 pairs is infeasible: -37 bits short against 378 b payload) |M3-RF-1 downlink emulation (`WMAS-NOTE-D1-SNR-REV1.1` §8): venue B_c correlation + body shadow, 3-bit \|H\|^2 LLR, SR-1/SR-2/PREREQ-1 |Extrapolated <= 10^-7 per-channel frame loss at 50 m (95% upper bound) against measured d_eff -> 10 IEM pairs (16-QAM R=3/4, 128 SC/pair, 384 info bits, +6 spare; working req {p_dl_req_esn0_deff5_db} dB at d_eff=5) |When {p_dl_eirp_cap_dbm} dBm EIRP cap binds (at d_eff=3, 10-pair fails), prefer {p_d1_fallback_radius_m} m radius (preserves 26 ch / RQ-18 at {p_tdd_channel_density} ch/MHz) over 8-pair R=2/3; otherwise 8 IEM pairs at 16-QAM R=2/3 (160 SC/pair, 426 info bits, +48 spare, ~{p_dl_awgn_coding_gain_r23_db} dB AWGN coding gain / ~{p_dl_faded_relief_deff56_db} dB faded-link relief via d_eff 5->6, D1/D2-gated, requires PREREQ-1; {p_tdd_total_channels_fallback} ch = {p_tdd_channel_density_fallback} ch/MHz), then 8 pairs R=3/4 (+102 spare).
+|D1 |Does 16-QAM R=3/4 at 10 pairs (measured d_eff extracted from PER-vs-SNR slope per SR-3; switched diversity credited as {plus}{p_dl_rx_div_gain_db} dB average gain only; Singapore sub-band 27d {plus}{p_uhf_eirp_dbm} dBm EIRP) meet 10^-7 at 50 m under combined {p_dl_evm_floor_db} dB EVM + {p_dl_nmse_gate_db} dB SR-1 NMSE SINR ceiling and body-shadow K-factor collapse? |M3-RF-1 downlink emulation (`WMAS-NOTE-D1-SNR-REV1.1` §8): venue B_c + delay spread up to {p_dl_est_tau_rms_max_ns} ns at K=0 dB, {p_dl_evm_floor_db} dB EVM, 3-bit \|H\|^2 LLR, SR-1/SR-2/PREREQ-1, full-band ZC-{p_zc_len} + staggered pilots + DFT CP smoother |Extrapolated <= 10^-7 per-channel frame loss at 50 m (95% upper bound) against measured d_eff -> 10 IEM pairs (16-QAM R=3/4, 128 SC/pair, 384 info bits, {plus}6 spare; working req {p_dl_req_esn0_deff5_db} dB at d_eff=5 vs {p_dl_sinr_dft_ceiling_db} dB SINR ceiling) |If M3-RF-1 fails at 50 m, switch to 8 IEM pairs at 16-QAM R=2/3 (160 SC/pair, 426 info bits, {plus}48 spare, ~{p_dl_awgn_coding_gain_r23_db} dB AWGN coding gain / ~{p_dl_faded_relief_deff56_db} dB faded-link relief via d_eff 5->6, D1/D2-gated, requires PREREQ-1; {p_tdd_total_channels_fallback} ch = {p_tdd_channel_density_fallback} ch/MHz), {p_d1_fallback_radius_m} m stage radius (preserves 26 ch / {p_tdd_channel_density} ch/MHz), or 8 pairs R=3/4 ({plus}102 spare).
 |D2 |Cluster size: DL 4 SC (40 clusters) vs. 6/8 SC; UL 5 SC (30 slots) vs. 7 SC |M3 measured B_c in representative venues |OPEN — M3 GATED: 10-pair ({p_dl_min_sep_10pair_mhz} MHz) and 8-pair ({p_dl_min_sep_8pair_mhz} MHz) pass M1 PHY separation gates; 90th-percentile cluster coherence >= 0.99 gated on M3 RF sounding |Increase cluster size; recheck D1
 |D3 |LBRR bit budget allocation |CLOSED (Option A): no LBRR; preserves {p_dl_audio_bits_total} audio bits/frame and {p_total_iem_fast} ms fast / {p_total_iem_spec} ms spec-allowance latency |Verified in M1 (Band 0 stateless recovery + PLC) |N/A (resolved)
 |D4 |Power-control update rate & slew |M4 near-far & body-fade step test |30 dB range, < 1 dB static error, slew >= 20 dB/s for body-fade tracking |Faster loop update or per-frame TA refinement
@@ -324,7 +324,7 @@ The mesh is never in the frame-level swap loop. Coexistence gating SHALL disable
 |RK-1 |Reciprocity for autonomous remap (2x2 base vs 1x1 switched beltpack) |Undefined swap rule |RESOLVED in v6.2.2-D §3.2 (uses reported DL SNR aggregate) |v6.2.2-D
 |RK-2 |Trigger-table definition (EMA, hysteresis, dwell) |Autonomous remap undefined |RESOLVED in v6.2.2-D §3.3 |v6.2.2-D
 |RK-3 |FPGA<->nRF coexistence gating interface |Gating unimplemented |Specified in v6.2.2-D §9.3; RTL/FW in M2/M5 |v6.2.2-D / M2
-|RK-4 |10^-7 at 50 m with 16-QAM R=3/4 may fail if venue B_c limits d_eff (or under {p_dl_eirp_cap_dbm} dBm EIRP cap) |D1 preferred fallback shifts to 8 pairs R=2/3 (160 SC/pair, +48 spare, ~{p_dl_awgn_coding_gain_r23_db} dB AWGN coding gain / ~{p_dl_faded_relief_deff56_db} dB faded-link relief via d_eff 5->6, D1/D2-gated, requires PREREQ-1) |Unmeasured; D1 gate in M3 (`WMAS-NOTE-D1-SNR-REV1.1`). RQ-18 compliance for {p_tdd_total_channels_fallback}-channel fallback confirmed via {p_occupied_bw_mhz} MHz occupied BW denominator ({p_tdd_channel_density_fallback} ch/MHz). |v6.2.2-B / M3
+|RK-4 |10^-7 at 50 m with 16-QAM R=3/4 may fail if venue B_c limits d_eff or if body-shadow attenuation collapses K toward 0 dB while EVM/NMSE caps effective SINR |D1 fallback shifts to 8 pairs R=2/3 (160 SC/pair, {plus}48 spare, ~{p_dl_awgn_coding_gain_r23_db} dB AWGN coding gain / ~{p_dl_faded_relief_deff56_db} dB faded-link relief via d_eff 5->6, D1/D2-gated, requires PREREQ-1) or {p_d1_fallback_radius_m} m radius |Unmeasured; Singapore IMDA TS SRD sub-band 27d clears {plus}{p_uhf_eirp_dbm} dBm EIRP ({p_dl_margin_10pair_deff5_db} dB thermal margin; 13 dBm cap removed by ECO v6.3-rev1.4); real SINR ceiling ({p_dl_sinr_dft_ceiling_db} dB at {p_dl_evm_floor_db} dB EVM) gated in M3-RF-1 (`WMAS-NOTE-D1-SNR-REV1.1`). RQ-18 compliance for {p_tdd_total_channels_fallback}-channel fallback confirmed via {p_occupied_bw_mhz} MHz occupied BW denominator ({p_tdd_channel_density_fallback} ch/MHz). |v6.2.2-B / M3
 |RK-5 |Per-band decode thresholds (Bands 1–3) are engineering guesses |Partial decode may not beat frame-atomic |Threshold logic and objective NMSE improvement verified in M1-COD-3; subjective listening deferred to M2/M3 |v6.2.2-C / M2-M3
 |RK-6 |Latency margin if processing exceeds fast estimates |2.82 ms phase-locked spec allowance leaves 0.18 ms margin vs 3.00 ms |Fast pipeline yields 2.16 ms; M2/M3 confirms |v6.2.2-A / M3
 |RK-7 |4th harmonic of 614–620.875 MHz lands in 2.4 GHz band |Lower-band operation restricted |Gating mitigates; measured in M3 |M3
@@ -333,7 +333,7 @@ The mesh is never in the frame-level swap loop. Coexistence gating SHALL disable
 |RK-10 |Uplink Symbol 9 comb-6 inter-carrier interference under residual mic CFO (`v6.3-REV1` §8.2 RK-5) |UL channel estimation degradation |CLOSED (M1 Verified): mandatory DCXO pre-lock and unwrapped comb-6 interpolation verified in UL-SYNC-COMB6 |v6.3-REV1-B
 |RK-11 |Fixed-point quantization or cycle-latency drift between Python reference and FPGA RTL (`v6.3-REV1` §8.2 RK-6) |RTL mismatch vs. M1 baseline |ACTIVE — M2 GATE: bit-accurate RTL testbenches required in M2 (`GAP-3` dither PRNG and `GAP-9` ADPCM dither amplitude must close prior to M2 freeze) |v6.3-REV1-E / M2
 |RK-12 |Venue multipath coherence bandwidth (B_c < 150 kHz) or adjacent-channel RF coexistence (`v6.3-REV1` §8.2 RK-8) |Cluster flatness / coex failure |ACTIVE — M2/M3 GATE: `tdd_phase[3:0]` coex interface in M2 (`M2-COEX-1`); venue B_c sounding in M3 (D2) |v6.3-REV1-B / M2-M3
-|RK-13 |DL estimation-limited failure (NMSE > {p_dl_nmse_gate_db} dB) is not rescued by the 8-pair framer fallback |Framer fallback fails to recover link when estimation residual caps SNR |OPEN — diagnose via SR-1 before selecting fallback (`ECO v6.3-rev1.3`, 2026-12-15) |v6.3-REV1-B / M3
+|RK-13 |DL estimation-limited failure (NMSE > {p_dl_nmse_gate_db} dB under reverberant delay spread up to {p_dl_est_tau_rms_max_ns} ns when body loss collapses Rician K toward 0 dB) caps SINR below {p_dl_req_esn0_deff5_db} dB regardless of TX power and is not rescued by the 8-pair framer fallback |14-pilot linear interpolation fails SR-1 above ~50–100 ns at K=0 dB; mitigated pre-freeze by full-band ZC-{p_zc_len} Symbol 0 + {p_dl_pilot_stagger_step}-bin staggered pilots + DFT CP-windowed smoothing (achieving {p_dl_est_nmse_200ns_k0_db} dB NMSE / {p_dl_sinr_dft_ceiling_db} dB SINR at {p_dl_est_tau_rms_max_ns} ns K=0 dB; §4.1 Sync amendment recorded 2026-12-16) |MITIGATED IN SPEC — M2/M3 GATED (`ECO v6.3-rev1.3`, updated `ECO v6.3-rev1.4`, 2026-12-16) |v6.3-REV1.4-B / M2-M3
 |===
 
 NOTE: The `WMAS-SPEC-v6.3-REV1` external summary PDF contains three non-normative summary discrepancies relative to this repository: §2.1 cites a 10 MHz RF channel (normative value is `{p_tv_channel_mhz}` MHz TV channel per RQ-4 and `RF-01`/`RF-02`), §2.2 prints an aggregated 5-row latency table mentioning `0.50 ms` filterbank and convolutional/LDPC (normative values are `{p_cmfb_delay_ms}` ms `L=48` CMFB in §6.0 and `K=7` convolutional FEC in `b-phy.adoc` §8), and §8.2 reuses IDs `RK-4..RK-8` (renumbered here as `RK-9..RK-12` to avoid collision with `RK-1..RK-8`).

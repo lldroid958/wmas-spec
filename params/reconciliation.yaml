@@ -25,7 +25,7 @@ checks:
   - {id: PHY-19, expr: "ul_active_bins * scs / 1e6", expect: 6.75, tol: 1e-9, ref: ul_occupied_bw_mhz}
   - {id: PHY-20, expr: "dl_min_sep_10pair_bins * scs / 1e6", expect: 1.5375, tol: 1e-9, ref: dl_min_sep_10pair_mhz}
   - {id: PHY-21, expr: "dl_min_sep_10pair_mhz >= dl_min_sep_10pair_gate_mhz", expect: true}
-  - {id: PHY-22, expr: "dl_min_sep_8pair_bins * scs / 1e6", expect: 1.36875, tol: 1e-9, ref: dl_min_sep_8pair_mhz}
+  - {id: PHY-22, expr: "dl_min_sep_8pair_bins * scs / 1e6", expect: 1.35, tol: 1e-9, ref: dl_min_sep_8pair_mhz}
   - {id: PHY-23, expr: "dl_min_sep_8pair_mhz >= dl_min_sep_8pair_gate_mhz", expect: true}
   - {id: PHY-24, expr: "ul_min_sep_bins * scs / 1e6", expect: 1.125, tol: 1e-9, ref: ul_min_sep_mhz}
   - {id: PHY-25, expr: "ul_min_sep_mhz >= ul_min_sep_gate_mhz", expect: true}
@@ -39,6 +39,8 @@ checks:
   - {id: PHY-33, expr: "coex_setup_samples / f_s * 1e9", expect: 208.333333333, tol: 0.1}
   - {id: PHY-34, expr: "ul_slots / n_mics", expect: 5, ref: ul_slots_per_mic}
   - {id: PHY-35, expr: "ul_slots_per_mic * (ul_slot_data_sc + ul_slot_guard_sc)", expect: 30, ref: ul_min_sep_bins}
+  - {id: PHY-36, expr: "pilots_dl * n_sym_dl_data", expect: 112, ref: dl_pilot_unique_per_frame}
+  - {id: PHY-37, expr: "zc_len == active_sc_dl", expect: true}
   # ---- DL payload ---------------------------------------------------------
   - {id: BIT-01, expr: "sum(mode0_mid_bits) + sum(mode0_side_bits)", expect: 53}
   - {id: BIT-02, expr: "53 * samples_per_frame + 2 * bfp_exp_bits", expect: 326, ref: dl_audio_bits_total}
@@ -122,26 +124,28 @@ checks:
   - {id: RF-09, expr: "round(tdd_total_channels_fallback / occupied_bw_mhz, 2)", expect: 3.19, tol: 1e-9, ref: tdd_channel_density_fallback}
   - {id: RF-10, expr: "tdd_channel_density_fallback >= tdd_channel_density_min", expect: true}
   - {id: RF-11, expr: "tv_channel_mhz - occupied_bw_mhz", expect: 1.1, tol: 1e-9, ref: digital_guard_total_mhz}
-  # ---- Link budget & D1 SNR derivation (WMAS-NOTE-D1-SNR-REV1) -----------
+  # ---- Link budget, SINR ceiling, & D1 SNR derivation --------------------
   - {id: LINK-01, expr: "uhf_eirp_dbm - dl_fspl_50m_db - dl_body_loss_db + dl_rx_div_gain_db", expect: -57.05, tol: 1e-9, ref: dl_rx_port_nominal_dbm}
-  - {id: LINK-02, expr: "dl_eirp_cap_dbm - dl_fspl_50m_db - dl_body_loss_db + dl_rx_div_gain_db", expect: -63.2, tol: 1e-9, ref: dl_rx_port_cap_dbm}
+  - {id: LINK-02, expr: "uhf_erp_dbm <= 17.0 and ul_erp_dbm <= 17.0", expect: true}
   - {id: LINK-03, expr: "ul_eirp_dbm - dl_fspl_50m_db - dl_body_loss_db + ul_rx_div_gain_db", expect: -60.05, tol: 1e-9, ref: ul_rx_port_dbm}
   - {id: LINK-04, expr: "abs((dl_rx_port_nominal_dbm - dl_noise_floor_dbm) - dl_snr_nominal_db) <= 0.06", expect: true}
-  - {id: LINK-05, expr: "dl_rx_port_cap_dbm - dl_noise_floor_dbm", expect: 36.3, tol: 1e-9, ref: dl_snr_cap_db}
+  - {id: LINK-05, expr: "round(-10 * log10(10**(-dl_snr_nominal_db / 10) + 10**(dl_evm_floor_db / 10) + 10**(dl_nmse_gate_db / 10)), 1)", expect: 30.2, tol: 1e-9, ref: dl_sinr_sr1_gate_db}
   - {id: LINK-06, expr: "abs((ul_rx_port_dbm - ul_noise_floor_dbm) - ul_snr_db) <= 0.06", expect: true}
   - {id: LINK-07, expr: "round(10 * log10((dl_required_bits_total * dl_ad_placeholder * 126 / frame_loss_target) ** (1 / 5)), 1)", expect: 25.4, tol: 1e-9, ref: dl_req_esn0_deff5_opt_db}
   - {id: LINK-08, expr: "dl_req_esn0_deff5_opt_db + dl_impl_allowance_db", expect: 27.4, tol: 1e-9, ref: dl_req_esn0_deff5_db}
   - {id: LINK-09, expr: "round(10 * log10((dl_required_bits_total * dl_ad_placeholder * 462 / frame_loss_target) ** (1 / 6)), 1)", expect: 22.1, tol: 1e-9, ref: dl_req_esn0_deff6_opt_db}
   - {id: LINK-10, expr: "dl_req_esn0_deff6_opt_db + dl_impl_allowance_db", expect: 24.1, tol: 1e-9, ref: dl_req_esn0_deff6_db}
   - {id: LINK-11, expr: "dl_snr_nominal_db - dl_req_esn0_deff5_db", expect: 15.0, tol: 1e-9, ref: dl_margin_10pair_deff5_db}
-  - {id: LINK-12, expr: "dl_snr_cap_db - dl_req_esn0_deff5_db", expect: 8.9, tol: 1e-9, ref: dl_margin_10pair_cap_deff5_db}
-  - {id: LINK-13, expr: "dl_snr_cap_db - dl_req_esn0_deff3_db", expect: -4.3, tol: 1e-9, ref: dl_margin_10pair_cap_deff3_db}
+  - {id: LINK-12, expr: "round(-10 * log10(10**(-dl_snr_nominal_db / 10) + 10**(dl_evm_floor_db / 10) + 10**(dl_est_nmse_200ns_k0_db / 10)), 1)", expect: 33.3, tol: 1e-9, ref: dl_sinr_dft_ceiling_db}
+  - {id: LINK-13, expr: "dl_sinr_sr1_gate_db - dl_req_esn0_deff5_db", expect: 2.8, tol: 1e-9, ref: dl_sinr_margin_sr1_deff5_db}
   - {id: LINK-14, expr: "dl_snr_nominal_db - dl_req_esn0_deff6_db", expect: 18.3, tol: 1e-9, ref: dl_margin_8pair_deff6_db}
   - {id: LINK-15, expr: "dl_req_esn0_deff5_db - dl_req_esn0_deff6_db", expect: 3.3, tol: 1e-9, ref: dl_faded_relief_deff56_db}
   - {id: LINK-16, expr: "13 * scs / 1000", expect: 487.5, tol: 1e-9, ref: dl_pilot_spacing_khz}
   - {id: LINK-17, expr: "10 * log10(1 / (10**(dl_req_esn0_deff5_db/10) / 10**0.1) - 1 / 10**(dl_req_esn0_deff5_db/10)) <= dl_nmse_gate_db", expect: true}
   - {id: LINK-18, expr: "abs(10 * log10(rate_r23 / (dl_required_bits_total / 640)) - dl_pad_credit_8pair_db) < 0.05", expect: true}
   - {id: LINK-19, expr: "abs(10 * log10(rate_r34 / (ul_required_bits_total / 250)) - ul_pad_credit_db) < 0.05", expect: true}
+  - {id: LINK-20, expr: "dl_sinr_dft_ceiling_db - dl_req_esn0_deff5_db", expect: 5.9, tol: 1e-9, ref: dl_sinr_margin_dft_deff5_db}
+  - {id: LINK-21, expr: "dl_est_nmse_200ns_k0_db <= dl_nmse_gate_db", expect: true}
   # ---- Coexistence gating windows & D7 (ECO v6.3-rev1.3) ----------------
   - {id: COEX-01, expr: "dl_data_end_sample - dl_sync_start_sample + 1", expect: 2484, ref: coex_beltpack_rx_samples}
   - {id: COEX-02, expr: "coex_mic_rx_samples / superframe_samples * 100", expect: 5.75, tol: 1e-9, ref: coex_mic_duty_pct}

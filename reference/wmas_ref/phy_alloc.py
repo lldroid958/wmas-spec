@@ -1,7 +1,8 @@
-"""Deterministic DL/UL subcarrier and cluster/slot allocation (spec B §5-6 / v6.3 §5-6)."""
+"""Deterministic DL/UL subcarrier and cluster/slot allocation (spec B §5-7 / ECO v6.3-rev1.4)."""
 from __future__ import annotations
 
 DL_PILOTS = tuple(sorted(s * k for s in (-1, 1) for k in (6, 19, 32, 45, 58, 71, 84)))
+DL_PILOT_STAGGER_STEP = 2
 
 
 def dl_active_bins() -> list[int]:
@@ -9,16 +10,25 @@ def dl_active_bins() -> list[int]:
     return [b for b in range(-92, 93) if b != 0]
 
 
-def dl_partition() -> tuple[list[int], list[int], list[list[int]]]:
-    """Return (pilot_bins, control_bins, data_clusters) for DL Symbols 1..8."""
+def dl_pilots_for_symbol(s: int = 0) -> list[int]:
+    """Return sorted 14 pilot FFT bins for DL data symbol s in 0..7 (+2 active bins/sym mod 184)."""
     active = dl_active_bins()
-    pilot_set = set(DL_PILOTS)
+    base_idx = [active.index(b) for b in DL_PILOTS]
+    offset = DL_PILOT_STAGGER_STEP * (s % 8)
+    return sorted(active[(idx + offset) % len(active)] for idx in base_idx)
+
+
+def dl_partition(s: int = 0) -> tuple[list[int], list[int], list[list[int]]]:
+    """Return (pilot_bins, control_bins, data_clusters) for DL data symbol s (0..7)."""
+    active = dl_active_bins()
+    pilots = dl_pilots_for_symbol(s)
+    pilot_set = set(pilots)
     non_pilot = [b for b in active if b not in pilot_set]
     ctrl = [non_pilot[8 + 17 * k] for k in range(10)]
     ctrl_set = set(ctrl)
     data = [b for b in non_pilot if b not in ctrl_set]
     clusters = [data[4 * j : 4 * j + 4] for j in range(40)]
-    return list(DL_PILOTS), ctrl, clusters
+    return pilots, ctrl, clusters
 
 
 def dl_assign_10pair(n: int) -> dict[int, list[int]]:

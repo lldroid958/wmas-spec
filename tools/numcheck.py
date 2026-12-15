@@ -64,6 +64,28 @@ def read_changes(text: str) -> list[dict]:
     return doc.get("changes", [])
 
 
+def eco_chain_history() -> tuple[dict[str, str], set[float]]:
+    """Return (last_eco_path_per_param, historical_eco_values) across all active ECOs."""
+    last_touch: dict[str, str] = {}
+    hist_vals: set[float] = set()
+    eco_dir = os.path.join(ROOT, "eco")
+    for p in sorted(glob.glob(os.path.join(eco_dir, "*.adoc"))):
+        base_name = os.path.basename(p)
+        if base_name in ("TEMPLATE.adoc", "BACKLOG.adoc"):
+            continue
+        t = open(p, encoding="utf-8").read()
+        if re.search(r"^:status:\s*placeholder\s*$", t, flags=re.M):
+            continue
+        norm = os.path.normpath(os.path.abspath(p))
+        for ch in read_changes(t):
+            last_touch[ch["param"]] = norm
+            if "new" in ch:
+                hist_vals.add(float(ch["new"]))
+            if "old" in ch:
+                hist_vals.add(float(ch["old"]))
+    return last_touch, hist_vals
+
+
 def cmd_eco(path: str, with_prose: bool) -> int:
     text = open(path, encoding="utf-8").read()
     if re.search(r"^:status:\s*placeholder\s*$", text, flags=re.M):
@@ -71,10 +93,25 @@ def cmd_eco(path: str, with_prose: bool) -> int:
         return 0
     params = load_params()
     pool = numeric_leaves()
+    last_touch, hist_vals = eco_chain_history()
+    norm_self = os.path.normpath(os.path.abspath(path))
     bad = 0
     allowed_old: set[float] = set()
     for ch in read_changes(text):
         name = ch["param"]
+        is_latest = last_touch.get(name) == norm_self
+        if ch.get("removed"):
+            if is_latest and name in params:
+                print(f"FAIL  {name}: ECO removes parameter but params still defines it")
+                bad += 1
+            if "old" in ch:
+                allowed_old.add(float(ch["old"]))
+            continue
+        if not is_latest:
+            allowed_old.add(float(ch["new"]))
+            if "old" in ch:
+                allowed_old.add(float(ch["old"]))
+            continue
         if name not in params:
             print(f"FAIL  change targets unknown parameter '{name}'")
             bad += 1
@@ -90,7 +127,7 @@ def cmd_eco(path: str, with_prose: bool) -> int:
         for p in glob.glob(os.path.join(ROOT, "spec", "**", "*.adoc"), recursive=True):
             prose_pool.update(numbers(open(p, encoding="utf-8").read()))
     for v in sorted(set(numbers(text))):
-        if not known(v, pool | allowed_old):
+        if not known(v, pool | allowed_old | hist_vals):
             print(f"FAIL  number {v:g} appears in the ECO but in no params/ table")
             bad += 1
         elif with_prose and not known(v, prose_pool | allowed_old):

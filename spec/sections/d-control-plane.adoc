@@ -1,6 +1,6 @@
-= v6.3-REV1.3-D — Control Plane Specification
+= v6.3-REV1.4-D — Control Plane Specification
 
-Document: v6.3-REV1.3-D Control Plane Specification (updated from v6.2.2-D by ECO v6.3-rev1.3, 2026-12-15) | Status: Committed; D4 (power-control rate & slew >= 20 dB/s), D7 (mic control path), and RK-3 (gating interface) implementation/M3-gated | Parent: WMAS-SPEC-v6.3-REV1 | Supersedes: v6.2.2-D, v6.2.1-D
+Document: v6.3-REV1.4-D Control Plane Specification (updated from v6.2.2-D by ECO v6.3-rev1.3 and ECO v6.3-rev1.4, 2026-12-16) | Status: Committed; D4 (power-control rate & slew >= 20 dB/s), D7 (mic control path), and RK-3 (gating interface) implementation/M3-gated | Parent: WMAS-SPEC-v6.3-REV1 | Supersedes: v6.2.2-D, v6.2.1-D
 
 == 1–3. Two-plane control architecture and sub-GHz frame-level plane
 
@@ -27,4 +27,4 @@ RTL-side `mesh_tx_enable` derived from `tdd_phase[3:0]` SHALL disable 2.4 GHz TX
 * Mic (D7 baseline {p_coex_mic_duty_pct}% mode): blank 2.4 GHz TX across DL Sync symbol {p_coex_mic_rx_sym_start} only (samples `{p_dl_sync_start_sample}`–`{p_dl_sync_end_sample}`, plus `{p_coex_setup_samples}` setup samples before symbol 0); if D7 selects extended RX, blank across DL symbols {p_coex_mic_ext_rx_sym_start}–{p_coex_mic_ext_rx_sym_end}.
 * Base station: blank 2.4 GHz TX across UL symbols {p_coex_base_rx_sym_start}–{p_coex_base_rx_sym_end} (samples `{p_ul_sync_start_sample}`–`{p_ul_data_end_sample}`, plus `{p_coex_setup_samples}` setup samples at the end of Guard 1).
 
-The four IMDA regulatory items (including ERP/EIRP alignment) carry forward per v6.3-REV1-A/B.
+IMDA regulatory item 1 (UHF ERP/EIRP) aligns with IMDA TS SRD (Issue 1 Rev 3, Sep 2023) Table 1 sub-band 27d ({p_uhf_low_mhz}–{p_uhf_high_mhz} MHz, <= {p_uhf_erp_mw} mW / {plus}{p_uhf_erp_dbm} dBm ERP, {plus}{p_uhf_eirp_dbm} dBm EIRP); items 2–4 (TDD density convention, ETSI EN 300 422-1 mask / D6, and 2.4 GHz EIRP) remain open/gated per v6.3-REV1.4-A/B.

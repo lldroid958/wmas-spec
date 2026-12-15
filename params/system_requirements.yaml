@@ -18,13 +18,18 @@ tdd_channel_density:          {value: 3.77, unit: ch/MHz, spec: "A §3.3 RQ-18 (
 tdd_channel_density_fallback: {value: 3.19, unit: ch/MHz, spec: "A §3.3 RQ-18 / §11 D1 (22 ch / 6.90 MHz occupied BW; ECO v6.3-rev1.1)"}
 tdd_channel_density_min:      {value: 3.0,  unit: ch/MHz, spec: "A §3.3 RQ-18"}
 digital_guard_total_mhz:      {value: 1.1,  unit: MHz,    spec: "A §3.3 RQ-18 / B §2 (8.0 - 6.90 MHz)"}
-uhf_erp_dbm:          {value: 17,   unit: dBm,      spec: "A §3.3 RQ-15"}
-uhf_erp_mw:           {value: 50,   unit: mW,       spec: "A §3.3 RQ-15"}
-uhf_eirp_dbm:         {value: 19.15, unit: dBm,     spec: "A §3.3 RQ-15"}
+uhf_erp_dbm:          {value: 17,   unit: dBm,      spec: "A §3.3 RQ-15 (IMDA TS SRD Issue 1 Rev 3 Table 1 sub-band 27d)"}
+uhf_erp_mw:           {value: 50,   unit: mW,       spec: "A §3.3 RQ-15 (IMDA TS SRD Issue 1 Rev 3 Table 1 sub-band 27d)"}
+uhf_eirp_dbm:         {value: 19.15, unit: dBm,     spec: "A §3.3 RQ-15 (IMDA TS SRD Issue 1 Rev 3 Table 1 sub-band 27d)"}
 uhf_eirp_mw:          {value: 82,   unit: mW,       spec: "A §3.3 RQ-15"}
 dipole_gain_dbi:      {value: 2.15, unit: dB,       spec: "A §3.3 RQ-15 (EIRP = ERP + 2.15)"}
-uhf_low_mhz:          {value: 614.00, unit: MHz,    spec: "A §3.3 RQ-14"}
-uhf_high_mhz:         {value: 698.00, unit: MHz,    spec: "A §3.3 RQ-14"}
+uhf_low_mhz:          {value: 614.00, unit: MHz,    spec: "A §3.3 RQ-14 (IMDA sub-band 27d)"}
+uhf_high_mhz:         {value: 698.00, unit: MHz,    spec: "A §3.3 RQ-14 (IMDA sub-band 27d)"}
+imda_27a_low_mhz:     {value: 470.0,  unit: MHz,    spec: "A §3.3 (IMDA TS SRD Issue 1 Rev 3 sub-band 27a <= 50 mW ERP)"}
+imda_27a_high_mhz:    {value: 534.0,  unit: MHz,    spec: "A §3.3 (IMDA TS SRD Issue 1 Rev 3 sub-band 27a <= 50 mW ERP)"}
+imda_mid_low_mhz:     {value: 534.0,  unit: MHz,    spec: "A §3.3 (IMDA TS SRD Issue 1 Rev 3 534-614 MHz 10 mW ERP)"}
+imda_mid_high_mhz:    {value: 614.0,  unit: MHz,    spec: "A §3.3 (IMDA TS SRD Issue 1 Rev 3 534-614 MHz 10 mW ERP)"}
+imda_mid_erp_mw:      {value: 10,     unit: mW,     spec: "A §3.3 (IMDA TS SRD Issue 1 Rev 3 534-614 MHz limit)"}
 ctrl_band_ghz:            {value: 2.4,  unit: GHz,      spec: "A §1.1"}
 ctrl_24ghz_eirp_dbm:  {value: 20,   unit: dBm,      spec: "A §3.3 RQ-16"}
 ctrl_24ghz_eirp_mw:   {value: 100,  unit: mW,       spec: "A §3.3 RQ-16"}

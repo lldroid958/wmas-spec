@@ -1,4 +1,4 @@
-# RF link budget, derived Es/N0 requirements, and SR-1/SR-2/PREREQ-1 parameters (WMAS-NOTE-D1-SNR-REV1.1).
+# RF link budget, SINR ceiling, derived Es/N0 requirements, and SR-1/SR-2/PREREQ-1 parameters (ECO v6.3-rev1.4).
 dl_awgn_coding_gain_r23_db:   {value: 1.2,   unit: dB,  spec: "WMAS-NOTE-D1-SNR-REV1.1 §3.2 (AWGN R=2/3 vs R=3/4)"}
 dl_faded_relief_deff56_db:    {value: 3.3,   unit: dB,  spec: "WMAS-NOTE-D1-SNR-REV1.1 §5.2 (d_eff 5->6)"}
 dl_impl_allowance_db:         {value: 2.0,   unit: dB,  spec: "WMAS-NOTE-D1-SNR-REV1.1 §4.3 placeholder"}
@@ -15,24 +15,24 @@ dl_rx_div_gain_db:            {value: 1.5,   unit: dB,  spec: "B §11.2 (D=1 swi
 ul_rx_div_gain_db:            {value: 4.5,   unit: dB,  spec: "B §11.2 (2x2 MRC)"}
 dl_noise_floor_dbm:           {value: -99.5, unit: dBm, spec: "B §11.2 (6.90 MHz, NF=6.1 dB)"}
 ul_noise_floor_dbm:           {value: -108.2, unit: dBm, spec: "B §11.2 (0.9375 MHz, NF=6.1 dB)"}
-dl_eirp_cap_dbm:              {value: 13.0,  unit: dBm, spec: "B §11.2 (13 dBm EIRP cap)"}
-ul_erp_dbm:                   {value: 11.0,  unit: dBm, spec: "B §11.2"}
+ul_erp_dbm:                   {value: 11.0,  unit: dBm, spec: "B §11.2 (inside IMDA 50 mW / +17 dBm ERP limit)"}
 ul_eirp_dbm:                  {value: 13.15, unit: dBm, spec: "B §11.2 (11 dBm ERP + 2.15 dBi)"}
 dl_rx_port_nominal_dbm:       {value: -57.05, unit: dBm, spec: "B §11.2 (19.15 - 62.7 - 15.0 + 1.5)"}
-dl_rx_port_cap_dbm:           {value: -63.2, unit: dBm, spec: "B §11.2 (13.0 - 62.7 - 15.0 + 1.5)"}
 ul_rx_port_dbm:               {value: -60.05, unit: dBm, spec: "B §11.2 (13.15 - 62.7 - 15.0 + 4.5)"}
-dl_snr_nominal_db:            {value: 42.4,  unit: dB,  spec: "B §11.2 (-57.05 - (-99.5), rounded 0.1 dB)"}
-dl_snr_cap_db:                {value: 36.3,  unit: dB,  spec: "B §11.2 (-63.2 - (-99.5))"}
+dl_snr_nominal_db:            {value: 42.4,  unit: dB,  spec: "B §11.2 (-57.05 - (-99.5), rounded 0.1 dB; Singapore IMDA sub-band 27d)"}
 ul_snr_db:                    {value: 48.1,  unit: dB,  spec: "B §11.2 (-60.05 - (-108.2), rounded 0.1 dB)"}
 dl_margin_10pair_deff5_db:    {value: 15.0,  unit: dB,  spec: "B §11.2 (42.4 - 27.4)"}
 dl_margin_10pair_deff4_db:    {value: 10.1,  unit: dB,  spec: "B §11.2 (42.4 - 32.3)"}
 dl_margin_10pair_deff3_db:    {value: 1.8,   unit: dB,  spec: "B §11.2 (42.4 - 40.6)"}
-dl_margin_10pair_cap_deff5_db: {value: 8.9,  unit: dB,  spec: "B §11.2 (36.3 - 27.4)"}
-dl_margin_10pair_cap_deff4_db: {value: 4.0,  unit: dB,  spec: "B §11.2 (36.3 - 32.3)"}
-dl_margin_10pair_cap_deff3_db: {value: -4.3, unit: dB,  spec: "B §11.2 (36.3 - 40.6)"}
 dl_margin_8pair_deff6_db:     {value: 18.3,  unit: dB,  spec: "B §11.2 (42.4 - 24.1)"}
-dl_margin_8pair_cap_deff6_db: {value: 12.2,  unit: dB,  spec: "B §11.2 (36.3 - 24.1)"}
-dl_nmse_gate_db:              {value: -33,   unit: dB,  spec: "B §10 SR-1 (<= -33 dB across D2 channels)"}
+dl_nmse_gate_db:              {value: -33,   unit: dB,  spec: "B §10 SR-1 (<= -33 dB across D2 channels up to 200 ns K=0 dB)"}
+dl_evm_floor_db:              {value: -34.0, unit: dB,  spec: "B §10-11 (combined TX/RX EVM floor, ECO v6.3-rev1.4)"}
+dl_sinr_sr1_gate_db:          {value: 30.2,  unit: dB,  spec: "B §11.2 (effective SINR at 42.4 dB thermal, -34.0 dB EVM, -33 dB SR-1 NMSE)"}
+dl_sinr_dft_ceiling_db:       {value: 33.3,  unit: dB,  spec: "B §10-11 (effective SINR with Sym0 + staggered-pilot DFT smoother up to 200 ns K=0 dB)"}
+dl_sinr_margin_sr1_deff5_db:  {value: 2.8,   unit: dB,  spec: "B §11.2 (30.2 - 27.4 at SR-1 NMSE gate boundary)"}
+dl_sinr_margin_dft_deff5_db:  {value: 5.9,   unit: dB,  spec: "B §11.2 (33.3 - 27.4 with DFT CP-windowed smoother)"}
+dl_est_tau_rms_max_ns:        {value: 200,   unit: ns,  spec: "B §10 / E M3-RF-1 (delay-spread gate up to 200 ns at K=0 dB)"}
+dl_est_nmse_200ns_k0_db:      {value: -51.5, unit: dB,  spec: "B §10 (Sym0 DFT CP-windowed smoother NMSE at 200 ns K=0 dB)"}
 dl_pilot_spacing_khz:         {value: 487.5, unit: kHz, spec: "B §7 / WMAS-NOTE-D1-SNR-REV1.1 §7 (13 * 37.5 kHz)"}
 dl_pad_credit_8pair_db:       {value: 0.5,   unit: dB,  spec: "B §8 / C §7.1 SR-2"}
 ul_pad_credit_db:             {value: 0.3,   unit: dB,  spec: "B §9 / C §7.2 SR-2"}

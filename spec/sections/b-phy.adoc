@@ -1,10 +1,10 @@
 = v6.3-REV1-B — PHY Specification
 
-Document: v6.3-REV1-B PHY Specification (updated from v6.2.2-B by ECO v6.3-rev1, ECO v6.3-rev1.2, and ECO v6.3-rev1.3) | Status: Freeze candidate for Milestone M2 FPGA RTL (pending signed freeze tag); D1 (10 pairs R=3/4 vs. 8 pairs R=2/3 fallback / stage radius) and D2 (cluster size / venue B_c) M3-gated | Parent: WMAS-SPEC-v6.3-REV1 | Supersedes: v6.2.2-B, v6.2.1-B
+Document: v6.3-REV1.4-B PHY Specification (updated from v6.2.2-B by ECO v6.3-rev1, ECO v6.3-rev1.2, ECO v6.3-rev1.3, and ECO v6.3-rev1.4) | Status: Freeze candidate for Milestone M2 FPGA RTL (pending signed freeze tag); D1 (10 pairs R=3/4 vs. 8 pairs R=2/3 fallback / stage radius) and D2 (cluster size / venue B_c) M3-gated | Parent: WMAS-SPEC-v6.3-REV1 | Supersedes: v6.2.2-B, v6.2.1-B
 
 == 1. Purpose and scope
 
-This document freezes the physical-layer design of the WMAS: OFDM numerology, frame structure, symmetric ZC-90 sync symbols (even-length n^2 formulation), collision-free bijective subcarrier allocation (DL and UL, including 10-pair R=3/4 and 8-pair R=2/3 DL framer modes), pilot pattern, modulation, FEC, soft LLR, channel estimation, uplink power control and timing advance, link budget, and the FPGA<->RF coexistence interface.
+This document freezes the physical-layer design of the WMAS: OFDM numerology, frame structure, full-band ZC-{p_zc_len} DL and comb-6 ZC-{p_ul_zc_len} UL sync symbols (even-length n^2 formulation), collision-free bijective subcarrier allocation with +{p_dl_pilot_stagger_step}-bin staggered DL pilots (10-pair R=3/4 and 8-pair R=2/3 DL framer modes), modulation, FEC, soft LLR, DFT CP-windowed channel estimation, SINR ceiling accounting, uplink power control and timing advance, Singapore IMDA sub-band 27d link budget, and the FPGA<->RF coexistence interface.
 
 == 2. OFDM numerology (frozen)
 
@@ -33,8 +33,8 @@ ____
 Frame = 500.00 µs exact +
 Symbol | Content | Duration | Modulation / role +
 --------|--------------------|-------------|------------------- +
-0 | DL Sync | 28.75 µs | Zadoff-Chu (N_ZC=90, symmetric ±1..±45, n² form), polyphase +
-1–8 | DL Data x8 | 230.00 µs | 16-QAM R=3/4 (10-pair) or R=2/3 (8-pair) + QPSK R=1/2 (10 control SC) +
+0 | DL Sync | 28.75 µs | Zadoff-Chu (N_ZC={p_zc_len}, full active band ±1..±92, n² form; 37.5 kHz dense channel reference), polyphase +
+1–8 | DL Data x8 | 230.00 µs | 16-QAM R=3/4 (10-pair) or R=2/3 (8-pair) + QPSK R=1/2 (10 control SC) + {plus}{p_dl_pilot_stagger_step} staggered pilots +
 --- | Guard 1 | 34.375 µs | AD936x DL->UL turnaround +
 9 | UL Sync (shared) | 28.75 µs | Per-mic comb-6 ZC-90 polyphase tones across ±1..±90 +
 10–14 | UL OFDMA Data x5 | 143.75 µs | QPSK, R=3/4 (30 slots x [5 data + 1 guard]) +
@@ -46,13 +46,13 @@ ____
 
 === 4.1 DL Sync (symbol 0)
 
-Sequence: Zadoff-Chu, even length N_ZC = 90 with root u co-prime to 90 (u = 7 or u = 13), mapped symmetrically across 90 active subcarriers about DC: bins -45..-1 (45 bins) and +1..+45 (45 bins), with DC bin 0 and outer bins nulled. For even N_ZC the sequence uses the n^2 form:
+Sequence: Zadoff-Chu, even length N_ZC = {p_zc_len} with root u co-prime to {p_zc_len} (u = 7 or u = 13), mapped across all {p_active_sc_dl} active subcarriers about DC: bins -92..-1 (92 bins) and +1..+92 (92 bins), with DC bin 0 and outer guard bins (±93..±128) nulled. For even N_ZC the sequence uses the n^2 form:
 
 ____
-x[n] = exp(-j * pi * u * n^2 / N_ZC), n = 0..89
+x[n] = exp(-j * pi * u * n^2 / N_ZC), n = 0..183
 ____
 
-This is periodic with period 90 (x[n + 90] = x[n], since u * N_ZC is even) and retains ideal periodic autocorrelation (CAZAC) for gcd(u, 90) = 1, so the cyclic prefix matches the periodic extension and the correlator peak is unambiguous. The odd-length n(n + 1) form is anti-periodic for even N_ZC (x[n + 90] = -x[n]) and must not be used. Portable correlator locates the peak within ±1 sample.
+This is periodic with period {p_zc_len} (x[n + {p_zc_len}] = x[n], since u * N_ZC is even) and retains ideal periodic autocorrelation (CAZAC) for gcd(u, {p_zc_len}) = 1, so the cyclic prefix matches the periodic extension and the correlator peak is unambiguous. Because Symbol 0 excites every active DL subcarrier at 37.5 kHz spacing with zero extra airtime, the beltpack receiver SHALL ALSO use Symbol 0 as a full-band initial channel reference across bins ±1..±92, eliminating outer-bin extrapolation loss beyond ±84 and seeding Symbols 1–8 channel tracking. The odd-length n(n + 1) form is anti-periodic for even N_ZC (x[n + {p_zc_len}] = -x[n]) and SHALL NOT be used. Portable correlator SHALL locate the peak within ±1 sample.
 
 For initial acquisition, the receiver timing correlator SHALL search across ±{p_cfo_acq_bound_df} df (±{p_cfo_acq_bound_khz} kHz) and achieve ±1 sample symbol timing lock with worst-case correlation loss <= {p_cfo_acq_loss_max_db} dB at the search boundary.
 Prior to demodulating Symbols 1–8 or enabling UL transmission, the receiver DCXO/AFC loop SHALL pull residual CFO within <= ±{p_cfo_dcxo_bound_df} df (±{p_cfo_dcxo_bound_khz} kHz; < {p_cfo_dcxo_loss_max_db} dB correlation loss) and maintain steady-state residual CFO << {p_cfo_steady_state_ppm} ppm.
@@ -75,7 +75,7 @@ Because UL data symbols (10–14) carry no embedded pilot subcarriers, Symbol 9 
 |===
 |*Property* |*Value* |*Rationale*
 |Active SC |184 (bins -92..-1, +1..+92) |DC bin 0 nulled and excluded
-|Pilots |14, at bins ±6, ±19, ±32, ±45, ±58, ±71, ±84 |Symmetric; 12-bin step across DC (-6 to +6) and 13-bin step elsewhere
+|Pilots |14/sym, base (s=0) at ±6, ±19, ±32, ±45, ±58, ±71, ±84; shifted {plus}{p_dl_pilot_stagger_step} active bins/sym |Staggered across Symbols 1–8 ({p_dl_pilot_unique_per_frame} unique bins/frame) to prevent sparse-comb undersampling
 |Non-pilot SC |170 (indexed D[0..169] in ascending bin order) |184 - 14
 |Control SC |10, at D[8 + 17k] for k = 0..9 |QPSK R=1/2 -> 80 info bits/frame (24-bit epoch + 16-bit CRC + 34 reserved + 6 tail)
 |Data SC |160 |170 - 10; partitioned into 40 contiguous clusters of 4 SC
@@ -86,7 +86,7 @@ Because UL data symbols (10–14) carry no embedded pilot subcarriers, Symbol 9 
 
 === 5.2 Bijective cluster placement algorithm (deterministic, collision-free)
 
-Remove the 14 pilot bins and the 10 control bins D[8 + 17k] (k = 0..9) from the 184 active subcarriers. Index the remaining 160 data subcarriers in ascending frequency order as S_data[0..159], and partition them into 40 contiguous clusters j in \{0..39} of 4 subcarriers each: Cluster j = \{S_data[4j], S_data[4j+1], S_data[4j+2], S_data[4j+3]}.
+For each DL data symbol s in \{0..7} (within frame f, global counter n = 8f + s), advance the {p_pilots_dl} base pilot positions (`[-84, -71, -58, -45, -32, -19, -6, +6, +19, +32, +45, +58, +71, +84]`) cyclically along the ordered active-bin array `active[0..183]` (`[-92..-1, +1..+92]`) by `+{p_dl_pilot_stagger_step} * s mod {p_active_sc_dl}` active bins. Remove the resulting {p_pilots_dl} pilot bins for symbol s and then select the {p_control_sc} control bins D[8 + 17k] (k = 0..9) from the remaining {p_non_pilot_sc_dl} non-pilot subcarriers `D[0..169]`. Index the remaining {p_data_sc_dl} data subcarriers in ascending frequency order as S_data[0..159], and partition them into {p_clusters_dl} contiguous clusters j in \{0..39} of {p_cluster_size_dl} subcarriers each: Cluster j = \{S_data[4j], S_data[4j+1], S_data[4j+2], S_data[4j+3]}.
 
 Partition the 40 clusters into 4 frequency groups q = floor(j / 10) in \{0, 1, 2, 3}, with intra-group offset r = j mod 10 in \{0..9}. Let n = 8f + s be the global DL symbol counter (frame f, DL data symbol s in \{0..7}).
 
@@ -143,10 +143,11 @@ Properties: Bijective; advancing q -> q + 1 steps by {p_ul_slots_per_mic} slots 
 
 == 7. Pilot pattern
 
-* Downlink Data Symbols (1–8): 14 BPSK pilots (+1, +3 dB power boost) at bins ±6, ±19, ±32, ±45, ±58, ±71, ±84 (12-bin step across DC from -6 to +6; 13-bin step elsewhere).
+* Downlink Sync Symbol (0): Full-band ZC-{p_zc_len} across all {p_active_sc_dl} active bins (±1..±92, 37.5 kHz spacing) provides an unaliased initial channel snapshot each frame.
+* Downlink Data Symbols (1–8): {p_pilots_dl} BPSK pilots (+1, +3 dB power boost) per symbol, initialized at s=0 at bins ±6, ±19, ±32, ±45, ±58, ±71, ±84 and shifted by {plus}{p_dl_pilot_stagger_step} active bins per symbol mod {p_active_sc_dl} across `[-92..-1, +1..+92]`, sampling {p_dl_pilot_unique_per_frame} distinct subcarriers across each 230.00 µs burst.
 * Uplink Data Symbols (10–14): Zero embedded pilots; all 150 non-guard bins carry data.
-* Uplink Sync Symbol (9): Orthogonal comb-6 per-mic ZC-90 pilots across bins ±1..±90 (30 tones per mic).
-* Channel Estimation: LS at pilot tones, linear frequency interpolation across active bins, one-tap IIR frame smoothing (lambda = 0.9 on DL).
+* Uplink Sync Symbol (9): Orthogonal comb-6 per-mic ZC-{p_ul_zc_len} pilots across bins ±1..±90 (30 tones per mic).
+* Channel Estimation: Beltpack RX SHALL combine the Symbol 0 full-band 37.5 kHz reference with Symbol 1–8 staggered pilot LS updates using a DFT-based windowed-IFFT CP-length smoother (`[0..{p_cp_samples}-1]` support) and one-tap IIR frame smoothing (lambda = 0.9 on DL); linear frequency interpolation SHALL NOT be used on DL.
 
 == 8. Downlink modulation, control SCs, and FEC
 
@@ -162,9 +163,10 @@ Per `SR-2`, the {p_ul_spare_bits} spare info bits SHALL be known zeros and the V
 
 == 10. Channel estimation and equalization
 
-DL: 14-pilot LS + linear interpolation + IIR smoothing (lambda=0.9) + MMSE equalization W_k = H_k^* / (|H_k|^2 + sigma^2) on switched-diversity (D=1 spatial) beltpack RX.
-Per `SR-1`, DL channel estimation across the {p_dl_pilot_spacing_khz} kHz pilot spacing SHALL maintain NMSE <= {p_dl_nmse_gate_db} dB across D2 venue channels (measured in `M3-RF-1`).
-UL: Symbol 9 comb-6 LS per mic across 2 RX antennas + linear interpolation + 2x2 MRC combining + MMSE equalization.
+DL: Symbol 0 full-band ZC-{p_zc_len} LS initialization + {p_dl_pilot_stagger_step}-bin staggered-pilot refinement + DFT-based windowed-IFFT CP-length smoother (`[0..{p_cp_samples}-1]` support, handling nulled DC and outer guard bins) + IIR smoothing (lambda=0.9) + MMSE equalization W_k = H_k^* / (|H_k|^2 + sigma^2) on switched-diversity (D=1 spatial) beltpack RX.
+Per `SR-1`, DL channel estimation SHALL maintain NMSE <= {p_dl_nmse_gate_db} dB across D2 venue channels up to RMS delay spread tau_rms = {p_dl_est_tau_rms_max_ns} ns at Rician K = 0 dB ({p_dl_est_nmse_200ns_k0_db} dB achieved with the DFT CP-windowed smoother vs. SR-1 failure above ~50–100 ns under static 14-pilot linear interpolation).
+Combined DL hardware/estimation SINR obeys `1/SINR ≈ 1/SNR_thermal + EVM^2 + NMSE_est`: at combined TX/RX EVM = {p_dl_evm_floor_db} dB and {p_dl_snr_nominal_db} dB thermal SNR, DFT CP-windowed estimation holds effective SINR at {p_dl_sinr_dft_ceiling_db} dB ({plus}{p_dl_sinr_margin_dft_deff5_db} dB margin above the {p_dl_req_esn0_deff5_db} dB d_eff=5 working requirement, vs. {p_dl_sinr_sr1_gate_db} dB / {plus}{p_dl_sinr_margin_sr1_deff5_db} dB at the {p_dl_nmse_gate_db} dB SR-1 boundary).
+UL: Symbol 9 comb-6 LS per mic across 2 RX antennas + linear/DFT interpolation + 2x2 MRC combining + MMSE equalization.
 
 == 11. Link budget and capacity reconciliation
 
@@ -182,25 +184,29 @@ UL: Symbol 9 comb-6 LS per mic across 2 RX antennas + linear interpolation + 2x2
 
 === 11.2 RF link budget (650 MHz, 50 m stage radius, 15 dB body loss)
 
-Using a consistent receiver noise figure NF = 6.1 dB (kTB = -174 + 10*log10(BW) dBm): DL noise BW = 6.90 MHz -> kTB+NF = -105.6 + 6.1 = -99.5 dBm; UL noise BW = 25 SC x 37.5 kHz = 0.9375 MHz -> kTB+NF = -114.3 + 6.1 = -108.2 dBm. Note: +17.0 dBm ERP corresponds to +19.15 dBm EIRP (~82 mW, +2.15 dB over ERP); the OFDMA PSD gain row is removed from UL so the narrowed 25-SC noise bandwidth is not double-counted:
+Using a consistent receiver noise figure NF = 6.1 dB (kTB = -174 + 10*log10(BW) dBm): DL noise BW = 6.90 MHz -> kTB+NF = -105.6 + 6.1 = -99.5 dBm; UL noise BW = 25 SC x 37.5 kHz = 0.9375 MHz -> kTB+NF = -114.3 + 6.1 = -108.2 dBm. Under IMDA TS SRD (Issue 1 Rev 3, Sep 2023) Table 1 sub-band 27d ({p_uhf_low_mhz}–{p_uhf_high_mhz} MHz), Singapore licence-exempt operation permits <= {p_uhf_erp_mw} mW / {plus}{p_uhf_erp_dbm} dBm ERP ({plus}{p_uhf_eirp_dbm} dBm EIRP, ~{p_uhf_eirp_mw} mW); the prior non-SG 13.0 dBm EIRP cap column is removed by ECO v6.3-rev1.4:
 
-[width="100%",cols="25%,25%,25%,25%",options="header",]
+[width="100%",cols="34%,33%,33%",options="header",]
 |===
-|*Parameter* |*DL (17 dBm ERP / 19.15 dBm EIRP)* |*DL (13 dBm EIRP cap)* |*UL (11 dBm ERP / 13.15 dBm EIRP)*
-|TX Output |+17.0 dBm ERP (+19.15 EIRP) |+13.0 dBm EIRP |+11.0 dBm ERP (+13.15 EIRP)
-|Path Loss (50 m) + Body Fade |-77.7 dB (-62.7 - 15.0) |-77.7 dB |-77.7 dB
-|RX Diversity Gain |+1.5 dB (D=1 switched div) |+1.5 dB |+4.5 dB (2x2 MRC)
-|RX Power at Port |{p_dl_rx_port_nominal_dbm} dBm (19.15 - 62.7 - 15.0 + 1.5) |{p_dl_rx_port_cap_dbm} dBm |{p_ul_rx_port_dbm} dBm (13.15 - 62.7 - 15.0 + 4.5)
-|Thermal Noise (kTB + NF, NF=6.1 dB) |-99.5 dBm (6.90 MHz) |-99.5 dBm (6.90 MHz) |-108.2 dBm (25 SC = 0.9375 MHz)
-|SNR |{p_dl_snr_nominal_db} dB |{p_dl_snr_cap_db} dB |{p_ul_snr_db} dB
-|Required Es/N0 (10^-7 frame loss; `WMAS-NOTE-D1-SNR-REV1.1`) |{p_dl_req_esn0_deff5_db} dB (d_eff=5; {p_dl_req_esn0_deff4_db} dB @ d_eff=4; {p_dl_req_esn0_deff3_db} dB @ d_eff=3; {plus}{p_dl_impl_allowance_db} dB allowance, D1/D2-gated; +22.0 dB Rician LOS K >= {p_dl_rician_k_min_db} dB only) |{p_dl_req_esn0_deff5_db} dB (d_eff=5; {p_dl_req_esn0_deff3_db} dB @ d_eff=3; D1/D2-gated) |~{p_ul_req_esn0_min_db}–{p_ul_req_esn0_max_db} dB (derived 2x2 MRC placeholder; formal UL addendum deferred)
-|Link Margin |{plus}{p_dl_margin_10pair_deff5_db} dB @ d_eff=5 ({plus}{p_dl_margin_10pair_deff4_db} dB @ d_eff=4; {plus}{p_dl_margin_10pair_deff3_db} dB @ d_eff=3; 8-pair d_eff=6 {plus}{p_dl_margin_8pair_deff6_db} dB) |{plus}{p_dl_margin_10pair_cap_deff5_db} dB @ d_eff=5 ({plus}{p_dl_margin_10pair_cap_deff4_db} dB @ d_eff=4; {p_dl_margin_10pair_cap_deff3_db} dB FAILS @ d_eff=3; 8-pair d_eff=6 {plus}{p_dl_margin_8pair_cap_deff6_db} dB) |> {p_ul_margin_min_db} dB
+|*Parameter* |*DL (IMDA 27d: 17 dBm ERP / 19.15 dBm EIRP)* |*UL (11 dBm ERP / 13.15 dBm EIRP)*
+|TX Output |{plus}{p_uhf_erp_dbm} dBm ERP ({plus}{p_uhf_eirp_dbm} dBm EIRP) |{plus}{p_ul_erp_dbm} dBm ERP ({plus}{p_ul_eirp_dbm} dBm EIRP)
+|Path Loss (50 m) + Body Fade |-77.7 dB (-{p_dl_fspl_50m_db} - {p_dl_body_loss_db}) |-77.7 dB
+|RX Diversity Gain |{plus}{p_dl_rx_div_gain_db} dB (D=1 switched div) |{plus}{p_ul_rx_div_gain_db} dB (2x2 MRC)
+|RX Power at Port |{p_dl_rx_port_nominal_dbm} dBm (19.15 - 62.7 - 15.0 + 1.5) |{p_ul_rx_port_dbm} dBm (13.15 - 62.7 - 15.0 + 4.5)
+|Thermal Noise (kTB + NF, NF=6.1 dB) |{p_dl_noise_floor_dbm} dBm (6.90 MHz) |{p_ul_noise_floor_dbm} dBm (25 SC = 0.9375 MHz)
+|Thermal SNR |{p_dl_snr_nominal_db} dB |{p_ul_snr_db} dB
+|Effective SINR Ceiling ({p_dl_evm_floor_db} dB EVM + NMSE_est) |{p_dl_sinr_dft_ceiling_db} dB (DFT CP smoother up to {p_dl_est_tau_rms_max_ns} ns K=0 dB: {p_dl_est_nmse_200ns_k0_db} dB NMSE); {p_dl_sinr_sr1_gate_db} dB at {p_dl_nmse_gate_db} dB SR-1 boundary |Telemetry/uplink > {p_ul_margin_min_db} dB margin
+|Required Es/N0 (10^-7 frame loss; `WMAS-NOTE-D1-SNR-REV1.1`) |{p_dl_req_esn0_deff5_db} dB (d_eff=5; {p_dl_req_esn0_deff4_db} dB @ d_eff=4; {p_dl_req_esn0_deff3_db} dB @ d_eff=3; {plus}{p_dl_impl_allowance_db} dB allowance, D1/D2-gated; +22.0 dB Rician LOS K >= {p_dl_rician_k_min_db} dB only) |~{p_ul_req_esn0_min_db}–{p_ul_req_esn0_max_db} dB (derived 2x2 MRC placeholder; formal UL addendum deferred)
+|Thermal Link Margin |{plus}{p_dl_margin_10pair_deff5_db} dB @ d_eff=5 ({plus}{p_dl_margin_10pair_deff4_db} dB @ d_eff=4; {plus}{p_dl_margin_10pair_deff3_db} dB @ d_eff=3; 8-pair d_eff=6 {plus}{p_dl_margin_8pair_deff6_db} dB) |> {p_ul_margin_min_db} dB
+|SINR Margin (incl. {p_dl_evm_floor_db} dB EVM + NMSE) |{plus}{p_dl_sinr_margin_dft_deff5_db} dB @ d_eff=5 (DFT CP smoother, {p_dl_sinr_dft_ceiling_db} dB SINR); {plus}{p_dl_sinr_margin_sr1_deff5_db} dB @ d_eff=5 (at {p_dl_nmse_gate_db} dB SR-1 boundary) |N/A (UL QPSK not EVM-ceiling-limited)
 |===
 
-=== 11.3 Regulatory & margin notes
+=== 11.3 Regulatory, SINR ceiling, & margin notes
 
-Uplink margin is > {p_ul_margin_min_db} dB ({p_ul_snr_db} dB SNR vs. ~{p_ul_req_esn0_min_db}–{p_ul_req_esn0_max_db} dB required Es/N0) using isotropic EIRP ({p_ul_eirp_dbm} dBm) consistently with Friis FSPL.
-On DL, using {plus}{p_uhf_eirp_dbm} dBm EIRP ({plus}{p_uhf_erp_dbm} dBm ERP {plus} {p_dipole_gain_dbi} dBi) yields {p_dl_snr_nominal_db} dB SNR and {plus}{p_dl_margin_10pair_deff5_db} dB margin at d_eff=5 ({p_dl_req_esn0_deff5_db} dB working Es/N0 incl. {plus}{p_dl_impl_allowance_db} dB allowance); a {p_dl_eirp_cap_dbm} dBm EIRP cap reduces SNR to {p_dl_snr_cap_db} dB, leaving {plus}{p_dl_margin_10pair_cap_deff5_db} dB margin at d_eff=5 and {p_dl_margin_10pair_cap_deff3_db} dB (failing) at d_eff=3 unless 8-pair R=2/3 ({plus}{p_dl_margin_8pair_cap_deff6_db} dB at d_eff=6) or 30 m radius is used.
+Uplink margin is > {p_ul_margin_min_db} dB ({p_ul_snr_db} dB SNR vs. ~{p_ul_req_esn0_min_db}–{p_ul_req_esn0_max_db} dB required Es/N0) using isotropic EIRP ({p_ul_eirp_dbm} dBm, well inside the IMDA {p_uhf_erp_mw} mW / {plus}{p_uhf_erp_dbm} dBm ERP limit) consistently with Friis FSPL.
+On DL, IMDA TS SRD (Issue 1 Rev 3, Sep 2023) Table 1 sub-band 27d ({p_uhf_low_mhz}–{p_uhf_high_mhz} MHz) permits {plus}{p_uhf_eirp_dbm} dBm EIRP ({plus}{p_uhf_erp_dbm} dBm ERP {plus} {p_dipole_gain_dbi} dBi), yielding {p_dl_snr_nominal_db} dB thermal SNR and {plus}{p_dl_margin_10pair_deff5_db} dB thermal margin at d_eff=5 ({p_dl_req_esn0_deff5_db} dB working Es/N0 incl. {plus}{p_dl_impl_allowance_db} dB allowance).
+Because practical link quality obeys `1/SINR ≈ 1/SNR_thermal + EVM^2 + NMSE_est`, hardware EVM ({p_dl_evm_floor_db} dB combined) and channel-estimation NMSE set a distance-independent SINR ceiling regardless of TX power.
+When body shadow attenuates the direct LOS path by {p_dl_body_loss_db} dB while wall/ceiling reflections remain unattenuated, Rician K collapses toward 0 dB even on short stages; legacy 14-pilot linear interpolation breaks `SR-1` ({p_dl_nmse_gate_db} dB) above ~50–100 ns delay spread, whereas full-band ZC-{p_zc_len} Symbol 0 + {p_dl_pilot_stagger_step}-bin staggered pilots + DFT CP-windowed smoothing holds NMSE at {p_dl_est_nmse_200ns_k0_db} dB and SINR at {p_dl_sinr_dft_ceiling_db} dB ({plus}{p_dl_sinr_margin_dft_deff5_db} dB SINR margin) up to {p_dl_est_tau_rms_max_ns} ns at K = 0 dB.
 
 == 12–15. Power control, timing advance, rotation, and coexistence
 

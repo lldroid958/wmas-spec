@@ -22,12 +22,17 @@ class PhyAllocM1(unittest.TestCase):
     def test_dl_10pair_100_frames(self):
         p = load_params()
         scs_mhz = p["scs"]["value"] / 1e6
-        pilots, ctrl, clusters = pa.dl_partition()
-        forbidden = set(pilots) | set(ctrl)
-        centers = [sum(c) / 4.0 for c in clusters]
         min_sep_bins = float("inf")
         visited = {pair: set() for pair in range(10)}
+        unique_pilots = set()
+        for s in range(8):
+            unique_pilots.update(pa.dl_pilots_for_symbol(s))
+        self.assertEqual(len(unique_pilots), p["dl_pilot_unique_per_frame"]["value"])
+        partitions = [pa.dl_partition(s) for s in range(8)]
         for n in range(800):
+            pilots, ctrl, clusters = partitions[n % 8]
+            forbidden = set(pilots) | set(ctrl)
+            centers = [sum(c) / 4.0 for c in clusters]
             alloc = pa.dl_assign_10pair(n)
             seen = []
             for pair, js in alloc.items():
@@ -61,15 +66,19 @@ class PhyAllocM1(unittest.TestCase):
     def test_dl_8pair_100_frames(self):
         p = load_params()
         scs_mhz = p["scs"]["value"] / 1e6
-        _, _, clusters = pa.dl_partition()
-        centers = [sum(c) / 4.0 for c in clusters]
+        partitions = [pa.dl_partition(s) for s in range(8)]
         min_sep_bins = float("inf")
         for n in range(800):
+            pilots, ctrl, clusters = partitions[n % 8]
+            forbidden = set(pilots) | set(ctrl)
+            centers = [sum(c) / 4.0 for c in clusters]
             alloc = pa.dl_assign_8pair(n)
             seen = []
             for pair, js in alloc.items():
                 self.assertEqual(len(js), 5)
                 seen.extend(js)
+                for j in js:
+                    self.assertTrue(forbidden.isdisjoint(clusters[j]))
                 for i in range(len(js)):
                     for k in range(i + 1, len(js)):
                         min_sep_bins = min(min_sep_bins, abs(centers[js[i]] - centers[js[k]]))

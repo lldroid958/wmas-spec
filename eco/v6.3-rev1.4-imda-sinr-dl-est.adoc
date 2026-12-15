@@ -1,0 +1,80 @@
+= ECO v6.3-rev1.4: IMDA TS SRD sub-band 27d alignment, full-band ZC-184 DL Sync, +2 staggered pilots, DFT CP smoothing, and EVM/NMSE SINR ceiling
+:eco-id: v6.3-rev1.4
+:status: draft
+:base: v6.3-rev1.3
+:affects: spec/front.adoc, spec/sections/a-system.adoc, spec/sections/b-phy.adoc, spec/sections/d-control-plane.adoc, spec/sections/e-verification.adoc, params/phy_numerology.yaml, params/system_requirements.yaml, params/link_budget.yaml, params/reconciliation.yaml, reference/wmas_ref/zc_sync.py, reference/wmas_ref/phy_alloc.py, reference/tests/test_zc_sync.py, reference/tests/test_phy_alloc.py, tools/numcheck.py
+:author: WMAS System Engineering
+:date: 2026-12-16
+
+////
+changes:
+  - {param: zc_len, old: 90, new: 184}
+  - {param: ul_zc_len, new: 90}
+  - {param: dl_pilot_stagger_step, new: 2}
+  - {param: dl_pilot_unique_per_frame, new: 112}
+  - {param: dl_min_sep_8pair_bins, old: 36.5, new: 36.0}
+  - {param: dl_min_sep_8pair_mhz, old: 1.36875, new: 1.35}
+  - {param: imda_27a_low_mhz, new: 470.0}
+  - {param: imda_27a_high_mhz, new: 534.0}
+  - {param: imda_mid_low_mhz, new: 534.0}
+  - {param: imda_mid_high_mhz, new: 614.0}
+  - {param: imda_mid_erp_mw, new: 10}
+  - {param: dl_eirp_cap_dbm, old: 13.0, removed: true}
+  - {param: dl_rx_port_cap_dbm, old: -63.2, removed: true}
+  - {param: dl_snr_cap_db, old: 36.3, removed: true}
+  - {param: dl_margin_10pair_cap_deff5_db, old: 8.9, removed: true}
+  - {param: dl_margin_10pair_cap_deff4_db, old: 4.0, removed: true}
+  - {param: dl_margin_10pair_cap_deff3_db, old: -4.3, removed: true}
+  - {param: dl_margin_8pair_cap_deff6_db, old: 12.2, removed: true}
+  - {param: dl_evm_floor_db, new: -34.0}
+  - {param: dl_sinr_sr1_gate_db, new: 30.2}
+  - {param: dl_sinr_dft_ceiling_db, new: 33.3}
+  - {param: dl_sinr_margin_sr1_deff5_db, new: 2.8}
+  - {param: dl_sinr_margin_dft_deff5_db, new: 5.9}
+  - {param: dl_est_tau_rms_max_ns, new: 200}
+  - {param: dl_est_nmse_200ns_k0_db, new: -51.5}
+////
+
+== Intent
+This ECO aligns `RQ-15` and `B §11.2` with published Singapore IMDA TS SRD (Issue 1 Rev 3) Table 1 sub-band 27d (`614.00`–`698.00` MHz at `<= 50` mW / `17` dBm ERP = `19.15` dBm EIRP), removes the obsolete `13.0` dBm EIRP cap column, accounts for the hardware EVM + channel-estimation NMSE SINR ceiling under Rician `K -> 0` dB body-shadowing, and adopts three pre-freeze DL estimation upgrades (`ZC-184` full-band Symbol 0, `2`-bin staggered pilots, and windowed-IFFT DFT CP smoothing). // numcheck:ignore
+Specifically:
+1. `A RQ-14/RQ-15`, `B §11.2–11.3`, and `D §4–10` SHALL align Singapore operation with IMDA TS SRD Issue 1 Rev 3 Table 1 sub-band 27d (`614.00`–`698.00` MHz, `50` mW ERP / `19.15` dBm EIRP, with `470.0`–`534.0` MHz sub-band 27a also `<= 50` mW ERP and `534.0`–`614.0` MHz at `10` mW ERP) and remove the `13.0` dBm EIRP cap column. // numcheck:ignore
+2. `A §4.1` and `B §3.2/§4.1` SHALL widen DL Sync (Symbol 0) to full-band even-length `ZC-184` (`±1..±92` around nulled DC, `u = 7` or `13`), providing a `37.5` kHz dense initial channel estimate across all `184` active bins at zero extra airtime (UL Symbol 9 keeps `ZC-90` Comb-6). // numcheck:ignore
+3. `B §5.1–5.2` and `B §7` SHALL advance the `14` DL pilot positions by `2` active bins per symbol `mod 184` across Symbols `1–8` (`112` distinct pilot bins per frame), re-indexing `D[0..169]` and `S_data[0..159]` per symbol while preserving `10`-pair bijectivity (`41` bins / `1.5375` MHz) and `8`-pair bijectivity (`36.0` bins / `1.35` MHz). // numcheck:ignore
+4. `B §10` SHALL replace linear interpolation on DL with a windowed-IFFT (DFT) CP-length channel smoother (`20`-sample CP support) initialized by Symbol 0 and refined by Symbol `1–8` staggered pilots, achieving `-51.5` dB NMSE up to `200` ns at `K=0` dB (`<= -33` dB `SR-1` gate). // numcheck:ignore
+5. `B §10–11`, `A §11 D1`, `A §12 RK-4/RK-13`, and `E M3-RF-1` SHALL model effective `SINR` including `-34.0` dB combined EVM and estimation NMSE (`33.3` dB SINR / `5.9` dB margin with DFT smoothing vs. `30.2` dB / `2.8` dB at the `-33` dB `SR-1` boundary). // numcheck:ignore
+
+== Rationale
+Under IMDA TS SRD Issue 1 Rev 3 (Sep 2023) Table 1 sub-band 27d, `614.00`–`698.00` MHz allows `50` mW ERP (`19.15` dBm EIRP), so Singapore does not bind at `13.0` dBm EIRP. // numcheck:ignore
+Separately, static `14`-pilot linear interpolation (`487.5` kHz spacing) exceeds `-33` dB `SR-1` NMSE around `100` ns delay spread when body loss (`15.0` dB) collapses Rician `K` toward `0` dB, capping SINR below `27.4` dB regardless of TX power; widening Symbol 0, staggering pilots `+2` bins/symbol, and DFT CP smoothing eliminate that ceiling pre-freeze.
+
+== Rejected options
+- Retaining the `13.0` dBm EIRP cap column in `B §11.2`: rejected; Singapore TS SRD sub-band 27d permits `50` mW ERP (`19.15` dBm EIRP) and `11.0` dBm UL ERP is already within the limit.
+- Keeping `ZC-90` (`±45`) and static `14`-pilot linear interpolation: rejected because `100`–`200` ns venues fail `SR-1` when `15.0` dB body loss collapses `K` to `0` dB. // numcheck:ignore
+- Dropping stage radius or pair count instead of upgrading estimation: rejected because full-band Symbol 0, `+2` pilot staggering, and DFT smoothing cost zero airtime and keep `-51.5` dB NMSE up to `200` ns.
+
+== Normative text changes
+- `spec/front.adoc`: appended `ECO v6.3-rev1.4`.
+- `spec/sections/a-system.adoc`: updated §1.1, §1.2, §2, §3.3 (`RQ-14`, `RQ-15`), §4.1 (`ZC-184` DL Sync amendment per §14), §11 (`D1`), and §12 (`RK-4`, `RK-13`).
+- `spec/sections/b-phy.adoc`: updated §1, §3.2, §4.1, §5.1–§5.2, §7, §10, and §11.2–§11.3 (removed `13.0` dBm cap column; added EVM + NMSE SINR ceiling and DFT CP smoother).
+- `spec/sections/d-control-plane.adoc`: updated IMDA item 1 alignment in §4–10.
+- `spec/sections/e-verification.adoc`: updated `M1-PHY-1`, `M1-PHY-2`, `M2-PHY-1`, `M2-PHY-2`, and `M3-RF-1`.
+
+== Parameter changes
+- `params/phy_numerology.yaml`: updated `zc_len` (`90 -> 184`), `dl_min_sep_8pair_bins` (`36.5 -> 36.0`), `dl_min_sep_8pair_mhz` (`1.36875 -> 1.35`); added `ul_zc_len`, `dl_pilot_stagger_step`, `dl_pilot_unique_per_frame`.
+- `params/system_requirements.yaml`: updated `uhf_*` IMDA citations; added `imda_27a_*` and `imda_mid_*` reference parameters.
+- `params/link_budget.yaml`: removed the `7` obsolete `13.0` dBm `_cap_` parameters and added `dl_evm_floor_db`, `dl_sinr_sr1_gate_db`, `dl_sinr_dft_ceiling_db`, `dl_sinr_margin_*`, `dl_est_tau_rms_max_ns`, and `dl_est_nmse_200ns_k0_db`.
+- `params/reconciliation.yaml`: updated `PHY-22`, `LINK-02`, `LINK-05`, `LINK-12`, `LINK-13`; added `PHY-36`, `PHY-37`, `LINK-20`, `LINK-21`.
+
+== Reference-model and vector impact
+- `reference/wmas_ref/zc_sync.py` & `reference/tests/test_zc_sync.py`: updated `dl_sync_time_symbol` to `N_ZC = 184` (`±92`), retained `zc90_sequence` for UL Comb-6, and added `dl_dft_cp_smooth` + unit tests. // numcheck:ignore
+- `reference/wmas_ref/phy_alloc.py` & `reference/tests/test_phy_alloc.py`: added `dl_pilots_for_symbol(s)` (`+2` bins/sym mod `184`) and per-symbol `dl_partition(s)` verified across `100` frames (`8` symbols/frame).
+- Band 0 golden vectors (`reference/vectors/band0_bfp_boundaries.json`) are unchanged.
+
+== Verification impact
+- `tools/derive_check.py`: `133` checks, `0` failed, `1` pre-existing `LAT-16` warning. // numcheck:ignore
+- `python3 -m unittest discover -s reference/tests -v`: `25` tests pass (`ZC-184` CAZAC/cross-corr/CFO, DFT CP smoother, and `100`-frame staggered-pilot cluster bijectivity).
+- `tools/numcheck.py`: updated to track ECO change chains cleanly when newer ECOs supersede or retire earlier parameters.
+
+== Freeze scope
+Stacked on `fix/pdf-attrs-and-main-sync` (PR #7); resolves `RK-13` estimation ceiling and IMDA item 1 pre-freeze, while M1 codec vectors and `GAP-3`/`GAP-9` remain unchanged pending signed freeze tag.
