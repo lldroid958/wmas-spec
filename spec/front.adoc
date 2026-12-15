@@ -1,5 +1,5 @@
-Status: Frozen pre-silicon baseline incorporating even-length N_ZC = 90 Zadoff-Chu n^2 phase formulation (x[n] = exp(-j*pi*u*n^2 / N_ZC) for periodicity & CAZAC preservation), 8-bit BFP exponent bit-budget reconciliation (326 audio / 378 total / +6 spare at 10-pair R=3/4; +48 spare at 8-pair R=2/3), unsigned e in \{0..15} BFP scaling, reconciled per-stage latency table, and clarified Band 1–3 relock transient specification (measurement-gated per §11, §13)
+Status: Freeze candidate for Milestone M2 FPGA RTL (WMAS-SPEC-v6.3-REV1; M1 gates verified per WMAS-RPT-M1-FULL-001-REV1; formal freeze requires closing GAP-3/GAP-9 and creating freeze/manifest-<tag>.json + signed annotated tag)
 
-Supersedes: v6.2.1, v6.2, and v6.1-A through v6.1-E
+Supersedes: v6.2.2, patch v6.2.3, initial v6.3 draft, v6.2.1, v6.2, and v6.1-A through v6.1-E
 
-Sub-Specifications Included: v6.2.2-A (System), v6.2.2-B (PHY), v6.2.2-C (Codec), v6.2.2-D (Control Plane), and v6.2.2-E (Verification Plan Summary)
+Sub-Specifications Included: v6.3-REV1-A (System), v6.3-REV1-B (PHY), v6.3-REV1-C (Codec), v6.2.2-D (Control Plane), and v6.3-REV1-E (Verification Plan Summary), updated by ECO v6.3-rev1

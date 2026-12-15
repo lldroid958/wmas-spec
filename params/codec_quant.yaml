@@ -1,0 +1,11 @@
+# Bands 1-3 ADPCM step-size clamping and Jayant multiplier tables (closes GAP-7).
+# Normative text: C §5.2.  Verified against m1_codec_sim.py.
+adpcm_delta_min:          {value: 1.0,  unit: LSB,   spec: "C §5.2 / m1_codec_sim.py (DELTA_MIN = 1.0)"}
+adpcm_delta_max_base_log2: {value: 24,  unit: bits,  spec: "C §5.2 (Delta_max = 2^(24 - B + 1))"}
+adpcm_lms_a1_step_denom:  {value: 1024, unit: ratio, spec: "C §5.2 (a1 step +-1/1024)"}
+adpcm_lms_a2_step_denom:  {value: 2048, unit: ratio, spec: "C §5.2 (a2 step +-1/2048)"}
+adpcm_jayant_b1:          {value: [0.90, 1.10], unit: ratio, spec: "C §5.2 (B=1, indexed by |q|)"}
+adpcm_jayant_b2:          {value: [0.85, 1.00, 1.20], unit: ratio, spec: "C §5.2 (B=2, indexed by |q|)"}
+adpcm_jayant_b3:          {value: [0.90, 0.95, 1.05, 1.15], unit: ratio, spec: "C §5.2 (B=3, indexed by |q|)"}
+adpcm_jayant_b4:          {value: [0.92, 0.94, 0.96, 0.98, 1.02, 1.04, 1.06, 1.08], unit: ratio, spec: "C §5.2 (B=4, indexed by |q|)"}
+adpcm_jayant_gt4_by_ell:  {value: [[0, 0, 0.95], [1, 1, 0.98], [2, 3, 1.02], [4, 7, 1.05], [8, 15, 1.10], [16, 63, 1.15]], unit: ratio, spec: "C §5.2 (B>4, ell = min(63, floor(log2(|q|+1))))"}

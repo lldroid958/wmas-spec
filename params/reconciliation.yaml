@@ -22,6 +22,23 @@ checks:
   - {id: PHY-16, expr: "ul_slots * (ul_slot_data_sc + ul_slot_guard_sc)", expect: 180}
   - {id: PHY-17, expr: "ul_active_bins / ul_comb", expect: 30, tol: 1e-9}
   - {id: PHY-18, expr: "ul_comb * scs", expect: 225000}
+  - {id: PHY-19, expr: "ul_active_bins * scs / 1e6", expect: 6.75, tol: 1e-9, ref: ul_occupied_bw_mhz}
+  - {id: PHY-20, expr: "dl_min_sep_10pair_bins * scs / 1e6", expect: 1.5375, tol: 1e-9, ref: dl_min_sep_10pair_mhz}
+  - {id: PHY-21, expr: "dl_min_sep_10pair_mhz >= dl_min_sep_10pair_gate_mhz", expect: true}
+  - {id: PHY-22, expr: "dl_min_sep_8pair_bins * scs / 1e6", expect: 1.36875, tol: 1e-9, ref: dl_min_sep_8pair_mhz}
+  - {id: PHY-23, expr: "dl_min_sep_8pair_mhz >= dl_min_sep_8pair_gate_mhz", expect: true}
+  - {id: PHY-24, expr: "ul_min_sep_bins * scs / 1e6", expect: 1.125, tol: 1e-9, ref: ul_min_sep_mhz}
+  - {id: PHY-25, expr: "ul_min_sep_mhz >= ul_min_sep_gate_mhz", expect: true}
+  - {id: PHY-26, expr: "ul_dc_gap_bins * scs / 1e6", expect: 0.2625, tol: 1e-9, ref: ul_dc_gap_mhz}
+  - {id: PHY-27, expr: "cfo_acq_bound_df * scs / 1000", expect: 18.75, tol: 1e-9, ref: cfo_acq_bound_khz}
+  - {id: PHY-28, expr: "cfo_dcxo_bound_df * scs / 1000", expect: 9.375, tol: 1e-9, ref: cfo_dcxo_bound_khz}
+  - {id: PHY-29, expr: "ul_comb * scs / 1000", expect: 225, tol: 1e-9, ref: ul_sync_comb_spacing_khz}
+  - {id: PHY-30, expr: "ul_active_bins / ul_comb", expect: 30, tol: 1e-9, ref: ul_sync_tones_per_mic}
+  - {id: PHY-31, expr: "1 / (n_sym_dl_data * clusters_per_pair_10)", expect: 0.03125, tol: 1e-9, ref: nb_erasure_max_10pair}
+  - {id: PHY-32, expr: "1 / (n_sym_dl_data * clusters_per_pair_8)", expect: 0.025, tol: 1e-9, ref: nb_erasure_max_8pair}
+  - {id: PHY-33, expr: "coex_setup_samples / f_s * 1e9", expect: 208.333333333, tol: 0.1}
+  - {id: PHY-34, expr: "ul_slots / n_mics", expect: 5, ref: ul_slots_per_mic}
+  - {id: PHY-35, expr: "ul_slots_per_mic * (ul_slot_data_sc + ul_slot_guard_sc)", expect: 30, ref: ul_min_sep_bins}
   # ---- DL payload ---------------------------------------------------------
   - {id: BIT-01, expr: "sum(mode0_mid_bits) + sum(mode0_side_bits)", expect: 53}
   - {id: BIT-02, expr: "53 * samples_per_frame + 2 * bfp_exp_bits", expect: 326, ref: dl_audio_bits_total}
@@ -41,7 +58,7 @@ checks:
   # ---- UL payload ---------------------------------------------------------
   - {id: BIT-20, expr: "sum(ul_bits_per_sample) * samples_per_frame", expect: 144, ref: ul_audio_bits_total}
   - {id: BIT-21, expr: "ul_exp_anchor_bits + ul_crc_bits + ul_audio_bits_total + tail_bits", expect: 174, ref: ul_required_bits_total}
-  - {id: BIT-22, expr: "ul_slot_data_sc * 5 * n_sym_ul_data", expect: 125}
+  - {id: BIT-22, expr: "ul_slot_data_sc * ul_slots_per_mic * n_sym_ul_data", expect: 125}
   - {id: BIT-23, expr: "floor(125 * bits_per_sym_qpsk * rate_r34)", expect: 187, ref: ul_info_bits_r34}
   - {id: BIT-24, expr: "ul_info_bits_r34 - ul_required_bits_total", expect: 13, ref: ul_spare_bits}
   # ---- Band 0 BFP ---------------------------------------------------------
@@ -52,6 +69,18 @@ checks:
   - {id: BFP-05, expr: "abs(20 * log10(2 ** pcm_bits) - sqnr_sine_peak_db) < 0.05", expect: true}
   - {id: BFP-06, expr: "abs((sqnr_sine_peak_db - sine_crest_db) - sqnr_sine_rms_db) < 0.05", expect: true}
   - {id: BFP-07, expr: "sqnr_sine_peak_db >= sqnr_requirement_db", expect: true}
+  - {id: BFP-08, expr: "abs(e_b_max * 20 * log10(2) - tracking_range_exact_db) < 0.01", expect: true}
+  - {id: BFP-09, expr: "sqnr_m1_sine_peak_db >= sqnr_requirement_db", expect: true}
+  - {id: BFP-10, expr: "2 ** (pcm_bits - 2)", expect: 16384, ref: bfp_input_min}
+  - {id: BFP-11, expr: "2 ** (pcm_bits - 1) - 1", expect: 32767, ref: bfp_input_max}
+  # ---- Bands 1-3 ADPCM ---------------------------------------------------
+  - {id: ADPCM-01, expr: "adpcm_relock_partial_samples / adpcm_subband_rate_khz", expect: 5, ref: adpcm_relock_partial_ms}
+  - {id: ADPCM-02, expr: "adpcm_relock_full_samples / adpcm_subband_rate_khz", expect: 43, ref: adpcm_relock_full_ms}
+  - {id: ADPCM-03, expr: "adpcm_jayant_b1[0] < 1.0 and adpcm_jayant_b1[1] > 1.0", expect: true}
+  - {id: ADPCM-04, expr: "adpcm_jayant_b2[0] < 1.0 and adpcm_jayant_b2[1] == 1.0 and adpcm_jayant_b2[2] > 1.0", expect: true}
+  - {id: ADPCM-05, expr: "adpcm_jayant_b3[0] < 1.0 and adpcm_jayant_b3[3] > 1.0", expect: true}
+  - {id: ADPCM-06, expr: "adpcm_jayant_b4[0] < 1.0 and adpcm_jayant_b4[7] > 1.0", expect: true}
+  - {id: ADPCM-07, expr: "adpcm_delta_min >= 1.0", expect: true}
   # ---- Latency ------------------------------------------------------------
   - {id: LAT-01, expr: "stage_dante_in_spec + stage_framing_spec + stage_decode_spec + stage_elastic_spec + stage_out_iem_spec", expect: 2.82, tol: 5e-4, ref: total_iem_spec}
   - {id: LAT-02, expr: "stage_dante_in_fast + stage_framing_fast + stage_decode_fast + stage_elastic_fast + stage_out_iem_fast", expect: 2.16, tol: 5e-4, ref: total_iem_fast}

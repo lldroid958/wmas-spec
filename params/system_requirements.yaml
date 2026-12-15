@@ -8,6 +8,10 @@ sqnr_requirement_db:  {value: 95,   unit: dB,       spec: "A §3.1 RQ-10"}
 sqnr_sine_peak_db:    {value: 96.3, unit: dB,       spec: "C §4.5"}
 sqnr_sine_rms_db:     {value: 93.3, unit: dB,       spec: "C §4.5"}
 sine_crest_db:        {value: 3.0,  unit: dB,       spec: "C §4.5"}
+sqnr_m1_sine_peak_db: {value: 96.04, unit: dB,      spec: "WMAS-RPT-M1-FULL-001-REV1 §5.2 (report-sourced from m1_codec_sim.py)"}
+sqnr_m1_sine_rms_db:  {value: 93.03, unit: dB,      spec: "WMAS-RPT-M1-FULL-001-REV1 §5.2 (report-sourced from m1_codec_sim.py)"}
+sqnr_m1_sweep_min_db: {value: 96.25, unit: dB,      spec: "WMAS-RPT-M1-FULL-001-REV1 §5.2 (report-sourced from m1_codec_sim.py)"}
+sqnr_m1_sweep_max_db: {value: 96.91, unit: dB,      spec: "WMAS-RPT-M1-FULL-001-REV1 §5.2 (report-sourced from m1_codec_sim.py)"}
 tdd_channel_density:  {value: 3.25, unit: ch/MHz,   spec: "A §3.3 RQ-18"}
 tdd_channel_density_min: {value: 3.0, unit: ch/MHz, spec: "A §3.3 RQ-18"}
 uhf_erp_dbm:          {value: 17,   unit: dBm,      spec: "A §3.3 RQ-15"}

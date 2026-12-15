@@ -2,3 +2,5 @@ signal,crest_db,peak_to_noise_db,vs_rms_db_min,vs_rms_db_max,role,spec
 full_scale_1khz_sine,3,96.3,93.3,93.3,normative RQ-10 / M1-COD-1,C §4.5
 speech,12,96.3,84,84,M1 subjective,C §4.5
 music,10-15,96.3,81,86,M1 subjective,C §4.5
+m1_fs_1khz_sine_24bit_14400,3.01,96.04,93.03,93.03,M1-COD-1 report-sourced (48 kHz 24-bit FS sine),WMAS-RPT-M1-FULL-001-REV1 §5.2
+m1_ms_exp_sweep_eb0_to_15,3.01,96.25-96.91,93.24,93.90,M1-COD-1 report-sourced (25-bit M/S sweep e_b=0..15),WMAS-RPT-M1-FULL-001-REV1 §5.2

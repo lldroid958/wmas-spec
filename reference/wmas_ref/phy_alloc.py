@@ -1,0 +1,52 @@
+"""Deterministic DL/UL subcarrier and cluster/slot allocation (spec B §5-6 / v6.3 §5-6)."""
+from __future__ import annotations
+
+DL_PILOTS = tuple(sorted(s * k for s in (-1, 1) for k in (6, 19, 32, 45, 58, 71, 84)))
+
+
+def dl_active_bins() -> list[int]:
+    """Return the 184 active DL FFT bin indices [-92..-1, +1..+92]."""
+    return [b for b in range(-92, 93) if b != 0]
+
+
+def dl_partition() -> tuple[list[int], list[int], list[list[int]]]:
+    """Return (pilot_bins, control_bins, data_clusters) for DL Symbols 1..8."""
+    active = dl_active_bins()
+    pilot_set = set(DL_PILOTS)
+    non_pilot = [b for b in active if b not in pilot_set]
+    ctrl = [non_pilot[8 + 17 * k] for k in range(10)]
+    ctrl_set = set(ctrl)
+    data = [b for b in non_pilot if b not in ctrl_set]
+    clusters = [data[4 * j : 4 * j + 4] for j in range(40)]
+    return list(DL_PILOTS), ctrl, clusters
+
+
+def dl_assign_10pair(n: int) -> dict[int, list[int]]:
+    """Map global DL symbol index n = 8*f + s to {pair p: [cluster indices]} (Mode 0)."""
+    out: dict[int, list[int]] = {p: [] for p in range(10)}
+    for j in range(40):
+        q, r = divmod(j, 10)
+        p = (r + n + q) % 10
+        out[p].append(j)
+    return out
+
+
+def dl_assign_8pair(n: int) -> dict[int, list[int]]:
+    """Map global DL symbol index n = 8*f + s to {pair p: [cluster indices]} (Mode 1, v6.3)."""
+    return {p: [8 * b + ((p + n) % 8) for b in range(5)] for p in range(8)}
+
+
+def ul_active_bins() -> list[int]:
+    """Return the 180 active UL FFT bin indices [-90..-1, +1..+90]."""
+    return [b for b in range(-90, 91) if b != 0]
+
+
+def ul_slots() -> list[list[int]]:
+    """Partition 180 UL bins into 30 contiguous 6-bin slots (5 data + 1 guard)."""
+    bins = ul_active_bins()
+    return [bins[6 * k : 6 * k + 6] for k in range(30)]
+
+
+def ul_assign_6mic(u: int) -> dict[int, list[int]]:
+    """Map global UL symbol index u = 5*f + t to {mic m: [slot indices]}."""
+    return {m: [6 * q + ((m - u - q) % 6) for q in range(5)] for m in range(6)}

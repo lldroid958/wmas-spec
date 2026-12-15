@@ -9,3 +9,8 @@ step_db:           {value: 6.02, unit: dB,   spec: "C §5.1"}
 tracking_range_db: {value: 90,  unit: dB,    spec: "C §5.1"}
 dither_lsb:        {value: 1,   unit: LSB,   spec: "C §5.1 (TPDF d1 - d2)"}
 level_floor_dbfs:  {value: -90, unit: dBFS,  spec: "C §5.1"}
+tracking_range_exact_db: {value: 90.31, unit: dB, spec: "v6.3 §7.2"}
+bfp_input_min:     {value: 16384, unit: LSB, spec: "v6.3 §7.2"}
+bfp_input_max:     {value: 32767, unit: LSB, spec: "v6.3 §7.2"}
+pcm_min:           {value: -32768, unit: LSB, spec: "C §5.1 / v6.3 §7.2"}
+pcm_max:           {value: 32767, unit: LSB, spec: "C §5.1 / v6.3 §7.2"}

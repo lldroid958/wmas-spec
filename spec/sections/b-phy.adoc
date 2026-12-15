@@ -1,6 +1,6 @@
-= v6.2.2-B — PHY Specification
+= v6.3-REV1-B — PHY Specification
 
-Document: v6.2.2-B PHY Specification | Status: Committed; D1 (10 pairs R=3/4 vs. 8 pairs R=2/3 fallback / stage radius) and D2 (cluster size) measurement-gated | Parent: v6.2.2-A System Specification | Supersedes: v6.2.1-B
+Document: v6.3-REV1-B PHY Specification (updated from v6.2.2-B by ECO v6.3-rev1) | Status: Freeze candidate for Milestone M2 FPGA RTL (pending signed freeze tag); D1 (10 pairs R=3/4 vs. 8 pairs R=2/3 fallback / stage radius) and D2 (cluster size / venue B_c) M3-gated | Parent: WMAS-SPEC-v6.3-REV1 | Supersedes: v6.2.2-B, v6.2.1-B
 
 == 1. Purpose and scope
 
@@ -24,6 +24,7 @@ This document freezes the physical-layer design of the WMAS: OFDM numerology, fr
 |Symbols per frame |15 |1 DL Sync + 8 DL Data + 1 UL Sync + 5 UL Data
 |Guard per switch |34.375 µs |Between DL data and UL sync, and between UL data and next DL sync
 |Superframe period |500.00 µs exact |4,800 samples
+|Coexistence phase bus tdd_phase[3:0] |4-bit hardware state |{p_coex_setup_samples}-sample ({p_coex_setup_ns} ns) setup margin ahead of RF T/R switching
 |===
 
 == 3. Frame structure
@@ -53,6 +54,9 @@ ____
 
 This is periodic with period 90 (x[n + 90] = x[n], since u * N_ZC is even) and retains ideal periodic autocorrelation (CAZAC) for gcd(u, 90) = 1, so the cyclic prefix matches the periodic extension and the correlator peak is unambiguous. The odd-length n(n + 1) form is anti-periodic for even N_ZC (x[n + 90] = -x[n]) and must not be used. Portable correlator locates the peak within ±1 sample.
 
+For initial acquisition, the receiver timing correlator SHALL search across ±{p_cfo_acq_bound_df} df (±{p_cfo_acq_bound_khz} kHz) and achieve ±1 sample symbol timing lock with worst-case correlation loss <= {p_cfo_acq_loss_max_db} dB at the search boundary.
+Prior to demodulating Symbols 1–8 or enabling UL transmission, the receiver DCXO/AFC loop SHALL pull residual CFO within <= ±{p_cfo_dcxo_bound_df} df (±{p_cfo_dcxo_bound_khz} kHz; < {p_cfo_dcxo_loss_max_db} dB correlation loss) and maintain steady-state residual CFO << {p_cfo_steady_state_ppm} ppm.
+
 === 4.2 UL Sync (symbol 9, comb-6 per-mic)
 
 Because UL data symbols (10–14) carry no embedded pilot subcarriers, Symbol 9 provides simultaneous timing, CFO, and 2x2 MIMO channel estimation for all 6 microphones via orthogonal frequency-division combs:
@@ -60,6 +64,8 @@ Because UL data symbols (10–14) carry no embedded pilot subcarriers, Symbol 9 
 * Grid: active bins ±1..±90 (180 bins).
 * Comb-6 assignment: microphone m in \{0..5} transmits ZC-90-derived polyphase pilot tones exclusively on bins i where (i mod 6) == m (30 tones per mic at 6 x 37.5 kHz = 225 kHz spacing).
 * Base station 2x2 RX estimates H_\{a,m,k} across all 30 tones per mic, interpolates across the 225 kHz comb spacing, and holds across the 143.75 µs UL burst.
+* Every microphone transmitter SHALL lock its local DCXO to the Base Station DL Sync preamble (residual CFO << {p_cfo_steady_state_ppm} ppm, strictly inside ±{p_cfo_dcxo_bound_df} df) prior to transmitting Symbol 9 or Symbols 10–14.
+* Base Station 2x2 RX unwrapped-phase and magnitude interpolation across Symbol 9 SHALL maintain full-band channel estimation NMSE < {p_ul_sync_nmse_gate_db} dB across two-ray multipath channels within the {p_cp_samples}-sample CP.
 
 == 5. Downlink subcarrier allocation — bijective group/rotation clusters
 
@@ -90,7 +96,15 @@ ____
 pair(j, n) = (r + n + q) mod 10, where q = floor(j / 10), r = j mod 10, n = 8f + s
 ____
 
-For the 8-pair fallback mode (p in \{0..7}, 5 clusters/pair/sym across the 40 clusters), the framer maps 5 clusters per pair per symbol from the 40-cluster pool with deterministic frame/symbol rotation across the 8 pairs. Guaranteed mathematical properties for the 10-pair bijection:
+For the 8-pair fallback mode (p in \{0..7}, 5 clusters/pair/sym across the 40 clusters), the framer SHALL assign clusters according to:
+
+____
+j(p, n, b) = 8*b + ((p + n) mod 8), for pair p in \{0..7}, block b in \{0..4}, n = 8f + s
+____
+
+This 8-pair block-interleaved assignment yields {p_clusters_per_pair_8} clusters/pair/symbol ({p_dl_min_sep_8pair_mhz} MHz / {p_dl_min_sep_8pair_bins} bins minimum same-symbol center separation with zero adjacent-block collisions), {p_nb_erasure_max_8pair} maximum narrowband erasure per frame, and full 40-cluster rotation every {p_dl_rotation_syms_8pair} symbols.
+
+Guaranteed mathematical properties for the 10-pair bijection:
 
 * Strict Bijection: For fixed n and fixed group q, (r + n + q) mod 10 is a cyclic shift of \{0..9}. Every group q contains every pair p once, assigning all 160 data SCs with zero collisions.
 * Minimum Frequency Separation: Exhaustive search gives a 9-cluster gap = 36 data SCs = 41 bins = 1.5375 MHz minimum center-to-center separation, clearing the >= 1.5 MHz gate by 37.5 kHz (1 bin).
@@ -125,7 +139,7 @@ mic(k, u) = (r + u + q) mod 6, where q = floor(k / 6), r = k mod 6, u = 5f + t +
 Equivalently, mic m in \{0..5} gets slots: k(m, u, q) = 6*q + ((m - u - q) mod 6), q = 0..4
 ____
 
-Properties: Bijective; minimum center separation = 6 slots = 36 bins = 1.35 MHz nominal (1.125 MHz minimum accounting for wrap/DC, meeting >= 1.1 MHz M1 gate); 1-SC physical guard suffices because TA bounds timing error to < 1 sample (104 ns vs. 2.08 µs CP) and DCXO bounds residual CFO to ±6.5 Hz (0.017% of SCS).
+Properties: Bijective; advancing q -> q + 1 steps by {p_ul_slots_per_mic} slots = {p_ul_min_sep_bins} active bins = {p_ul_min_sep_mhz} MHz minimum same-symbol center separation (meeting >= {p_ul_min_sep_gate_mhz} MHz M1 gate); across nulled DC bin 0, slot k = 14 occupies data bins [-6..-2] (center -4.0) with guard bin -1 and slot k = 15 occupies data bins [+1..+5] (center +3.0) with guard bin +6, enforcing a {p_ul_dc_gap_bins}-bin ({p_ul_dc_gap_mhz} MHz) center gap; 1-SC physical guard suffices because TA bounds timing error to < 1 sample (104 ns vs. 2.08 µs CP) and DCXO bounds residual CFO within << {p_cfo_steady_state_ppm} ppm.
 
 == 7. Pilot pattern
 
@@ -189,7 +203,7 @@ UL closed-loop power control (1 dB step, 30 dB range, -55 dBm target, slew >= 20
 
 == 16–17. Open decisions and M1/M2/M3 pass criteria
 
-Gate M1 Mandatory Bijectivity & Allocation Pass Criteria (adopted verbatim):
+Gate M1 Mandatory Bijectivity & Allocation Pass Criteria (VERIFIED — PASS in `WMAS-RPT-M1-FULL-001-REV1`):
 
 * Every data SC assigned once per symbol: 4 clusters of 4 SC/pair/sym at 10 pairs (160 data SCs); 5 clusters of 4 SC/pair/sym at 8 pairs; 5 slots of 5 data SC/mic/sym on UL (150 data SCs + 30 guard SCs).
 * No DL data cluster contains any of the 14 pilot SCs or 10 control SCs.

@@ -26,11 +26,11 @@ def _round(x: Fraction) -> int:
 
 
 def select_exponent(peak: int) -> int:
-    """ASSUMPTION GAP-2: the spec says 'select e_b' without a rule.
+    """Normative exponent rule (C §5.1 / v6.3 §7.2): clamp(floor(9 + log2(32767 / max(P, 1))), 0, 15).
 
-    Chosen rule: the largest e_b in {0..15} such that peak * 2**(e_b-9) <= PCM_MAX.
-    If no e_b satisfies it (peak > 32767*2**9 = 16,776,704) the result is e_b = 0 and
-    the encoder saturates at the clamp.
+    Implemented in exact integer arithmetic as the largest e_b in {0..15} such that
+    peak * 2**(e_b - 9) <= PCM_MAX.  If no e_b satisfies it (peak > 32767 * 2**9 = 16,776,704),
+    the result is e_b = 0 and the encoder saturates at the clamp.
     """
     p = abs(int(peak))
     best = E_MIN

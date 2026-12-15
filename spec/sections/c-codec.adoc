@@ -1,6 +1,6 @@
-= v6.2.2-C — Codec Specification
+= v6.3-REV1-C — Codec Specification
 
-Document: v6.2.2-C Codec Specification | Status: Committed bit-exact; D5 (per-band trust thresholds for Bands 1–3) measurement-gated | Parent: v6.2.2-A System Specification | Supersedes: v6.2.1-C
+Document: v6.3-REV1-C Codec Specification (updated from v6.2.2-C by ECO v6.3-rev1) | Status: Freeze candidate for Milestone M2 FPGA RTL (GAP-7 closed; GAP-3 dither PRNG/seed and GAP-9 ADPCM dither amplitude pending before signed freeze tag); D5 threshold logic closed (subjective listening deferred to M2/M3) | Parent: WMAS-SPEC-v6.3-REV1 | Supersedes: v6.2.2-C, v6.2.1-C
 
 == 1–4. Signal flow, Joint M/S transform, and L=48 NPR CMFB
 
@@ -8,7 +8,7 @@ Signal flow, 25-bit lossless Joint Mid/Side transform (M_25 = L + R, S_25 = L - 
 
 === 4.5 SQNR measurement convention and crest-factor characterization
 
-Normative Convention: SQNR is measured as peak-to-noise against a full-scale 1 kHz sine test tone (~96.3 dB theoretical / ~96 dB achieved with 16-bit BFP + TPDF dither; ~93.3 dB RMS sine), satisfying the >= 95 dB RQ-10 test-tone requirement. For program material with a nominal crest factor, effective SQNR vs. RMS is lower (typically 81–93 dB depending on crest) and is evaluated via M1 audible-artifact listening tests.
+Normative Convention: SQNR is measured as peak-to-noise against a full-scale 1 kHz sine test tone (~96.3 dB theoretical; {p_sqnr_m1_sine_peak_db} dB peak / {p_sqnr_m1_sine_rms_db} dB RMS and {p_sqnr_m1_sweep_min_db}–{p_sqnr_m1_sweep_max_db} dB sweep across e_b in \{0..15} reported in `WMAS-RPT-M1-FULL-001-REV1`), satisfying the >= 95 dB RQ-10 test-tone requirement. For program material with a nominal crest factor, effective SQNR vs. RMS is lower (typically 81–93 dB depending on crest) and is evaluated via M2/M3 audio hardware audible-artifact listening tests.
 
 [width="100%",cols="25%,25%,25%,25%",options="header",]
 |===
@@ -27,8 +27,10 @@ v6.2.2 refines the DSP model with unsigned 4-bit BFP exponents covering 25-bit M
 Band 0 Mid and Side streams use stateless Block-Floating-Point PCM per 6-sample frame at B_0 = 16 bits/sample (Mode 0) with a 4-bit unsigned exponent e_b in \{0..15} (base 2^-9, 6 dB per step = 90 dB peak tracking range):
 
 * Block Peak Detection: Compute P_b = max_\{n=0..5} |x_0[n]| over the 6 sub-band samples in the current 0.50 ms frame (where |x_0[n]| <= 2^24 for 25-bit M/S).
-* Unsigned Exponent Selection: Select 4-bit unsigned shift exponent e_b in \{0..15} (4 bits Mid + 4 bits Side = 8 bits/pair/frame) with base scale 2^(e_b - 9): e_b = 0 maps 2^24 full-scale 25-bit peaks to 2^15 without saturation, while e_b = 15 tracks peaks down to 2^9 (-90 dBFS). Below -90 dBFS peak, quantization noise floors smoothly at the e_b = 15 step size.
-* Quantization: Apply 1-LSB TPDF dither and quantize each sample x_0[n] to signed 16-bit PCM q_0[n] = clamp(round(x_0[n] * 2^(e_b - 9) + d_1 - d_2), -32768, +32767).
+* Unsigned Exponent Selection: The encoder SHALL select the 4-bit unsigned shift exponent e_b in \{{p_e_b_min}..{p_e_b_max}} (4 bits Mid + 4 bits Side = 8 bits/pair/frame) according to `e_b = clamp(floor({p_scale_offset} + log2({p_pcm_max} / max(P_b, 1))), {p_e_b_min}, {p_e_b_max})`.
+* Forward Scaling Range: Gain `G(e_b) = 2^(e_b - {p_scale_offset})` maps frame peaks across the {p_tracking_range_exact_db} dB range (`0.00 dBFS` at e_b = {p_e_b_min} down to `-{p_tracking_range_exact_db} dBFS` at e_b = {p_e_b_max}) into `[{p_bfp_input_min}, {p_bfp_input_max}]` at the 16-bit quantizer input (with a positive full-scale `2^24` M/S peak clamping at +{p_pcm_max}); below `-{p_tracking_range_exact_db} dBFS` peak, quantization noise floors smoothly at the e_b = {p_e_b_max} step size.
+* Post-Scaling TPDF Dither & Quantization: 1-LSB triangular-PDF (TPDF) dither (`d_1 - d_2` / `u_1 + u_2`, in 16-bit quantizer LSB units) SHALL be added after scaling by `2^(e_b - {p_scale_offset})` prior to rounding and saturation to `[{p_pcm_min}, {p_pcm_max}]`: `q_0[n] = clamp(round(x_0[n] * 2^(e_b - {p_scale_offset}) + d_1 - d_2), {p_pcm_min}, {p_pcm_max})`.
+* Conformance Scope (`GAP-3`): Until the TPDF PRNG algorithm, word width, and seed are specified, bit-exact conformance vectors in `reference/vectors/band0_bfp_boundaries.json` cover the zero-dither datapath (`d_1 - d_2 = 0`).
 * Zero-Transient Frame Resync: Band 0 is stateless per frame; a lost frame affects only those 6 sub-band samples (0.50 ms), with immediate zero-transient recovery on the next valid frame.
 
 === 5.2 Bands 1–3 (6–24 kHz): Leak-free 2nd-order ADPCM with stability triangle
@@ -36,16 +38,22 @@ Band 0 Mid and Side streams use stateless Block-Floating-Point PCM per 6-sample 
 Bands 1, 2, and 3 use 2nd-order backward-adaptive ADPCM with decoder-identical state updates:
 
 * Prediction: s_tilde_b[n] = a_\{1,b} * s_hat_b[n-1] + a_\{2,b} * s_hat_b[n-2]
-* Residual & Dither: r_b[n] = x_b[n] - s_tilde_b[n]; r'_b[n] = r_b[n] + d_1 - d_2
+* Residual & Dither (`GAP-9`): r_b[n] = x_b[n] - s_tilde_b[n]; r'_b[n] = r_b[n] + d_1 - d_2 (note: `m1_codec_sim.py` applies half-LSB `+-0.5 * Delta_b[n]` TPDF dither rather than full-LSB `+-1.0 * Delta_b[n]`; human decision required prior to M2 freeze).
 * Quantize & Reconstruct: q_b[n] = clamp(round(r'_b[n] / Delta_b[n]), -2^\{B_b-1}, 2^\{B_b-1}-1); r_hat_b[n] = q_b[n] * Delta_b[n]
 * Leak-Free State Update (alpha = 1): s_hat_b[n] = s_tilde_b[n] + r_hat_b[n] (no 31/32 leak factor).
-* Step-Size Adaptation & Bound: Delta_b[n+1] = clamp(Delta_b[n] * M_b(q_b[n]), Delta_min, Delta_max), with Delta_max = 2^\{24 - B_b + 1} LSB (so Delta_max * 2^\{B_b - 1} = 2^\{24} full-scale across bands: e.g., B=10 -> Delta_max = 2^15 = 32,768; B=6 -> 2^19 = 524,288; B=3 -> 2^22 = 4,194,304).
-* Decoder-Identical Sign-Sign LMS Update: a_\{1,b} <- a_\{1,b} + (1/1024)*sign(q_b[n])*sign(s_hat_b[n-1]); a_\{2,b} <- a_\{2,b} + (1/2048)*sign(q_b[n])*sign(s_hat_b[n-2]) (using reconstructed q_b[n] rather than encoder-only r_b[n] so encoder and decoder predictors stay locked).
-* Stability-Triangle Clamping: After LMS update, clamp a_\{2,b} in [-0.75, +0.75] and a_\{1,b} in [-(1 - a_\{2,b} - 0.05), +(1 - a_\{2,b} - 0.05)].
+* Step-Size Adaptation & Bound (`GAP-7` closed): Delta_b[n+1] = clamp(Delta_b[n] * M_b(q_b[n]), {p_adpcm_delta_min}, Delta_max), with Delta_min = {p_adpcm_delta_min} LSB and Delta_max = 2^\{24 - B_b + 1} LSB (so Delta_max * 2^\{B_b - 1} = 2^\{24} full-scale across bands: e.g., B=10 -> Delta_max = 2^15 = 32,768; B=6 -> 2^19 = 524,288; B=3 -> 2^22 = 4,194,304).
+* Jayant Step-Size Multipliers `M_b(q)` (`GAP-7` closed):
+** For B_b = 1 (indexed by |q| in \{0, 1}): `[{p_adpcm_jayant_b1}]`.
+** For B_b = 2 (indexed by |q| in \{0, 1, 2}): `[{p_adpcm_jayant_b2}]`.
+** For B_b = 3 (indexed by |q| in \{0..3}): `[{p_adpcm_jayant_b3}]`.
+** For B_b = 4 (indexed by |q| in \{0..7}): `[{p_adpcm_jayant_b4}]`.
+** For B_b > 4, let `ell = min(63, floor(log2(|q| + 1)))`: `ell = 0 -> 0.95`, `ell = 1 -> 0.98`, `ell in 2..3 -> 1.02`, `ell in 4..7 -> 1.05`, `ell in 8..15 -> 1.10`, `ell in 16..63 -> 1.15`.
+* Decoder-Identical Sign-Sign LMS Update: a_\{1,b} <- a_\{1,b} + (1/{p_adpcm_lms_a1_step_denom})*sign(q_b[n])*sign(s_hat_b[n-1]); a_\{2,b} <- a_\{2,b} + (1/{p_adpcm_lms_a2_step_denom})*sign(q_b[n])*sign(s_hat_b[n-2]) (using reconstructed q_b[n] rather than encoder-only r_b[n] so encoder and decoder predictors stay locked).
+* Stability-Triangle Clamping: After LMS update, clamp a_\{2,b} in [-{p_adpcm_a2_max}, +{p_adpcm_a2_max}] and a_\{1,b} in [-(1 - a_\{2,b} - {p_adpcm_a1_margin}), +(1 - a_\{2,b} - {p_adpcm_a1_margin})].
 
 === 5.3 Relock and resync transient specification
 
-Band 0 is stateless per frame (0-sample resync transient). For Bands 1–3, zero-on-relock zeroes the predictor coefficients (a_\{1,b} = 0, a_\{2,b} = 0) before running the normal update; partial prediction gain is restored within ~5 ms (60 samples at 12 kHz), with full coefficient convergence in ~43 ms (~512 samples). The 5 ms figure is the audible resync transient (reduced prediction gain masked by PLC crossfade); the 43 ms figure is full coefficient convergence. Both are within Band 1–3 tolerances because the affected bands carry high-frequency content where transient prediction-gain reduction is inaudible.
+Band 0 is stateless per frame (0-sample resync transient). For Bands 1–3, zero-on-relock zeroes the predictor coefficients (a_\{1,b} = 0, a_\{2,b} = 0), clears state history s_hat_b[-1] = s_hat_b[-2] = 0, and re-anchors step size Delta_b before running the normal update; partial prediction gain is restored within ~{p_adpcm_relock_partial_ms} ms ({p_adpcm_relock_partial_samples} samples at {p_adpcm_subband_rate_khz} kHz), with full coefficient convergence within ~{p_adpcm_relock_full_ms} ms ({p_adpcm_relock_full_samples} subband samples). The 5 ms figure is the audible resync transient (reduced prediction gain masked by PLC crossfade); the 43 ms figure is full coefficient convergence. Both are within Band 1–3 tolerances because the affected bands carry high-frequency content where transient prediction-gain reduction is inaudible.
 
 == 6. Bit allocation (16 modes — reconciled for 8-bit BFP exponents)
 
@@ -100,4 +108,4 @@ Uplink Mono Allocation: Fixed (14, 7, 3, 0) = 24 bits/sample (144 audio bits/fra
 
 == 8–12. Normal decode, partial decode, PLC, LBRR, and safety limiter
 
-Normal decode checks Header CRC-12 and the four 4-bit Per-Band CRCs; Band 0 decodes via inverse BFP scaling with zero inter-frame state, while Bands 1–3 decode with stability-triangle-clamped ADPCM. Per-band partial decode evaluates Band 0 strictly by its 4-bit CRC / header CRC (no soft-LLR trust metric) and evaluates Bands 1–3 against D5 thresholds (0.90 / 0.80 / 0.60). Tiered PLC covers lost Band 0 frames (1–2 frames extrapolate; 3–10 fade; >10 silence), while relock resumes Band 0 immediately on frame N+1 and zeroes Bands 1–3 coefficients (~5 ms partial restoration / ~43 ms full convergence). Decision D3 remains Option A (no LBRR; 6 spare bits insufficient). The IEM output includes a 0-sample-latency clipless limiter at -6 dBFS.
+Normal decode checks Header CRC-12 and the four 4-bit Per-Band CRCs; Band 0 decodes via inverse BFP scaling with zero inter-frame state, while Bands 1–3 decode with stability-triangle-clamped ADPCM. Per-band partial decode evaluates Band 0 strictly by its 4-bit CRC and header CRC (no soft-LLR trust metric; concealed via 1.0–1.5 ms micro-fade PLC on failure) and gates Bands 1–3 on Band 0 CRC pass plus soft-LLR quality thresholds `q_1 >= {p_d5_q1_threshold}` (Band 1), `q_2 >= {p_d5_q2_threshold}` (Band 2), and `q_3 >= {p_d5_q3_threshold}` (Band 3), muting any failing upper band for that frame. Tiered PLC covers lost Band 0 frames (1–2 frames extrapolate; 3–10 fade; >10 silence), while relock resumes Band 0 immediately on frame N+1 and zeroes Bands 1–3 coefficients (~{p_adpcm_relock_partial_ms} ms partial restoration / ~{p_adpcm_relock_full_ms} ms full convergence). Decision D3 remains Option A (no LBRR; 6 spare bits insufficient). The IEM output includes a 0-sample-latency clipless limiter at -6 dBFS.
