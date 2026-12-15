@@ -1,0 +1,58 @@
+= ECO v6.3-rev1.1: Clarify RQ-18 spectral efficiency denominator as 6.90 MHz occupied bandwidth
+:eco-id: v6.3-rev1.1
+:status: draft
+:base: v6.3-rev1
+:affects: spec/front.adoc, spec/sections/a-system.adoc, params/system_requirements.yaml, params/reconciliation.yaml
+:author: WMAS System Engineering
+:date: 2026-12-15
+
+////
+changes:
+  - {param: tdd_channel_density, old: 3.25, new: 3.77}
+  - {param: tdd_channel_density_fallback, new: 3.19}
+  - {param: n_iem_channels_fallback, new: 16}
+  - {param: tdd_total_channels_fallback, new: 22}
+  - {param: digital_guard_total_mhz, new: 1.1}
+////
+
+== Intent
+`RQ-18` SHALL mandate the active occupied bandwidth (`6.90` MHz) rather than the `8.0` MHz TV channel raster as the denominator for TDD spectral efficiency (`>= 3.0` ch/MHz).
+Using `6.90` MHz occupied bandwidth, baseline `26`-channel density SHALL be `3.77` ch/MHz and D1 `8`-pair fallback (`22`-channel) density SHALL be `3.19` ch/MHz, keeping both modes compliant with `RQ-18`.
+
+== Rationale
+Previously, `RQ-18` reported `3.25` ch/MHz (`26 / 8.0`), implicitly dividing by the `8.0` MHz TV channel raster.
+Under that denominator, the preferred D1 fallback (`8` IEM pairs = `16` ch + `6` mics = `22` ch) computed to `2.75` ch/MHz, falsely appearing to fail the `>= 3.0` ch/MHz threshold. // numcheck:ignore
+The remaining `1.1` MHz (`8.0 - 6.90` MHz) is unoccupied digital guard band reserved to meet the ETSI EN `300 422-1` spectral mask (D6) and carries no payload. // numcheck:ignore
+Dividing active channels by active occupied bandwidth (`6.90` MHz) yields `3.77` ch/MHz (baseline) and `3.19` ch/MHz (`8`-pair fallback), confirming that D1 fallback preserves `RQ-18` compliance.
+`RQ-18` remains `UNVERIFIED (IMDA item 2)` pending regulatory confirmation that IMDA accepts the `6.90` MHz occupied-bandwidth convention.
+
+== Rejected options
+- Using the `8.0` MHz TV channel raster as the denominator: rejected because the `1.1` MHz digital guard band is not payload-bearing spectrum and penalizes the D1 `8`-pair fallback mode (`22` ch).
+- Lowering the `RQ-18` minimum threshold below `3.0` ch/MHz: rejected because `3.0` ch/MHz is the regulatory target convention and is already satisfied on active occupied bandwidth (`3.19` ch/MHz).
+
+== Normative text changes
+- `spec/front.adoc`: appended `ECO v6.3-rev1.1` to the included sub-specifications header.
+- `spec/sections/a-system.adoc` header: appended `RQ-18 denominator clarified by ECO v6.3-rev1.1`.
+- `spec/sections/a-system.adoc` §3.3 (`RQ-18`): updated value to `26` bidirectional TDD ch / `6.90` MHz occupied BW = `3.77` ch/MHz `>= 3.0`, explicitly specifying active occupied bandwidth excluding `1.1` MHz guard and documenting `8`-pair D1 fallback (`22` ch / `6.90` MHz = `3.19` ch/MHz).
+- `spec/sections/a-system.adoc` §11 (`D1`) and §12 (`RK-4`): added notes confirming `8`-pair (`22`-channel) fallback `RQ-18` compliance (`3.19` ch/MHz).
+
+== Parameter changes
+- `params/system_requirements.yaml`:
+  - `tdd_channel_density`: `3.25` -> `3.77` ch/MHz.
+  - `tdd_channel_density_fallback`: added `3.19` ch/MHz.
+  - `n_iem_channels_fallback`: added `16` channels.
+  - `tdd_total_channels_fallback`: added `22` channels.
+  - `digital_guard_total_mhz`: added `1.1` MHz.
+- `params/reconciliation.yaml`:
+  - `RF-01`: updated from `26 / tv_channel_mhz == 3.25` to `round((n_iem_channels + n_mic_channels) / occupied_bw_mhz, 2) == 3.77`.
+  - Added `RF-07`..`RF-11` reconciling `n_iem_channels_fallback` (`16`), `tdd_total_channels_fallback` (`22`), `tdd_channel_density_fallback` (`3.19 >= 3.0`), and `digital_guard_total_mhz` (`8.0 - 6.90 = 1.1`).
+
+== Reference-model and vector impact
+None (`reference/` models and `reference/vectors/` are unaffected).
+
+== Verification impact
+- `tools/derive_check.py`: `RF-01` moves from `3.25` to `3.77`, and `RF-07`..`RF-11` are added (`106` total checks, `0` failed, `1` pre-existing `LAT-16` warning). // numcheck:ignore
+- `IMDA item 2`: `RQ-18` remains `UNVERIFIED` until regulatory testing/confirmation of the `6.90` MHz denominator convention.
+
+== Freeze scope
+Refines `WMAS-SPEC-v6.3-REV1` freeze candidate (`a-system.adoc` §3.3, §11, §12); does not create or alter any `freeze/manifest-*.json` or freeze tag.

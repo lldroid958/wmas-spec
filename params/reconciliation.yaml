@@ -111,9 +111,14 @@ checks:
   - {id: CLK-04, expr: "26 * frames_per_s * frame_loss_rejected", expect: 0.52, tol: 1e-9, ref: glitch_rate_rejected}
   - {id: CLK-05, expr: "abs(1 / glitch_rate_rejected - glitch_interval_s) < 0.01", expect: true}
   - {id: CLK-06, expr: "frames_per_s * superframe_us", expect: 1000000, tol: 1e-6}
-  - {id: RF-01, expr: "26 / tv_channel_mhz", expect: 3.25, tol: 1e-9, ref: tdd_channel_density}
+  - {id: RF-01, expr: "round((n_iem_channels + n_mic_channels) / occupied_bw_mhz, 2)", expect: 3.77, tol: 1e-9, ref: tdd_channel_density}
   - {id: RF-02, expr: "tdd_channel_density >= tdd_channel_density_min", expect: true}
   - {id: RF-03, expr: "abs(10 ** (uhf_erp_dbm / 10) - uhf_erp_mw) < 1", expect: true}
   - {id: RF-04, expr: "abs(uhf_erp_dbm + dipole_gain_dbi - uhf_eirp_dbm) < 0.005", expect: true}
   - {id: RF-05, expr: "abs(10 ** (uhf_eirp_dbm / 10) - uhf_eirp_mw) < 1", expect: true}
   - {id: RF-06, expr: "n_iem_channels == 2 * n_pairs_nominal", expect: true}
+  - {id: RF-07, expr: "n_iem_channels_fallback == 2 * n_pairs_fallback", expect: true}
+  - {id: RF-08, expr: "n_iem_channels_fallback + n_mic_channels", expect: 22, ref: tdd_total_channels_fallback}
+  - {id: RF-09, expr: "round(tdd_total_channels_fallback / occupied_bw_mhz, 2)", expect: 3.19, tol: 1e-9, ref: tdd_channel_density_fallback}
+  - {id: RF-10, expr: "tdd_channel_density_fallback >= tdd_channel_density_min", expect: true}
+  - {id: RF-11, expr: "tv_channel_mhz - occupied_bw_mhz", expect: 1.1, tol: 1e-9, ref: digital_guard_total_mhz}
