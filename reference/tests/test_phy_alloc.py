@@ -76,12 +76,24 @@ class PhyAllocM1(unittest.TestCase):
             self.assertEqual(sorted(seen), list(range(40)))
         self.assertEqual(min_sep_bins, p["dl_min_sep_8pair_bins"]["value"])
         self.assertAlmostEqual(min_sep_bins * scs_mhz, p["dl_min_sep_8pair_mhz"]["value"])
-        rot = {pair: set() for pair in range(8)}
-        for n in range(p["dl_rotation_syms_8pair"]["value"]):
-            for pair, js in pa.dl_assign_8pair(n).items():
-                rot[pair].update(js)
-        for pair in range(8):
-            self.assertEqual(rot[pair], set(range(40)))
+        # Frame-aligned within-frame 40-cluster completeness across all 100 frames
+        for f in range(100):
+            rot = {pair: set() for pair in range(8)}
+            for s in range(p["dl_rotation_syms_8pair"]["value"]):
+                for pair, js in pa.dl_assign_8pair(8 * f + s).items():
+                    rot[pair].update(js)
+            for pair in range(8):
+                self.assertEqual(rot[pair], set(range(40)))
+        # Arbitrary straddling 8-symbol windows cannot all be complete when P=8 and cross-frame rotation holds
+        straddling_failures = sum(
+            1
+            for start in range(800 - 7)
+            if not all(
+                len({j for k in range(8) for j in pa.dl_assign_8pair(start + k)[pair]}) == 40
+                for pair in range(8)
+            )
+        )
+        self.assertGreater(straddling_failures, 0)
         for j_bad in range(40):
             hits = {pair: 0 for pair in range(8)}
             for s in range(8):
@@ -89,7 +101,7 @@ class PhyAllocM1(unittest.TestCase):
                     if j_bad in js:
                         hits[pair] += 1
             self.assertLessEqual(max(hits.values()) / 40.0, float(p["nb_erasure_max_8pair"]["value"]))
-        # PREREQ-1 cross-frame owner-rotation gate: at fixed symbol s across 8 frames, every pair visits all 8 cluster offsets
+        # PREREQ-1 cross-frame owner-rotation gate: at fixed symbol s across 8 frames, 8/8 distinct owners
         for s in range(8):
             owners_at_s = {pair: set() for pair in range(8)}
             for f in range(p["dl_cross_frame_rot_8pair"]["value"]):
@@ -98,6 +110,17 @@ class PhyAllocM1(unittest.TestCase):
                     owners_at_s[pair].update(js)
             for pair in range(8):
                 self.assertEqual(owners_at_s[pair], set(range(40)))
+        # Static-interferer symbol-position max share across 100 frames (100% -> 13%)
+        max_sym_share = 0.0
+        for j_bad in range(40):
+            for pair in range(8):
+                sym_hits = [0] * 8
+                for f in range(100):
+                    for s in range(8):
+                        if j_bad in pa.dl_assign_8pair(8 * f + s)[pair]:
+                            sym_hits[s] += 1
+                max_sym_share = max(max_sym_share, max(sym_hits) / sum(sym_hits))
+        self.assertLessEqual(max_sym_share, 0.15)
 
     def test_ul_6mic_100_frames_and_dc_gap(self):
         p = load_params()

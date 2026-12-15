@@ -1,13 +1,13 @@
-# RF link budget, derived Es/N0 requirements, and SR-1/SR-2/PREREQ-1 parameters (WMAS-NOTE-D1-SNR-REV1).
-dl_awgn_coding_gain_r23_db:   {value: 1.2,   unit: dB,  spec: "WMAS-NOTE-D1-SNR-REV1 §3.2 (AWGN R=2/3 vs R=3/4)"}
-dl_faded_relief_deff56_db:    {value: 3.3,   unit: dB,  spec: "WMAS-NOTE-D1-SNR-REV1 §5.2 (d_eff 5->6)"}
-dl_impl_allowance_db:         {value: 2.0,   unit: dB,  spec: "WMAS-NOTE-D1-SNR-REV1 §4.3 placeholder"}
-dl_ad_placeholder:            {value: 10,    unit: count, spec: "WMAS-NOTE-D1-SNR-REV1 §4.2 placeholder"}
-dl_req_esn0_deff5_opt_db:     {value: 25.4,  unit: dB,  spec: "WMAS-NOTE-D1-SNR-REV1 §4.2 (d_eff=5 optimistic)"}
+# RF link budget, derived Es/N0 requirements, and SR-1/SR-2/PREREQ-1 parameters (WMAS-NOTE-D1-SNR-REV1.1).
+dl_awgn_coding_gain_r23_db:   {value: 1.2,   unit: dB,  spec: "WMAS-NOTE-D1-SNR-REV1.1 §3.2 (AWGN R=2/3 vs R=3/4)"}
+dl_faded_relief_deff56_db:    {value: 3.3,   unit: dB,  spec: "WMAS-NOTE-D1-SNR-REV1.1 §5.2 (d_eff 5->6)"}
+dl_impl_allowance_db:         {value: 2.0,   unit: dB,  spec: "WMAS-NOTE-D1-SNR-REV1.1 §4.3 placeholder"}
+dl_ad_placeholder:            {value: 10,    unit: count, spec: "WMAS-NOTE-D1-SNR-REV1.1 §4.2 placeholder"}
+dl_req_esn0_deff5_opt_db:     {value: 25.4,  unit: dB,  spec: "WMAS-NOTE-D1-SNR-REV1.1 §4.2 (d_eff=5 optimistic)"}
 dl_req_esn0_deff5_db:         {value: 27.4,  unit: dB,  spec: "B §11.2 / D1 (d_eff=5 + 2.0 dB allowance)"}
 dl_req_esn0_deff4_db:         {value: 32.3,  unit: dB,  spec: "B §11.2 / D1 (d_eff=4 + 2.0 dB allowance)"}
 dl_req_esn0_deff3_db:         {value: 40.6,  unit: dB,  spec: "B §11.2 / D1 (d_eff=3 + 2.0 dB allowance)"}
-dl_req_esn0_deff6_opt_db:     {value: 22.1,  unit: dB,  spec: "WMAS-NOTE-D1-SNR-REV1 §4.2 (d_eff=6 optimistic)"}
+dl_req_esn0_deff6_opt_db:     {value: 22.1,  unit: dB,  spec: "WMAS-NOTE-D1-SNR-REV1.1 §4.2 (d_eff=6 optimistic)"}
 dl_req_esn0_deff6_db:         {value: 24.1,  unit: dB,  spec: "B §11.2 / D1 (d_eff=6 + 2.0 dB allowance)"}
 dl_fspl_50m_db:               {value: 62.7,  unit: dB,  spec: "B §11.2 (FSPL at 650 MHz, 50 m)"}
 dl_body_loss_db:              {value: 15.0,  unit: dB,  spec: "B §11.2"}
@@ -33,11 +33,11 @@ dl_margin_10pair_cap_deff3_db: {value: -4.3, unit: dB,  spec: "B §11.2 (36.3 - 
 dl_margin_8pair_deff6_db:     {value: 18.3,  unit: dB,  spec: "B §11.2 (42.4 - 24.1)"}
 dl_margin_8pair_cap_deff6_db: {value: 12.2,  unit: dB,  spec: "B §11.2 (36.3 - 24.1)"}
 dl_nmse_gate_db:              {value: -33,   unit: dB,  spec: "B §10 SR-1 (<= -33 dB across D2 channels)"}
-dl_pilot_spacing_khz:         {value: 487.5, unit: kHz, spec: "B §7 / WMAS-NOTE-D1-SNR-REV1 §7 (13 * 37.5 kHz)"}
+dl_pilot_spacing_khz:         {value: 487.5, unit: kHz, spec: "B §7 / WMAS-NOTE-D1-SNR-REV1.1 §7 (13 * 37.5 kHz)"}
 dl_pad_credit_8pair_db:       {value: 0.5,   unit: dB,  spec: "B §8 / C §7.1 SR-2"}
 ul_pad_credit_db:             {value: 0.3,   unit: dB,  spec: "B §9 / C §7.2 SR-2"}
-dl_rician_k_min_db:           {value: 6,     unit: dB,  spec: "B §11.2 / WMAS-NOTE-D1-SNR-REV1 §5.1"}
-ul_req_esn0_min_db:           {value: 15,    unit: dB,  spec: "B §11.2 / WMAS-NOTE-D1-SNR-REV1 §6.2"}
-ul_req_esn0_max_db:           {value: 17,    unit: dB,  spec: "B §11.2 / WMAS-NOTE-D1-SNR-REV1 §6.2"}
-ul_margin_min_db:             {value: 30,    unit: dB,  spec: "B §11.2 / WMAS-NOTE-D1-SNR-REV1 §6.2"}
+dl_rician_k_min_db:           {value: 6,     unit: dB,  spec: "B §11.2 / WMAS-NOTE-D1-SNR-REV1.1 §5.1"}
+ul_req_esn0_min_db:           {value: 15,    unit: dB,  spec: "B §11.2 / WMAS-NOTE-D1-SNR-REV1.1 §6.2"}
+ul_req_esn0_max_db:           {value: 17,    unit: dB,  spec: "B §11.2 / WMAS-NOTE-D1-SNR-REV1.1 §6.2"}
+ul_margin_min_db:             {value: 30,    unit: dB,  spec: "B §11.2 / WMAS-NOTE-D1-SNR-REV1.1 §6.2"}
 dl_cross_frame_rot_8pair:     {value: 8,     unit: frames, spec: "B §5.2 PREREQ-1"}

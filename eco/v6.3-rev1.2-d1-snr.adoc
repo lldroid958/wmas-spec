@@ -2,7 +2,7 @@
 :eco-id: v6.3-rev1.2
 :status: draft
 :base: v6.3-rev1.1
-:affects: reports/WMAS-NOTE-D1-SNR-REV1.adoc, spec/front.adoc, spec/sections/a-system.adoc, spec/sections/b-phy.adoc, spec/sections/c-codec.adoc, spec/sections/e-verification.adoc, params/link_budget.yaml, params/reconciliation.yaml, reference/wmas_ref/phy_alloc.py, reference/tests/test_phy_alloc.py
+:affects: reports/WMAS-NOTE-D1-SNR-REV1.1.adoc, spec/front.adoc, spec/sections/a-system.adoc, spec/sections/b-phy.adoc, spec/sections/c-codec.adoc, spec/sections/e-verification.adoc, params/link_budget.yaml, params/reconciliation.yaml, reference/wmas_ref/phy_alloc.py, reference/tests/test_phy_alloc.py
 :author: WMAS System Engineering
 :date: 2026-12-15
 
@@ -53,18 +53,18 @@ changes:
 ////
 
 == Intent
-This ECO incorporates `reports/WMAS-NOTE-D1-SNR-REV1.adoc` (`D1/D2` measurement-gated derivation record) into the specification without modifying the M1 baseline, replacing unsupported paper link-budget claims with derived `d_eff`-conditional requirements and adding `SR-1`, `SR-2`, `SR-3`, and `PREREQ-1`.
+This ECO incorporates `reports/WMAS-NOTE-D1-SNR-REV1.1.adoc` (`D1/D2` measurement-gated derivation record) into the specification without modifying the M1 baseline, replacing unsupported paper link-budget claims with derived `d_eff`-conditional requirements and adding `SR-1`, `SR-2`, `SR-3`, and `PREREQ-1`.
 Specifically:
 1. `RQ-7`, `B §5.1`, `B §11.1`, `D1`, and `RK-4` SHALL re-attribute the 8-pair `R=2/3` advantage as `~1.2` dB AWGN coding gain and `~3.3` dB faded-link relief (`d_eff` `5 -> 6`, `D1/D2`-gated, requiring `PREREQ-1`).
 2. `B §11.2` SHALL replace the flat `+22.0` dB / `+12.5` dB required-SNR row with the `d_eff`-conditional working `Es/N0` (`27.4` dB at `d_eff=5`, `32.3` dB at `d_eff=4`, `40.6` dB at `d_eff=3` for 10-pair `R=3/4`; `24.1` dB at `d_eff=6` for 8-pair `R=2/3`; `15–17` dB derived placeholder for UL QPSK `R=3/4`) and fix the Friis FSPL EIRP convention (`-57.05` dBm / `42.4` dB DL; `-60.05` dBm / `48.1` dB UL). // numcheck:ignore
 3. `B §10` SHALL enforce `SR-1` (DL channel-estimation `NMSE <= -33` dB across `487.5` kHz pilot spacing on D2 venue channels).
 4. `B §8`, `B §9`, `C §7.1`, and `C §7.2` SHALL enforce `SR-2` (spare info bits known-zero with Viterbi path pruning, yielding `+0.5` dB credit on 8-pair DL and `+0.3` dB on UL).
-5. `B §5.2`, `E M1-PHY-1`, `E M2-PHY-2`, and `reference/wmas_ref/phy_alloc.py` SHALL enforce `PREREQ-1` (`j(p, f, s, b) = 8b + ((p + s + f) mod 8)` with `8`-frame cross-frame owner rotation, period-1 = fail).
-6. `E M3-RF-1` and `A §11 D1` SHALL adopt `WMAS-NOTE-D1-SNR-REV1` §8 emulation procedure and express D1 pass/fail against measured `d_eff` (`SR-3`).
+5. `B §5.2`, `B §16–17`, `E M1-PHY-1`, `E M2-PHY-2`, and `reference/wmas_ref/phy_alloc.py` SHALL enforce `PREREQ-1` (`j(p, f, s, b) = 8b + ((p + s + f) mod 8)` with `8`-frame cross-frame owner rotation, period-1 = fail) and redefine 8-pair rotation completeness as frame-aligned within each frame (`8` symbols per frame `f`, since arbitrary-window 8-symbol completeness is mathematically incompatible with cross-frame rotation when symbols/frame equals `8`).
+6. `E M3-RF-1` and `A §11 D1` SHALL adopt `WMAS-NOTE-D1-SNR-REV1.1` §8 emulation procedure and express D1 pass/fail against measured `d_eff` (`SR-3`).
 
 == Rationale
-`WMAS-NOTE-D1-SNR-REV1` demonstrates that `+22.0` dB required SNR corresponds to optimistic `d_eff = 6` (`22.1` dB), which 10-pair `R=3/4` (`d_free = 5`) cannot reach under Rayleigh fading (its working requirement is `27.4` dB at `d_eff = 5`, including `+2.0` dB allowance).
-Furthermore, the v6.3 8-pair formula `j(p, n, b) = 8b + ((p + n) mod 8)` with `n = 8f + s` cancels the frame term (`8f = 0 mod 8`), locking static fades to period `1` across frames and invalidating `d_eff = 6` unless fixed by `PREREQ-1`.
+`WMAS-NOTE-D1-SNR-REV1.1` demonstrates that `+22.0` dB required SNR corresponds to optimistic `d_eff = 6` (`22.1` dB), which 10-pair `R=3/4` (`d_free = 5`) cannot reach under Rayleigh fading (its working requirement is `27.4` dB at `d_eff = 5`, including `+2.0` dB allowance).
+Furthermore, the v6.3 8-pair formula `j(p, n, b) = 8b + ((p + n) mod 8)` with `n = 8f + s` cancels the frame term (`8f = 0 mod 8`), locking static fades to period `1` across frames and invalidating `d_eff = 6` unless fixed by `PREREQ-1`; because arbitrary-window `8`-symbol completeness forces period-1 freeze when symbols/frame equals `8`, the 8-pair completeness gate is simultaneously redefined as frame-aligned within each frame.
 Finally, Friis FSPL in `B §11.2` is isotropic-referenced and must use EIRP (`19.15` dBm DL, `13.15` dBm UL) rather than ERP (`17.0` dBm, `11.0` dBm).
 
 == Rejected options
@@ -73,19 +73,19 @@ Finally, Friis FSPL in `B §11.2` is isotropic-referenced and must use EIRP (`19
 - Leaving DL channel estimation without an NMSE gate: rejected because `-20` dB NMSE would cap effective SNR below `27.4` dB regardless of TX power.
 
 == Normative text changes
-- `reports/WMAS-NOTE-D1-SNR-REV1.adoc`: archived derivation record and Appendix A audit.
+- `reports/WMAS-NOTE-D1-SNR-REV1.1.adoc`: archived derivation record (with REV1.1 errata on §7 `PREREQ-1`, §8, and §10) and Appendix A audit.
 - `spec/front.adoc`: appended `ECO v6.3-rev1.2`.
 - `spec/sections/a-system.adoc`: updated header, §3.1 (`RQ-7`), §11 (`D1` per `SR-3`), and §12 (`RK-4`).
-- `spec/sections/b-phy.adoc`: updated header, §5.1, §5.2 (`PREREQ-1`), §8–§9 (`SR-2`), §10 (`SR-1`), §11.1–§11.3 (EIRP fix, `d_eff`-conditional `Es/N0` & margins), and §16–17 (`8`-frame cross-frame rotation).
+- `spec/sections/b-phy.adoc`: updated header, §5.1, §5.2 (`PREREQ-1` and frame-aligned completeness rewording), §8–§9 (`SR-2`), §10 (`SR-1`), §11.1–§11.3 (EIRP fix, `d_eff`-conditional `Es/N0` & margins), and §16–17 (`8`-frame cross-frame rotation + frame-aligned completeness).
 - `spec/sections/c-codec.adoc`: updated §7.1 and §7.2 (`SR-2` known-zero spare padding).
-- `spec/sections/e-verification.adoc`: updated `M1-PHY-1`, `M2-PHY-2` (`PREREQ-1`), and `M3-RF-1` (`WMAS-NOTE-D1-SNR-REV1` §8 & `SR-3`).
+- `spec/sections/e-verification.adoc`: updated `M1-PHY-1`, `M2-PHY-2` (`PREREQ-1` + frame-aligned completeness), and `M3-RF-1` (`WMAS-NOTE-D1-SNR-REV1.1` §8 & `SR-3`).
 
 == Parameter changes
 Added `params/link_budget.yaml` (42 parameters matching the `changes:` block above) and `LINK-01`..`LINK-19` in `params/reconciliation.yaml`. // numcheck:ignore
 
 == Reference-model and vector impact
 - `reference/wmas_ref/phy_alloc.py`: updated `dl_assign_8pair(n)` to `j(p, f, s, b) = 8b + ((p + s + f) mod 8)` (`PREREQ-1`).
-- `reference/tests/test_phy_alloc.py`: added `PREREQ-1` `8`-frame cross-frame owner-rotation gate at every fixed symbol index `s`.
+- `reference/tests/test_phy_alloc.py`: added `PREREQ-1` `8`-frame cross-frame owner-rotation gate, static-interferer symbol-position dispersion check, and 100-frame frame-aligned within-frame completeness gate.
 - Band 0 golden vectors (`reference/vectors/band0_bfp_boundaries.json`) are unchanged.
 
 == Verification impact

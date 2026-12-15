@@ -1,6 +1,6 @@
-= WMAS-NOTE-D1-SNR-REV1 — Required-SNR Derivation for RQ-9 (10^-7 PER)
+= WMAS-NOTE-D1-SNR-REV1.1 — Required-SNR Derivation for RQ-9 (10^-7 PER)
 
-Document: WMAS-NOTE-D1-SNR-REV1 — Required-SNR Derivation for RQ-9 (10^-7 PER) +
+Document: WMAS-NOTE-D1-SNR-REV1.1 — Required-SNR Derivation for RQ-9 (10^-7 PER) (Errata REV1 -> REV1.1 applied to §7 PREREQ-1, §8, and §10) +
 Status: DERIVATION RECORD — input to ECO v6.3-rev1.2; D1/D2 measurement-gated. Supersedes the "+22.0 dB required SNR" and "~3 dB coding gain" paper claims in v6.3-REV1-A RQ-7 / B §5.1 / §11.1 / §11.2 / D1 / RK-4. +
 Parent: WMAS-SPEC-v6.3-REV1 +
 Date: 2026-12-15 +
@@ -242,7 +242,9 @@ Bit-exact vectors updated under the `GAP-3` conformance scope.
 *PREREQ-1 — Cross-frame rotation fix (B §5.2).*
 8-pair mapper SHALL include an explicit frame term, e.g. `j(p, f, s, b) = 8b + ((p + s + f) mod 8)`, restoring full 8-frame owner rotation.
 Without it, static fades do not decorrelate and the `d_eff = 6` claim collapses.
-Bijection, separation, within-frame rotation, and per-frame erasure fraction are preserved.
+Bijection, min separation (`1.36875 MHz`), per-frame erasure (`1/40`), and *frame-aligned* within-frame 40-cluster completeness are preserved (executed, 100 frames; cross-frame owners `8/8`, static-interferer symbol-position erasure max share `100% -> 13%`).
+Arbitrary-window 8-symbol completeness is NOT preserved (`693/793` 8-symbol windows fail across 100 frames) and is mathematically incompatible with cross-frame rotation when `P = symbols/frame = 8` (any-window completeness forces `g(n) = n + c => period-1 freeze`).
+`B §5.2` `"every 8 symbols"` SHALL be reworded to `"within each frame (frame-aligned)"` and `E M1-PHY-1`'s 8-pair clause redefined accordingly, or the addendum fails its own gate.
 Optionally apply `+f` to 10-pair to lift the parity lock (increment 9, coprime to 10).
 `M1-PHY-1`/`M2-PHY-2` SHALL add a cross-frame owner-rotation gate (period-1 = fail).
 
@@ -253,7 +255,7 @@ Switched diversity is credited as measured average gain only (no order credit) u
 == 8. D1 emulation procedure (normative input to M3-RF-1)
 
 *Chain.*
-Frozen M1 Python mappers (with `PREREQ-1`), depth-128 interleaver, 16-QAM Gray soft demapper, 3-bit `|H|^2`-scaled LLR, erasure-aware Viterbi with `SR-2` pruning.
+Frozen M1 Python mappers (with `PREREQ-1` + frame-aligned completeness gate), depth-128 interleaver, 16-QAM Gray soft demapper, 3-bit `|H|^2`-scaled LLR, erasure-aware Viterbi with `SR-2` pruning.
 Frame error = any bit error in 378 bits.
 
 *Channel.*
@@ -302,6 +304,7 @@ Edits for *ECO v6.3-rev1.2* (each requires the corresponding register entry per 
 . *B §10:* add `SR-1` (DL NMSE `<= -33 dB`).
 . *C §7 / B §8:* add `SR-2` (known-zero padding + pruning).
 . *B §5.2 / E M1-PHY-1 / M2-PHY-2:* `PREREQ-1` mapper fix + cross-frame rotation gate.
+. *B §5.2 / B §16–17 / E M1-PHY-1:* redefine 8-pair rotation completeness as frame-aligned (companion to `PREREQ-1`; required for addendum to pass).
 . *E M3-RF-1:* adopt §8 procedure and deliverables; D1 wording per `SR-3`.
 
 Freeze impact: none on M1; the signed M2 freeze tag proceeds with corrected paper claims and the new gates, alongside `GAP-3`/`GAP-9` closure.
