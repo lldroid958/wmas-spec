@@ -32,8 +32,13 @@ def dl_assign_10pair(n: int) -> dict[int, list[int]]:
 
 
 def dl_assign_8pair(n: int) -> dict[int, list[int]]:
-    """Map global DL symbol index n = 8*f + s to {pair p: [cluster indices]} (Mode 1, v6.3)."""
-    return {p: [8 * b + ((p + n) % 8) for b in range(5)] for p in range(8)}
+    """Map global DL symbol index n = 8*f + s to {pair p: [cluster indices]} (Mode 1, PREREQ-1).
+
+    Uses explicit frame term j(p, f, s, b) = 8*b + ((p + s + f) mod 8) so cross-frame owner
+    rotation completes every 8 frames rather than locking at period 1.
+    """
+    f, s = divmod(n, 8)
+    return {p: [8 * b + ((p + s + f) % 8) for b in range(5)] for p in range(8)}
 
 
 def ul_active_bins() -> list[int]:

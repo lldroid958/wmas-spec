@@ -89,6 +89,15 @@ class PhyAllocM1(unittest.TestCase):
                     if j_bad in js:
                         hits[pair] += 1
             self.assertLessEqual(max(hits.values()) / 40.0, float(p["nb_erasure_max_8pair"]["value"]))
+        # PREREQ-1 cross-frame owner-rotation gate: at fixed symbol s across 8 frames, every pair visits all 8 cluster offsets
+        for s in range(8):
+            owners_at_s = {pair: set() for pair in range(8)}
+            for f in range(p["dl_cross_frame_rot_8pair"]["value"]):
+                alloc = pa.dl_assign_8pair(8 * f + s)
+                for pair, js in alloc.items():
+                    owners_at_s[pair].update(js)
+            for pair in range(8):
+                self.assertEqual(owners_at_s[pair], set(range(40)))
 
     def test_ul_6mic_100_frames_and_dc_gap(self):
         p = load_params()
