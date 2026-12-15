@@ -25,5 +25,6 @@ uhf_eirp_mw:          {value: 82,   unit: mW,       spec: "A §3.3 RQ-15"}
 dipole_gain_dbi:      {value: 2.15, unit: dB,       spec: "A §3.3 RQ-15 (EIRP = ERP + 2.15)"}
 uhf_low_mhz:          {value: 614.00, unit: MHz,    spec: "A §3.3 RQ-14"}
 uhf_high_mhz:         {value: 698.00, unit: MHz,    spec: "A §3.3 RQ-14"}
+ctrl_band_ghz:            {value: 2.4,  unit: GHz,      spec: "A §1.1"}
 ctrl_24ghz_eirp_dbm:  {value: 20,   unit: dBm,      spec: "A §3.3 RQ-16"}
 ctrl_24ghz_eirp_mw:   {value: 100,  unit: mW,       spec: "A §3.3 RQ-16"}

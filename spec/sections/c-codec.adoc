@@ -38,7 +38,7 @@ Band 0 Mid and Side streams use stateless Block-Floating-Point PCM per 6-sample 
 Bands 1, 2, and 3 use 2nd-order backward-adaptive ADPCM with decoder-identical state updates:
 
 * Prediction: s_tilde_b[n] = a_\{1,b} * s_hat_b[n-1] + a_\{2,b} * s_hat_b[n-2]
-* Residual & Dither (`GAP-9`): r_b[n] = x_b[n] - s_tilde_b[n]; r'_b[n] = r_b[n] + d_1 - d_2 (note: `m1_codec_sim.py` applies half-LSB `+-0.5 * Delta_b[n]` TPDF dither rather than full-LSB `+-1.0 * Delta_b[n]`; human decision required prior to M2 freeze).
+* Residual & Dither (`GAP-9`): r_b[n] = x_b[n] - s_tilde_b[n]; r'_b[n] = r_b[n] + d_1 - d_2 (note: `m1_codec_sim.py` applies half-LSB `±0.5 * Delta_b[n]` TPDF dither rather than full-LSB `±1.0 * Delta_b[n]`; human decision required prior to M2 freeze).
 * Quantize & Reconstruct: q_b[n] = clamp(round(r'_b[n] / Delta_b[n]), -2^\{B_b-1}, 2^\{B_b-1}-1); r_hat_b[n] = q_b[n] * Delta_b[n]
 * Leak-Free State Update (alpha = 1): s_hat_b[n] = s_tilde_b[n] + r_hat_b[n] (no 31/32 leak factor).
 * Step-Size Adaptation & Bound (`GAP-7` closed): Delta_b[n+1] = clamp(Delta_b[n] * M_b(q_b[n]), {p_adpcm_delta_min}, Delta_max), with Delta_min = {p_adpcm_delta_min} LSB and Delta_max = 2^\{24 - B_b + 1} LSB (so Delta_max * 2^\{B_b - 1} = 2^\{24} full-scale across bands: e.g., B=10 -> Delta_max = 2^15 = 32,768; B=6 -> 2^19 = 524,288; B=3 -> 2^22 = 4,194,304).
@@ -90,7 +90,7 @@ Uplink Mono Allocation: Fixed (14, 7, 3, 0) = 24 bits/sample (144 audio bits/fra
 |Convolutional Tail Bits |6 |K=7 encoder termination tail (30 hdr + 16 CRC + 6 tail = 52 overhead bits)
 |Total Required per Pair/Frame |378 |326 audio + 30 header + 16 per-band CRC + 6 tail
 |Available at 10-Pair 16-QAM R=3/4 |384 |128 SC x 4 bits x 3/4 -> +6 spare bits/pair/frame
-|Available at 8-Pair 16-QAM R=2/3 |426 |160 SC x 4 bits x 2/3 -> +48 spare bits/pair/frame (preferred D1 fallback)
+|Available at 8-Pair 16-QAM R=2/3 |426 |160 SC x 4 bits x 2/3 -> +48 spare bits/pair/frame (preferred D1 fallback; known zeros per `SR-2`, +{p_dl_pad_credit_8pair_db} dB Viterbi pruning credit)
 |===
 
 === 7.2 Uplink mono block (174 bits required / 187 bits available at R=3/4)
@@ -103,7 +103,7 @@ Uplink Mono Allocation: Fixed (14, 7, 3, 0) = 24 bits/sample (144 audio bits/fra
 |Audio Payload |144 |6 samples x 24 bits/sample (Band 0 14-bit BFP PCM + Bands 1–2 ADPCM)
 |Convolutional Tail Bits |6 |K=7 encoder termination tail
 |Total Required per Mic/Frame |174 |168 block + 6 tail
-|Available at QPSK R=3/4 |187 |125 SC x 2 bits x 3/4 -> +13 spare bits/mic/frame
+|Available at QPSK R=3/4 |187 |125 SC x 2 bits x 3/4 -> +13 spare bits/mic/frame (known zeros per `SR-2`, +{p_ul_pad_credit_db} dB Viterbi pruning credit)
 |===
 
 == 8–12. Normal decode, partial decode, PLC, LBRR, and safety limiter

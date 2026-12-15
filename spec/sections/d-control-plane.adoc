@@ -1,6 +1,6 @@
-= v6.2.2-D — Control Plane Specification
+= v6.3-REV1.3-D — Control Plane Specification
 
-Document: v6.2.2-D Control Plane Specification | Status: Committed; D4 (power-control rate & slew >= 20 dB/s) and RK-3 (gating interface) implementation-gated | Parent: v6.2.2-A System Specification | Supersedes: v6.2.1-D
+Document: v6.3-REV1.3-D Control Plane Specification (updated from v6.2.2-D by ECO v6.3-rev1.3, 2026-12-15) | Status: Committed; D4 (power-control rate & slew >= 20 dB/s), D7 (mic control path), and RK-3 (gating interface) implementation/M3-gated | Parent: WMAS-SPEC-v6.3-REV1 | Supersedes: v6.2.2-D, v6.2.1-D
 
 == 1–3. Two-plane control architecture and sub-GHz frame-level plane
 
@@ -8,6 +8,23 @@ Sub-GHz frame-level autonomous remapping uses reported Downlink SNR aggregate (R
 
 The 80-bit DL Control Subcarrier payload (10 control SCs x QPSK R=1/2) allocates: epoch(4) + next_epoch(4) + activation_delta(12) + map_id(4) + CRC-16(16) + reserved(34) + tail(6) = 80 bits.
 
-== 4–10. 2.4 GHz mesh, power control slew, coexistence gating, and IMDA items
+== 4–10. 2.4 GHz mesh, power control slew, D7 preload contract, coexistence gating, and IMDA items
 
-Closed-loop UL power control operates over a 30 dB range in 1 dB steps with a slew rate >= 20 dB/s (D4) to track body fades. Coexistence gating (RK-3) and the four IMDA regulatory items (including ERP/EIRP alignment) carry forward per v6.2.2-A/B.
+Closed-loop UL power control operates over a 30 dB range in 1 dB steps with a slew rate >= 20 dB/s (D4) to track body fades.
+
+=== D7 Mic Control-Path & Mesh-Preload Contract
+
+Under the D7 baseline ({p_coex_mic_duty_pct}% DL Sync symbol {p_coex_mic_rx_sym_start} RX duty), a handheld mic does not receive DL control SCs (symbols 1–8).
+The coordinator SHALL push `map`, `epoch`, and `activation_delta` to each mic over the 2.4 GHz mesh at least {p_d7_mesh_preload_lead_ms} ms before the target frame.
+The mic SHALL execute the preloaded map/epoch at the target frame using its DL-sync frame counter.
+Decision D7 remains OPEN (M3-gated) between this {p_coex_mic_duty_pct}%-duty mesh-preloaded baseline and the {p_coex_mic_ext_duty_pct}% DL RX window alternative (DL symbols {p_coex_mic_ext_rx_sym_start}–{p_coex_mic_ext_rx_sym_end}) pending M3 power-budget and desense measurements.
+
+=== 9.3 Coexistence gating interface (`RK-3` / `M2-COEX-1`)
+
+RTL-side `mesh_tx_enable` derived from `tdd_phase[3:0]` SHALL disable 2.4 GHz TX during each device's actual UHF RX window, asserting blanking with {p_coex_setup_samples}-sample ({p_coex_setup_ns} ns) setup margin ahead of UHF RX start:
+
+* Beltpack: blank 2.4 GHz TX across DL symbols {p_coex_beltpack_rx_sym_start}–{p_coex_beltpack_rx_sym_end} (samples `{p_dl_sync_start_sample}`–`{p_dl_data_end_sample}`, plus `{p_coex_setup_samples}` setup samples at the end of Guard 2 ending at `{p_guard2_end_sample}`); `mesh_tx_enable` is active during Guard 1, UL symbols {p_coex_base_rx_sym_start}–{p_coex_base_rx_sym_end}, and Guard 2 prior to setup.
+* Mic (D7 baseline {p_coex_mic_duty_pct}% mode): blank 2.4 GHz TX across DL Sync symbol {p_coex_mic_rx_sym_start} only (samples `{p_dl_sync_start_sample}`–`{p_dl_sync_end_sample}`, plus `{p_coex_setup_samples}` setup samples before symbol 0); if D7 selects extended RX, blank across DL symbols {p_coex_mic_ext_rx_sym_start}–{p_coex_mic_ext_rx_sym_end}.
+* Base station: blank 2.4 GHz TX across UL symbols {p_coex_base_rx_sym_start}–{p_coex_base_rx_sym_end} (samples `{p_ul_sync_start_sample}`–`{p_ul_data_end_sample}`, plus `{p_coex_setup_samples}` setup samples at the end of Guard 1).
+
+The four IMDA regulatory items (including ERP/EIRP alignment) carry forward per v6.3-REV1-A/B.

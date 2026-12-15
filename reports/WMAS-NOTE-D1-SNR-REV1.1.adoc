@@ -1,0 +1,335 @@
+= WMAS-NOTE-D1-SNR-REV1.1 — Required-SNR Derivation for RQ-9 (10^-7 PER)
+
+Document: WMAS-NOTE-D1-SNR-REV1.1 — Required-SNR Derivation for RQ-9 (10^-7 PER) (Errata REV1 -> REV1.1 applied to §7 PREREQ-1, §8, and §10) +
+Status: DERIVATION RECORD — input to ECO v6.3-rev1.2; D1/D2 measurement-gated. Supersedes the "+22.0 dB required SNR" and "~3 dB coding gain" paper claims in v6.3-REV1-A RQ-7 / B §5.1 / §11.1 / §11.2 / D1 / RK-4. +
+Parent: WMAS-SPEC-v6.3-REV1 +
+Date: 2026-12-15 +
+Companions: v6.3-REV1-B (PHY) §8/§10/§11, v6.3-REV1-C (Codec) §7, v6.3-REV1-E (Verification) M3-RF-1, WMAS-RPT-M1-FULL-001-REV1 +
+Change ctrl: Per A §14, edits to §11 require a measurement record in E. This note is the derivation record; M3-RF-1 closes it empirically.
+
+== 1. Purpose and scope
+
+This note derives, from the FEC distance spectrum and the channel diversity structure, the average `Es/N0` required to meet `RQ-9` (`<= 10^-7` per-channel frame loss) for the DL framer modes, and re-derives the link margin.
+It resolves two defects in the current paper claims:
+
+. The flat *+22.0 dB* required-SNR row (`B §11.2`) has no derivation and is unreachable for the baseline mode under D1's own Rayleigh model (§5.1).
+. The *"~3 dB coding gain"* attributed to the 8-pair R=2/3 fallback is not an AWGN coding gain; it is a faded-link diversity relief, conditional on venue coherence bandwidth and the cross-frame rotation fix (§5.2).
+
+*What this note does not do.*
+It does not close D1 (that requires the `M3-RF-1` emulation, §8).
+It does not credit Rician LOS, antenna-selection diversity order, or interference mitigation.
+Two quantities are explicit placeholders pending measurement: the distance-spectrum multiplicity `a_d` and the implementation allowance (§9).
+It does not re-open M1: the affected claims are M3-gated paper claims, so the ECO lands before the signed freeze tag without disturbing the M1 baseline.
+
+== 2. Inputs and notation (frozen, from v6.3-REV1-B)
+
+[width="100%",cols="24%,48%,28%",options="header",]
+|===
+|*Parameter* |*Value* |*Source*
+|Modulation |16-QAM Gray, `k = 4` bits/SC |B §8
+|FEC |K=7 `[171,133]_8`, punctured R=3/4 (`d_free = 5`) / R=2/3 (`d_free = 6`) |B §8, Yasuda
+|Interleaver |Depth-128 per pair, across 8 DL data symbols |B §8
+|Decoder |Soft Viterbi, 3-bit LLR scaled by `\|H_k\|^2`, erasure-aware |B §8
+|Payload |`N_b = 378` bits/pair/frame (incl. 6 tail) |C §7.1
+|Clusters |40 x 4 SC; 4/pair/sym (10-pair), 5/pair/sym (8-pair) |B §5
+|Min same-sym separation |1.5375 MHz (10-pair) / 1.36875 MHz (8-pair) |B §5.2
+|Spatial |D=1 switched diversity, credited +1.5 dB average gain only |B §11.2
+|Frame error definition |Any post-decode bit error in the 378-bit block (not CRC-level) |this note
+|===
+
+`Es/N0` is the average received symbol energy-to-noise density over the `6.90 MHz` occupied bandwidth; per-data-SC `Es/N0` ~= total-band SNR (signal and noise both span 184 active bins).
+`gamma_b` is `Eb/N0` per information bit; *`Es/N0 = 4 * R * gamma_b`*.
+
+== 3. AWGN baseline
+
+=== 3.1 Union bound and anchors
+
+Soft-decision Viterbi bit error probability is dominated by the free-distance term:
+
+____
+`P_b ~= a_d * Q( sqrt(2 * R * d_free * gamma_b) )`
+____
+
+Anchor (mother code R=1/2, `d_free = 10`, `a_10 = 36`): BER `10^-5` at `gamma_b ~= 4.5 dB`; `10^-7` at `~= 5.3 dB` — consistent with published K=7 curves and DVB-T Gaussian anchors.
+
+*PER -> BER conversion.*
+A convolutional error event corrupts ~10–50 bits.
+PER `10^-7` per 378-bit frame corresponds to an event rate `~= 2.6e-10 / bit` and post-decode BER `~= 10^-8`.
+Required `gamma_b` at that operating point (punctured codes, soft decision):
+
+[width="100%",cols="22%,14%,20%,20%,24%",options="header",]
+|===
+|*Mode* |*d_free* |*Req. gamma_b (AWGN)* |*10*log10(4R)* |*Req. Es/N0 (AWGN)*
+|10-pair R=3/4 |5 |~= 6.8 dB |+4.77 dB |*~= 11.6 dB*
+|8-pair R=2/3 |6 |~= 6.1 dB |+4.26 dB |*~= 10.4 dB*
+|===
+
+=== 3.2 Verdict on coding gain
+
+*AWGN coding gain of R=2/3 over R=3/4 ~= 1.2 dB*, not 3 dB.
+The asymptotic distance-spectrum gain difference is only `10*log10((2/3 * 6)/(3/4 * 5)) = 0.28 dB`; the finite-BER gap widens to `~1.2 dB`.
+The additional SC/pair (`128 -> 160`) is *not* additive: at fixed payload it *is* the rate change.
+3-bit LLR quantization adds `~0.2–0.25 dB` loss, common to both modes.
+
+=== 3.3 Known-padding credit (new, see SR-2)
+
+Spare info bits are currently unspecified.
+If declared known-zero and exploited by Viterbi path pruning, the effective rate drops:
+
+[width="100%",cols="25%,15%,30%,30%",options="header",]
+|===
+|*Mode* |*Spare* |*Effective R* |*Credit*
+|8-pair R=2/3 |48 |378 / 640 = 0.591 |*+0.5 dB*
+|10-pair R=3/4 |6 |378 / 512 = 0.738 |+0.07 dB (negligible)
+|UL QPSK R=3/4 |13 |174 / 250 = 0.696 |+0.3 dB
+|===
+
+== 4. Fading requirement (the governing regime)
+
+=== 4.1 Model
+
+Per-cluster flat fading; cluster fades are independent iff their frequency separation exceeds venue coherence bandwidth `B_c` (D2-measured).
+With ideal interleaving, the `d_free` nonzero coded bits of a dominant error event land on *`d_eff` independent fades*, where:
+
+____
+`d_eff <= min( d_free , independent clusters spanned by the interleaver )`
+____
+
+10-pair caps at `d_eff = 5`; 8-pair at `d_eff = 6`.
+This cap is the entire mechanism of the fallback.
+
+=== 4.2 Pairwise error probability
+
+Averaging `Q(sqrt(2 * gamma_c * sum(|h_i|^2)))` over `d` i.i.d. Rayleigh branches (chi-square `2d`) gives the high-SNR asymptote:
+
+____
+`PEP_d ~= C_d / (4 * R * gamma_b)^d`, `C_d = binom(2d - 1, d)` +
+`      = C_d / (Es/N0)^d` [since `Es/N0 = 4 * R * gamma_b`]
+____
+
+(Check: `d = 1 -> 1/(4*gamma)`; `d = 2 -> 3/(16*gamma^2)`; `d = 3 -> 10/(64*gamma^3)` — standard MRC results.)
+
+*Key identity: in the diversity-limited regime the required average `Es/N0` depends on `d_eff` alone, not on `R`.*
+Rate matters only through the `d_free` cap.
+
+Frame error probability, with frame/event multiplicity:
+
+____
+`PER ~= N_b * a_d * C_d / (Es/N0)^d_eff` (`a_d = 10` placeholder, §9)
+____
+
+Setting `PER = 10^-7` and solving:
+
+[width="100%",cols="16%,16%,32%,36%",options="header",]
+|===
+|*d_eff* |*C_d* |*Req. Es/N0 (optimistic)* |*+2.0 dB allowance -> working value*
+|3 |10 |38.6 dB |*40.6 dB*
+|4 |35 |30.3 dB |*32.3 dB*
+|5 |126 |25.4 dB |*27.4 dB*
+|6 |462 |22.1 dB |*24.1 dB*
+|===
+
+=== 4.3 Bracket and allowance
+
+The BPSK-equivalent soft-LLR treatment (§4.2) is optimistic for 16-QAM; the nearest-neighbour-distance bound (`d_min^2 = 0.4 * Es`) sits `+10*log10(5) ~= +7.0 dB` higher and is loose.
+The true value lies near the optimistic edge; we adopt a *+2.0 dB implementation allowance* (demapper/bound looseness ~1.5, 3-bit LLR ~0.25, CSI residual ~0.25).
+Working requirement at `d_eff = 5`: *27.4 dB*, bracket `[25.4, 32.4]`.
+`M3-RF-1` pins it (§8).
+
+Note: simple outage proxies of the form `(gamma_th / gamma_bar)^L / L!` omit the frame/event multiplicity `N_b * a_d` and the `C_d` constant and are optimistic by several dB; this note supersedes any such sketch.
+
+=== 4.4 Interleaver and B_c coupling
+
+A `d_free = 5` event spans `>= ~7` coded bits (up to `~40` for longer events).
+The depth-128 window covers `32 SC = 8 clusters ~= 1.6 symbols`, so 5–6 distinct clusters are reachable — *provided `B_c` decorrelates them*.
+Expected mapping (to be replaced by D2 measurement + §8 slope extraction):
+
+[width="100%",cols="40%,60%",options="header",]
+|===
+|*Venue B_c* |*Expected d_eff (10-pair / 8-pair)*
+|`<= ~300 kHz` |5 / 6 (caps reached)
+|`~1–1.5 MHz` |3–4 / 4–5
+|`>= ~3 MHz` |~2 / ~2–3 (group-level correlation)
+|===
+
+Static-fade caveat: `d_eff` claims require cross-frame decorrelation.
+The 8-pair mapper `(p + n) mod 8` with `n = 8f + s` cancels the frame term (`8f == 0 mod 8`) — fixed by `PREREQ-1` (§7).
+The 10-pair parity lock (`gcd(8, 10) = 2`, period 5 frames) is documented and acceptable.
+
+== 5. Diagnosis of the current spec numbers
+
+=== 5.1 The 22 dB row is misplaced
+
+`22 dB` ~= the *`d_eff = 6` optimistic cell (`22.1 dB`)* — an *R=2/3* number.
+The baseline R=3/4 has `d_free = 5` and *cannot reach `d_eff = 6` at any `B_c`*; its Rayleigh floor is `25.4–27.4 dB`.
+Therefore `+22.0 dB` is unreachable for the baseline under D1's own "Rayleigh + body shadow" gate model.
+It is attainable for R=3/4 only under Rician LOS (`K >= ~6–10 dB`) — i.e., it is implicitly a LOS number applied to a Rayleigh gate.
+
+=== 5.2 The "~3 dB" is diversity relief, not coding gain
+
+[width="100%",cols="50%,50%",options="header",]
+|===
+|*Regime* |*R=3/4 -> R=2/3 relief*
+|AWGN |*~1.2 dB*
+|Faded, d_eff 5 -> 6 (good venue) |*~3.3 dB*
+|Faded, d_eff 4 -> 5 (medium) |~4.9 dB
+|Faded, d_eff 3 -> 4 (poor venue) |*~8.3 dB*
+|===
+
+The fallback helps *more* in bad venues.
+The "~3 dB" headline survives only as a *faded-link relief, D1/D2-gated*, conditional on `B_c` supporting the extra independent fade and on `PREREQ-1`.
+Re-attribute; do not delete.
+
+== 6. Corrected link budget
+
+=== 6.1 Convention fix (EIRP vs ERP)
+
+Friis FSPL is isotropic-referenced; `B §11.2` columns 1 and 3 pair it with ERP, understating RX by `2.15 dB` (conservative).
+Column 2 (`13 dBm EIRP` cap) is already consistent.
+Corrected:
+
+____
+`DL RX = 19.15 - 62.7 - 15.0 + 1.5 = -57.05 dBm -> SNR = 42.4 dB` (was 40.3) +
+`UL RX = 13.15 - 62.7 - 15.0 + 4.5 = -60.05 dBm -> SNR = 48.1 dB` (was 46.0) +
+`DL cap column unchanged: 36.3 dB`
+____
+
+This is a bookkeeping correction, not new margin — the energy was always there.
+
+=== 6.2 Margin table (replaces B §11.2 "Link Margin" row)
+
+[width="100%",cols="22%,12%,18%,24%,24%",options="header",]
+|===
+|*Mode* |*d_eff* |*Req. Es/N0* |*Margin @ 42.4 dB* |*Margin @ 36.3 dB (13 dBm cap)*
+|10-pair R=3/4 |5 |27.4 |*15.0 dB* |8.9 dB
+|10-pair R=3/4 |4 |32.3 |10.1 dB |4.0 dB
+|10-pair R=3/4 |3 |40.6 |*1.8 dB* |*-4.3 dB (FAILS)*
+|8-pair R=2/3 |6 |24.1 |18.3 dB |12.2 dB
+|8-pair R=2/3 |4 |32.3 |10.1 dB |4.0 dB
+|===
+
+*Verdicts.*
+10-pair closes at 50 m iff `d_eff >= 4–5` (margin `~10–15 dB`); at `d_eff = 3` it is marginal at full power and *fails under a 13 dBm EIRP cap*.
+The binding constraints are *venue `B_c`* (sets `d_eff`, and estimation quality — `SR-1`) and the *regulatory power cap* (IMDA item 1), not the raw budget.
+The headline `18.3 dB` was overstated; realistic good-venue margin is `~15 dB`.
+
+*UL remark.*
+Applying the same method to QPSK R=3/4 (`d_free = 5`) with genuine 2x2 MRC (order-2 per tone) x 5-slot frequency rotation gives required `Es/N0 ~= 15–17 dB` vs `48.1 dB` available -> margin `> 30 dB`.
+UL is not binding; formal derivation deferred to an addendum.
+The `12.5 dB` row should nonetheless be replaced by a derived value for consistency.
+
+== 7. Derived sub-requirements and prerequisites
+
+*SR-1 — DL channel-estimation NMSE (new gate, B §10).*
+Equalization residual obeys `SNR_eff^-1 ~= SNR^-1 + NMSE_rel`.
+At the `27.4 dB` operating point (`gamma = 549.5`), bounding implementation loss to `<= 1 dB` requires:
+
+____
+`NMSE <= 1/(gamma/1.259) - 1/gamma = 4.7e-4 -> <= -33 dB`
+____
+
+The spec gates UL comb-6 at `-20 dB` but has *no DL NMSE requirement*; `-20 dB` would cap effective SNR at `~19.3 dB` regardless of TX power — below requirement, link fails.
+Pilot noise floor is not the limiter (+3 dB boost, IIR `lambda = 0.9` gives `~-12.8 dB` noise smoothing -> `~-55 dB` NMSE floor); *interpolation error across the 487.5 kHz pilot spacing at venue delay spread is*.
+Note `1/(487.5 kHz) = 2.051 us < CP 2.083 us` (1.6% undersampled at full-CP delay).
+Gate: *DL NMSE <= -33 dB across D2 venue channels*, measured in `M3-RF-1`.
+(An earlier `-31 dB` sketch corresponded to a 25 dB operating point; `-33 dB` is the correct value at `27.4 dB`.)
+
+*SR-2 — Known-zero spare padding (C §7, B §8).*
+Spare info bits SHALL be known zeros; the Viterbi SHALL prune paths inconsistent with known bits.
+Credit `+0.5 dB` (8-pair), `+0.3 dB` (UL).
+Bit-exact vectors updated under the `GAP-3` conformance scope.
+
+*PREREQ-1 — Cross-frame rotation fix (B §5.2).*
+8-pair mapper SHALL include an explicit frame term, e.g. `j(p, f, s, b) = 8b + ((p + s + f) mod 8)`, restoring full 8-frame owner rotation.
+Without it, static fades do not decorrelate and the `d_eff = 6` claim collapses.
+Bijection, min separation (`1.36875 MHz`), per-frame erasure (`1/40`), and *frame-aligned* within-frame 40-cluster completeness are preserved (executed, 100 frames; cross-frame owners `8/8`, static-interferer symbol-position erasure max share `100% -> 13%`).
+Arbitrary-window 8-symbol completeness is NOT preserved (`693/793` 8-symbol windows fail across 100 frames) and is mathematically incompatible with cross-frame rotation when `P = symbols/frame = 8` (any-window completeness forces `g(n) = n + c => period-1 freeze`).
+`B §5.2` `"every 8 symbols"` SHALL be reworded to `"within each frame (frame-aligned)"` and `E M1-PHY-1`'s 8-pair clause redefined accordingly, or the addendum fails its own gate.
+Optionally apply `+f` to 10-pair to lift the parity lock (increment 9, coprime to 10).
+`M1-PHY-1`/`M2-PHY-2` SHALL add a cross-frame owner-rotation gate (period-1 = fail).
+
+*SR-3 — d_eff is a measured quantity.*
+D1 pass/fail SHALL be expressed against `d_eff` extracted from the PER-vs-SNR slope (§8), not an asserted "D=3".
+Switched diversity is credited as measured average gain only (no order credit) unless per-frame selection with measured antenna decorrelation is demonstrated.
+
+== 8. D1 emulation procedure (normative input to M3-RF-1)
+
+*Chain.*
+Frozen M1 Python mappers (with `PREREQ-1` + frame-aligned completeness gate), depth-128 interleaver, 16-QAM Gray soft demapper, 3-bit `|H|^2`-scaled LLR, erasure-aware Viterbi with `SR-2` pruning.
+Frame error = any bit error in 378 bits.
+
+*Channel.*
+Per-cluster complex Gaussian with frequency correlation `rho(df)` from *D2 sounding* (fallback model `rho = 1/(1 + (2*pi*df*tau_rms)^2)`, `tau_rms in {50, 200, 500, 1000} ns`).
+Sweeps: Rician `K in {0, 6, 12} dB`; body loss `{15, 20, 25} dB`; antenna `rho in {0, 0.5, 0.9}`; switched-diversity algorithm modeled as implemented (threshold + hysteresis + dwell).
+Quasi-static per frame (Doppler `~= 2.2 Hz` at 1 m/s); add 20 dB/s slow-fade cases per D4.
+
+*Statistics.*
+Direct counting to `10^-7` needs `>= 3e7` frames (~30 errors, 95% CI).
+Procedure: (a) count PER `10^-4–10^-5` anchors (`10^5–10^6` frames); (b) fit `log PER` vs SNR — slope = `-d_eff / 10` per dB — and the multiplicative constant; (c) extrapolate to `10^-7`; (d) confirm the tail by importance sampling (bias fades deep, weight back).
+Acceptance: extrapolated `PER <= 10^-7` at operating SNR with 95% upper bound, and anchor points within 2x of the fitted bound.
+
+*Decision tree.*
+10-pair R=3/4 passes -> keep.
+Else 8-pair R=2/3 (verify `d_eff` `5 -> 6` relief `>= 3 dB`).
+Else 30 m radius (`+4.44 dB` FSPL relief; preserves 26 ch -> `RQ-18` at `3.77 ch/MHz` on the `6.9 MHz` denominator).
+Else 8-pair R=3/4 secondary.
+Report all margins at both `19.15` and `13 dBm` EIRP.
+
+*Deliverables.*
+(1) `d_eff` vs `B_c` table; (2) measured required-SNR table replacing `B §11.2` rows; (3) measured implementation allowance replacing the `+2.0 dB` placeholder; (4) `a_d` extracted from the punctured trellis transfer function (enumerate paths to depth ~30); (5) DL NMSE vs venue channel (`SR-1`).
+
+== 9. Placeholder and uncertainty register
+
+[width="100%",cols="22%,20%,30%,28%",options="header",]
+|===
+|*Item* |*Value used* |*Uncertainty* |*Resolution*
+|`a_d` multiplicity |10 (both rates) |+-1 order -> +-2 dB at d=5 (`gamma proportional to a_d^(1/d)`) |Transfer-function extraction, §8
+|Implementation allowance |+2.0 dB |bracket `[0, +7] dB` (§4.3) |Emulation anchor fit, §8
+|Ideal interleaving |assumed |depth-128 may under-separate `d_free` bits -> `d_eff` lower |Actual interleaver in emulation
+|Equal-mean clusters |assumed |frequency-selective mean power worsens `C_d` |D2 channel sounding
+|Rician / spatial order |not credited |conservative |`K` and `rho_a` sweeps, §8
+|Frame multiplicity |`N_b * a_d` (bit-weighted as frame bound) |conservative by ~1–2 dB |Emulation
+|===
+
+Net: working numbers are conservative to within a few dB; the emulation is the arbiter.
+No claim in this note is production-ready until `M3-RF-1` closes.
+
+== 10. ECO impact and change control
+
+Edits for *ECO v6.3-rev1.2* (each requires the corresponding register entry per A §14):
+
+. *A RQ-7 / B §5.1 / §11.1 / D1 / RK-4:* "~3 dB coding gain" -> "~1.2 dB AWGN coding gain; ~3.3 dB faded-link relief via `d_eff` `5 -> 6` (D1/D2-gated, requires `PREREQ-1`)".
+. *B §11.2 required-SNR row:* replace flat `+22.0 / +12.5 dB` with the `d_eff`-conditional table (§4.2/§6.2), referencing this note; mark D1/D2-gated; note `22 dB` applies only under Rician LOS `K >= 6 dB`.
+. *B §11.2 RX/SNR rows:* EIRP convention fix (§6.1); margins per §6.2.
+. *B §10:* add `SR-1` (DL NMSE `<= -33 dB`).
+. *C §7 / B §8:* add `SR-2` (known-zero padding + pruning).
+. *B §5.2 / E M1-PHY-1 / M2-PHY-2:* `PREREQ-1` mapper fix + cross-frame rotation gate.
+. *B §5.2 / B §16–17 / E M1-PHY-1:* redefine 8-pair rotation completeness as frame-aligned (companion to `PREREQ-1`; required for addendum to pass).
+. *E M3-RF-1:* adopt §8 procedure and deliverables; D1 wording per `SR-3`.
+
+Freeze impact: none on M1; the signed M2 freeze tag proceeds with corrected paper claims and the new gates, alongside `GAP-3`/`GAP-9` closure.
+
+== 11. References
+
+* Yasuda et al., "High-rate punctured convolutional codes for soft decision Viterbi decoding," IEEE Trans. Commun., 1984 (`K=7` `d_free`/`a_d` tables).
+* Proakis, _Digital Communications_ (MRC Rayleigh PEP asymptote, `binom(2d-1,d)/(4*gamma)^d`).
+* ETSI EN 300 744 Annex A (Gaussian C/N anchors, `K=7` punctured rates).
+* `WMAS-RPT-M1-FULL-001-REV1` (frozen mapper/codec baseline).
+
+== Appendix A — Arithmetic audit
+
+[source]
+----
+10log10(4·3/4) = 4.77 dB;  10log10(4·2/3) = 4.26 dB
+C_d: d=3→10, d=4→35, d=5→126, d=6→462
+Es/N0_req(d) = (378·10·C_d·1e7)^(1/d):
+  d=3: (3.78e11)^(1/3)  = 7232  → 38.59 dB
+  d=4: (1.323e12)^(1/4) = 1072  → 30.30 dB
+  d=5: (4.7628e12)^(1/5)= 343.3 → 25.36 dB
+  d=6: (1.74636e13)^(1/6)=161.1 → 22.07 dB
+FSPL(650 MHz, 50 m) = 32.44 + 56.26 − 26.02 = 62.68 dB; 30 m → 58.24 dB (+4.44)
+DL RX = 19.15 − 62.7 − 15 + 1.5 = −57.05 dBm; noise −99.5 → 42.4 dB
+Padding: 10log10((2/3)/(378/640)) = 0.53 dB; UL 10log10(0.75/0.696) = 0.32 dB
+NMSE(27.4 dB, ≤1 dB loss): 1/436.5 − 1/549.5 = 4.7e-4 → −33.3 dB
+d_min bracket: +10log10(5) = +6.99 dB
+----
