@@ -79,10 +79,14 @@ def eco_chain_history() -> tuple[dict[str, str], set[float]]:
         norm = os.path.normpath(os.path.abspath(p))
         for ch in read_changes(t):
             last_touch[ch["param"]] = norm
-            if "new" in ch:
-                hist_vals.add(float(ch["new"]))
-            if "old" in ch:
-                hist_vals.add(float(ch["old"]))
+            for key in ("new", "old"):
+                val = ch.get(key)
+                if isinstance(val, (int, float)):
+                    hist_vals.add(float(val))
+                elif isinstance(val, list):
+                    for item in val:
+                        if isinstance(item, (int, float)):
+                            hist_vals.add(float(item))
     return last_touch, hist_vals
 
 
@@ -104,12 +108,13 @@ def cmd_eco(path: str, with_prose: bool) -> int:
             if is_latest and name in params:
                 print(f"FAIL  {name}: ECO removes parameter but params still defines it")
                 bad += 1
-            if "old" in ch:
+            if "old" in ch and isinstance(ch["old"], (int, float)):
                 allowed_old.add(float(ch["old"]))
             continue
         if not is_latest:
-            allowed_old.add(float(ch["new"]))
-            if "old" in ch:
+            if isinstance(ch.get("new"), (int, float)):
+                allowed_old.add(float(ch["new"]))
+            if isinstance(ch.get("old"), (int, float)):
                 allowed_old.add(float(ch["old"]))
             continue
         if name not in params:
@@ -117,10 +122,14 @@ def cmd_eco(path: str, with_prose: bool) -> int:
             bad += 1
             continue
         cur = params[name]["value"]
-        if float(cur) != float(ch["new"]):
+        if isinstance(cur, list) or isinstance(ch["new"], list):
+            if cur != ch["new"]:
+                print(f"FAIL  {name}: ECO says new={ch['new']} but params has {cur}")
+                bad += 1
+        elif float(cur) != float(ch["new"]):
             print(f"FAIL  {name}: ECO says new={ch['new']} but params has {cur}")
             bad += 1
-        if "old" in ch:
+        if "old" in ch and isinstance(ch["old"], (int, float)):
             allowed_old.add(float(ch["old"]))
     prose_pool: set[float] = set()
     if with_prose:

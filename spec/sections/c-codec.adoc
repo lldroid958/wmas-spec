@@ -1,6 +1,6 @@
-= v6.3-REV1-C — Codec Specification
+= v6.3-REV1.4-C — Codec Specification
 
-Document: v6.3-REV1-C Codec Specification (updated from v6.2.2-C by ECO v6.3-rev1) | Status: Freeze candidate for Milestone M2 FPGA RTL (GAP-7 closed; GAP-3 dither PRNG/seed and GAP-9 ADPCM dither amplitude pending before signed freeze tag); D5 threshold logic closed (subjective listening deferred to M2/M3) | Parent: WMAS-SPEC-v6.3-REV1 | Supersedes: v6.2.2-C, v6.2.1-C
+Document: v6.3-REV1.4-C Codec Specification (updated from v6.2.2-C by ECO v6.3-rev1 and ECO v6.3-rev1.4) | Status: Freeze candidate for Milestone M2 FPGA RTL (GAP-7, C1–C4 closed; GAP-3 dither PRNG/seed and GAP-9 ADPCM dither amplitude pending before signed freeze tag); D5 threshold logic closed (subjective listening deferred to M2/M3) | Parent: WMAS-SPEC-v6.3-REV1 | Supersedes: v6.2.2-C, v6.2.1-C
 
 == 1–4. Signal flow, Joint M/S transform, and L=48 NPR CMFB
 
@@ -39,25 +39,25 @@ Bands 1, 2, and 3 use 2nd-order backward-adaptive ADPCM with decoder-identical s
 
 * Prediction: s_tilde_b[n] = a_\{1,b} * s_hat_b[n-1] + a_\{2,b} * s_hat_b[n-2]
 * Residual & Dither (`GAP-9`): r_b[n] = x_b[n] - s_tilde_b[n]; r'_b[n] = r_b[n] + d_1 - d_2 (note: `m1_codec_sim.py` applies half-LSB `±0.5 * Delta_b[n]` TPDF dither rather than full-LSB `±1.0 * Delta_b[n]`; human decision required prior to M2 freeze).
-* Quantize & Reconstruct: q_b[n] = clamp(round(r'_b[n] / Delta_b[n]), -2^\{B_b-1}, 2^\{B_b-1}-1); r_hat_b[n] = q_b[n] * Delta_b[n]
-* Leak-Free State Update (alpha = 1): s_hat_b[n] = s_tilde_b[n] + r_hat_b[n] (no 31/32 leak factor).
-* Step-Size Adaptation & Bound (`GAP-7` closed): Delta_b[n+1] = clamp(Delta_b[n] * M_b(q_b[n]), {p_adpcm_delta_min}, Delta_max), with Delta_min = {p_adpcm_delta_min} LSB and Delta_max = 2^\{24 - B_b + 1} LSB (so Delta_max * 2^\{B_b - 1} = 2^\{24} full-scale across bands: e.g., B=10 -> Delta_max = 2^15 = 32,768; B=6 -> 2^19 = 524,288; B=3 -> 2^22 = 4,194,304).
-* Jayant Step-Size Multipliers `M_b(q)` (`GAP-7` closed):
-** For B_b = 1 (indexed by |q| in \{0, 1}): `[{p_adpcm_jayant_b1}]`.
-** For B_b = 2 (indexed by |q| in \{0, 1, 2}): `[{p_adpcm_jayant_b2}]`.
-** For B_b = 3 (indexed by |q| in \{0..3}): `[{p_adpcm_jayant_b3}]`.
-** For B_b = 4 (indexed by |q| in \{0..7}): `[{p_adpcm_jayant_b4}]`.
+* Quantize & Reconstruct (`C2` mid-rise 1-bit fix): For `B_b >= 2`, `q_b[n] = clamp(round(r'_b[n] / Delta_b[n]), -2^\{B_b-1}, 2^\{B_b-1}-1)` and `r_hat_b[n] = q_b[n] * Delta_b[n]`. For `B_b = 1` (Mode 1 Side Band 2), the encoder SHALL use symmetric 1-bit mid-rise quantization `q_1[n] in \{-1, +1}` (`+1` if `r'_1[n] >= 0`, `-1` otherwise) with `r_hat_1[n] = 0.5 * q_1[n] * Delta_1[n]` (`±0.5 * Delta_1[n]`) so both positive and negative residuals are coded symmetrically.
+* Leak-Free State Update (alpha = 1): s_hat_b[n] = s_tilde_b[n] + r_hat_b[n] (no 31/32 leak factor; bounded drift via synchronized periodic reset per §5.3).
+* Step-Size Adaptation & Bound (`GAP-7` / `C1` closed): Delta_b[n+1] = clamp(Delta_b[n] * M_b(q_b[n]), {p_adpcm_delta_min}, Delta_max), with Delta_min = {p_adpcm_delta_min} LSB and Delta_max = 2^\{24 - B_b + 1} LSB (so Delta_max * 2^\{B_b - 1} = 2^\{24} full-scale across bands: e.g., B=10 -> Delta_max = 2^15 = 32,768; B=6 -> 2^19 = 524,288; B=3 -> 2^22 = 4,194,304).
+* Jayant Step-Size Multipliers `M_b(q)` (`GAP-7` / `C1` / `C2` closed; full `|q| in \{0..2^(B-1)}` coverage):
+** For B_b = 1 (`q in \{-1, +1}`, consecutive-sign agreement rule): `[{p_adpcm_jayant_b1}]` (`0.90` on sign change, `1.10` on repeated sign).
+** For B_b = 2 (indexed by |q| in \{0..2}): `[{p_adpcm_jayant_b2}]`.
+** For B_b = 3 (indexed by |q| in \{0..4}, covering q = -4): `[{p_adpcm_jayant_b3}]`.
+** For B_b = 4 (indexed by |q| in \{0..8}, covering q = -8): `[{p_adpcm_jayant_b4}]`.
 ** For B_b > 4, let `ell = min(63, floor(log2(|q| + 1)))`: `ell = 0 -> 0.95`, `ell = 1 -> 0.98`, `ell in 2..3 -> 1.02`, `ell in 4..7 -> 1.05`, `ell in 8..15 -> 1.10`, `ell in 16..63 -> 1.15`.
 * Decoder-Identical Sign-Sign LMS Update: a_\{1,b} <- a_\{1,b} + (1/{p_adpcm_lms_a1_step_denom})*sign(q_b[n])*sign(s_hat_b[n-1]); a_\{2,b} <- a_\{2,b} + (1/{p_adpcm_lms_a2_step_denom})*sign(q_b[n])*sign(s_hat_b[n-2]) (using reconstructed q_b[n] rather than encoder-only r_b[n] so encoder and decoder predictors stay locked).
 * Stability-Triangle Clamping: After LMS update, clamp a_\{2,b} in [-{p_adpcm_a2_max}, +{p_adpcm_a2_max}] and a_\{1,b} in [-(1 - a_\{2,b} - {p_adpcm_a1_margin}), +(1 - a_\{2,b} - {p_adpcm_a1_margin})].
 
 === 5.3 Relock and resync transient specification
 
-Band 0 is stateless per frame (0-sample resync transient). For Bands 1–3, zero-on-relock zeroes the predictor coefficients (a_\{1,b} = 0, a_\{2,b} = 0), clears state history s_hat_b[-1] = s_hat_b[-2] = 0, and re-anchors step size Delta_b before running the normal update; partial prediction gain is restored within ~{p_adpcm_relock_partial_ms} ms ({p_adpcm_relock_partial_samples} samples at {p_adpcm_subband_rate_khz} kHz), with full coefficient convergence within ~{p_adpcm_relock_full_ms} ms ({p_adpcm_relock_full_samples} subband samples). The 5 ms figure is the audible resync transient (reduced prediction gain masked by PLC crossfade); the 43 ms figure is full coefficient convergence. Both are within Band 1–3 tolerances because the affected bands carry high-frequency content where transient prediction-gain reduction is inaudible.
+Band 0 is stateless per frame (0-sample resync transient). For Bands 1–3, zero-on-relock zeroes the predictor coefficients (a_\{1,b} = 0, a_\{2,b} = 0), clears state history s_hat_b[-1] = s_hat_b[-2] = 0, and re-anchors step size Delta_b before running the normal update; partial prediction gain is restored within ~{p_adpcm_relock_partial_ms} ms ({p_adpcm_relock_partial_samples} samples at {p_adpcm_subband_rate_khz} kHz), with full coefficient convergence within ~{p_adpcm_relock_full_ms} ms ({p_adpcm_relock_full_samples} subband samples). Because IEM beltpacks are receive-only and `alpha = 1` prevents spontaneous predictor re-convergence after any dropped frame (`C3`), BOTH the base encoder and every beltpack decoder SHALL execute a synchronized periodic reset of Bands 1–3 (`a_\{1,b} = a_\{2,b} = 0`, `s_hat_b[-1] = s_hat_b[-2] = 0`, `Delta_b` anchored) whenever `(frame_idx mod {p_adpcm_sync_reset_frames}) == 0` (every {p_adpcm_sync_reset_ms} ms from the DL frame counter), bounding RX-only mismatch without a back-channel. The 5 ms figure is the audible resync transient (reduced prediction gain masked by PLC crossfade); the 43 ms figure is full coefficient convergence. Both are within Band 1–3 tolerances because the affected bands carry high-frequency content where transient prediction-gain reduction is inaudible.
 
 == 6. Bit allocation (16 modes — reconciled for 8-bit BFP exponents)
 
-Every DL mode allocates 53 bits per stereo sample-pair across Bands 0–3 (318 sample bits/frame) plus two 4-bit unsigned Band 0 BFP exponents (8 bits/frame) = 326 audio bits/pair/frame (paired with 30-bit header + 16-bit per-band CRC + 6 tail = 52 overhead bits -> 378 total bits/pair/frame):
+Every DL mode allocates 53 bits per stereo sample-pair across Bands 0–3 (318 sample bits/frame) plus two 4-bit unsigned Band 0 BFP exponents (8 bits/frame) = {p_dl_audio_bits_total} audio bits/pair/frame (paired with 30-bit header + {p_dl_per_band_crc_total}-bit per-band CRC [{p_band0_crc_bits}-bit Band 0 + 3x4-bit Bands 1–3] + {p_tail_bits} tail = {p_dl_overhead_bits_total} overhead bits -> {p_dl_required_bits_total} total bits/pair/frame):
 
 [width="99%",cols="20%,16%,16%,16%,16%,16%",options="header",]
 |===
@@ -73,7 +73,7 @@ Uplink Mono Allocation: Fixed (14, 7, 3, 0) = 24 bits/sample (144 audio bits/fra
 
 == 7. Packetization and per-band CRC (exact bit-budget reconciliation)
 
-=== 7.1 Downlink stereo-pair block (378 bits required / 384 bits at 10-pair R=3/4 / 426 bits at 8-pair R=2/3)
+=== 7.1 Downlink stereo-pair block ({p_dl_required_bits_total} bits required / {p_dl_info_bits_10pair_r34} bits at 10-pair R=3/4 / {p_dl_info_bits_8pair_r23} bits at 8-pair R=2/3)
 
 [width="100%",cols="34%,33%,33%",options="header",]
 |===
@@ -84,13 +84,13 @@ Uplink Mono Allocation: Fixed (14, 7, 3, 0) = 24 bits/sample (144 audio bits/fra
 |Band 1 Side ADPCM (6 x 6) |36 |6 samples x 6 bits leak-free ADPCM
 |Band 2 Mid ADPCM (3 x 6) |18 |6 samples x 3 bits leak-free ADPCM
 |Band 2 Side ADPCM (2 x 6) |12 |6 samples x 2 bits leak-free ADPCM
-|Audio Subtotal |326 |Sum of Bands 0–2 (318 sample bits + 8 BFP exponent bits; Band 3 = 0 b in Mode 0)
+|Audio Subtotal |{p_dl_audio_bits_total} |Sum of Bands 0–2 (318 sample bits + 8 BFP exponent bits; Band 3 = 0 b in Mode 0)
 |Header (Mode + Anchor + CRC-12) |30 |4-bit Mode ID + 14-bit Bands 1–3 log-Delta anchor + 12-bit Header CRC
-|Per-Band CRC (4 x 4 bits) |16 |Four independent 4-bit CRCs covering Band 0, Band 1, Band 2, and Band 3
-|Convolutional Tail Bits |6 |K=7 encoder termination tail (30 hdr + 16 CRC + 6 tail = 52 overhead bits)
-|Total Required per Pair/Frame |378 |326 audio + 30 header + 16 per-band CRC + 6 tail
-|Available at 10-Pair 16-QAM R=3/4 |384 |128 SC x 4 bits x 3/4 -> +6 spare bits/pair/frame
-|Available at 8-Pair 16-QAM R=2/3 |426 |160 SC x 4 bits x 2/3 -> +48 spare bits/pair/frame (preferred D1 fallback; known zeros per `SR-2`, +{p_dl_pad_credit_8pair_db} dB Viterbi pruning credit)
+|Per-Band CRC (Band 0 CRC-{p_band0_crc_bits} + 3 x 4 bits) |{p_dl_per_band_crc_total} |{p_band0_crc_bits}-bit CRC covering Band 0 (1/1024 escape; C4 fix using the 6 prior spare bits) plus three 4-bit CRCs covering Bands 1–3
+|Convolutional Tail Bits |{p_tail_bits} |K=7 encoder termination tail (30 hdr + {p_dl_per_band_crc_total} CRC + {p_tail_bits} tail = {p_dl_overhead_bits_total} overhead bits)
+|Total Required per Pair/Frame |{p_dl_required_bits_total} |{p_dl_audio_bits_total} audio + 30 header + {p_dl_per_band_crc_total} per-band CRC + {p_tail_bits} tail
+|Available at 10-Pair 16-QAM R=3/4 |{p_dl_info_bits_10pair_r34} |128 SC x 4 bits x 3/4 -> {p_dl_spare_10pair_r34} spare bits/pair/frame (all 6 bits assigned to Band 0 CRC-{p_band0_crc_bits})
+|Available at 8-Pair 16-QAM R=2/3 |{p_dl_info_bits_8pair_r23} |160 SC x 4 bits x 2/3 -> {plus}{p_dl_spare_8pair_r23} spare bits/pair/frame (preferred D1 fallback; known zeros per `SR-2`, {plus}{p_dl_pad_credit_8pair_db} dB Viterbi pruning credit)
 |===
 
 === 7.2 Uplink mono block (174 bits required / 187 bits available at R=3/4)
@@ -108,4 +108,4 @@ Uplink Mono Allocation: Fixed (14, 7, 3, 0) = 24 bits/sample (144 audio bits/fra
 
 == 8–12. Normal decode, partial decode, PLC, LBRR, and safety limiter
 
-Normal decode checks Header CRC-12 and the four 4-bit Per-Band CRCs; Band 0 decodes via inverse BFP scaling with zero inter-frame state, while Bands 1–3 decode with stability-triangle-clamped ADPCM. Per-band partial decode evaluates Band 0 strictly by its 4-bit CRC and header CRC (no soft-LLR trust metric; concealed via 1.0–1.5 ms micro-fade PLC on failure) and gates Bands 1–3 on Band 0 CRC pass plus soft-LLR quality thresholds `q_1 >= {p_d5_q1_threshold}` (Band 1), `q_2 >= {p_d5_q2_threshold}` (Band 2), and `q_3 >= {p_d5_q3_threshold}` (Band 3), muting any failing upper band for that frame. Tiered PLC covers lost Band 0 frames (1–2 frames extrapolate; 3–10 fade; >10 silence), while relock resumes Band 0 immediately on frame N+1 and zeroes Bands 1–3 coefficients (~{p_adpcm_relock_partial_ms} ms partial restoration / ~{p_adpcm_relock_full_ms} ms full convergence). Decision D3 remains Option A (no LBRR; 6 spare bits insufficient). The IEM output includes a 0-sample-latency clipless limiter at -6 dBFS.
+Normal decode checks Header CRC-12, Band 0 CRC-{p_band0_crc_bits}, and the three 4-bit CRCs for Bands 1–3; Band 0 decodes via inverse BFP scaling with zero inter-frame state, while Bands 1–3 decode with stability-triangle-clamped ADPCM synchronized every {p_adpcm_sync_reset_frames} frames ({p_adpcm_sync_reset_ms} ms). Per-band partial decode evaluates Band 0 strictly by its {p_band0_crc_bits}-bit CRC and header CRC (no soft-LLR trust metric; concealed via 1.0–1.5 ms micro-fade PLC on failure) and gates Bands 1–3 on Band 0 CRC pass plus soft-LLR quality thresholds `q_1 >= {p_d5_q1_threshold}` (Band 1), `q_2 >= {p_d5_q2_threshold}` (Band 2), and `q_3 >= {p_d5_q3_threshold}` (Band 3), muting any failing upper band for that frame. Tiered PLC covers lost Band 0 frames (1–2 frames extrapolate; 3–10 fade; >10 silence), while relock resumes Band 0 immediately on frame N+1 and zeroes Bands 1–3 coefficients (~{p_adpcm_relock_partial_ms} ms partial restoration / ~{p_adpcm_relock_full_ms} ms full convergence, re-aligned with encoder on the next {p_adpcm_sync_reset_ms} ms reset boundary). Decision D3 remains Option A (no LBRR; 0 spare bits at 10-pair `R=3/4` after Band 0 CRC-{p_band0_crc_bits}). For hearing safety (`C4`), the IEM output SHALL pair the -6 dBFS feedback limiter with an immediate sample-by-sample hard clipper to prevent zero-lookahead transient overshoot, and system commissioning SHALL calibrate the hard-clip ceiling against the beltpack headphone/IEM transducer SPL sensitivity.

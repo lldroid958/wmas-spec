@@ -45,18 +45,18 @@ checks:
   - {id: BIT-01, expr: "sum(mode0_mid_bits) + sum(mode0_side_bits)", expect: 53}
   - {id: BIT-02, expr: "53 * samples_per_frame + 2 * bfp_exp_bits", expect: 326, ref: dl_audio_bits_total}
   - {id: BIT-03, expr: "hdr_mode_bits + hdr_anchor_bits + hdr_crc_bits", expect: 30}
-  - {id: BIT-04, expr: "n_bands * band_crc_bits", expect: 16}
-  - {id: BIT-05, expr: "30 + 16 + tail_bits", expect: 52}
-  - {id: BIT-06, expr: "dl_audio_bits_total + 52", expect: 378, ref: dl_required_bits_total}
+  - {id: BIT-04, expr: "band0_crc_bits + (n_bands - 1) * band_crc_bits", expect: 22, ref: dl_per_band_crc_total}
+  - {id: BIT-05, expr: "30 + dl_per_band_crc_total + tail_bits", expect: 58, ref: dl_overhead_bits_total}
+  - {id: BIT-06, expr: "dl_audio_bits_total + dl_overhead_bits_total", expect: 384, ref: dl_required_bits_total}
   - {id: BIT-07, expr: "n_sym_dl_data * clusters_per_pair_10 * cluster_size_dl", expect: 128}
   - {id: BIT-08, expr: "floor(128 * bits_per_sym_16qam * rate_r34)", expect: 384, ref: dl_info_bits_10pair_r34}
-  - {id: BIT-09, expr: "dl_info_bits_10pair_r34 - dl_required_bits_total", expect: 6, ref: dl_spare_10pair_r34}
+  - {id: BIT-09, expr: "dl_info_bits_10pair_r34 - dl_required_bits_total", expect: 0, ref: dl_spare_10pair_r34}
   - {id: BIT-10, expr: "n_sym_dl_data * clusters_per_pair_8 * cluster_size_dl", expect: 160}
   - {id: BIT-11, expr: "floor(160 * bits_per_sym_16qam * rate_r23)", expect: 426, ref: dl_info_bits_8pair_r23}
-  - {id: BIT-12, expr: "dl_info_bits_8pair_r23 - dl_required_bits_total", expect: 48, ref: dl_spare_8pair_r23}
+  - {id: BIT-12, expr: "dl_info_bits_8pair_r23 - dl_required_bits_total", expect: 42, ref: dl_spare_8pair_r23}
   - {id: BIT-13, expr: "floor(160 * bits_per_sym_16qam * rate_r34)", expect: 480, ref: dl_info_bits_8pair_r34}
-  - {id: BIT-14, expr: "dl_info_bits_8pair_r34 - dl_required_bits_total", expect: 102, ref: dl_spare_8pair_r34}
-  - {id: BIT-15, expr: "floor(128 * bits_per_sym_16qam * rate_r23) - dl_required_bits_total", expect: -37, ref: dl_shortfall_10pair_r23}
+  - {id: BIT-14, expr: "dl_info_bits_8pair_r34 - dl_required_bits_total", expect: 96, ref: dl_spare_8pair_r34}
+  - {id: BIT-15, expr: "floor(128 * bits_per_sym_16qam * rate_r23) - dl_required_bits_total", expect: -43, ref: dl_shortfall_10pair_r23}
   # ---- UL payload ---------------------------------------------------------
   - {id: BIT-20, expr: "sum(ul_bits_per_sample) * samples_per_frame", expect: 144, ref: ul_audio_bits_total}
   - {id: BIT-21, expr: "ul_exp_anchor_bits + ul_crc_bits + ul_audio_bits_total + tail_bits", expect: 174, ref: ul_required_bits_total}
@@ -80,9 +80,10 @@ checks:
   - {id: ADPCM-02, expr: "adpcm_relock_full_samples / adpcm_subband_rate_khz", expect: 43, ref: adpcm_relock_full_ms}
   - {id: ADPCM-03, expr: "adpcm_jayant_b1[0] < 1.0 and adpcm_jayant_b1[1] > 1.0", expect: true}
   - {id: ADPCM-04, expr: "adpcm_jayant_b2[0] < 1.0 and adpcm_jayant_b2[1] == 1.0 and adpcm_jayant_b2[2] > 1.0", expect: true}
-  - {id: ADPCM-05, expr: "adpcm_jayant_b3[0] < 1.0 and adpcm_jayant_b3[3] > 1.0", expect: true}
-  - {id: ADPCM-06, expr: "adpcm_jayant_b4[0] < 1.0 and adpcm_jayant_b4[7] > 1.0", expect: true}
+  - {id: ADPCM-05, expr: "adpcm_jayant_b3[0] < 1.0 and adpcm_jayant_b3[4] > 1.0", expect: true}
+  - {id: ADPCM-06, expr: "adpcm_jayant_b4[0] < 1.0 and adpcm_jayant_b4[8] > 1.0", expect: true}
   - {id: ADPCM-07, expr: "adpcm_delta_min >= 1.0", expect: true}
+  - {id: ADPCM-08, expr: "adpcm_sync_reset_frames / (frames_per_s / 1000) == adpcm_sync_reset_ms", expect: true}
   # ---- Latency ------------------------------------------------------------
   - {id: LAT-01, expr: "stage_dante_in_spec + stage_framing_spec + stage_decode_spec + stage_elastic_spec + stage_out_iem_spec", expect: 2.82, tol: 5e-4, ref: total_iem_spec}
   - {id: LAT-02, expr: "stage_dante_in_fast + stage_framing_fast + stage_decode_fast + stage_elastic_fast + stage_out_iem_fast", expect: 2.16, tol: 5e-4, ref: total_iem_fast}

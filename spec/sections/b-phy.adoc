@@ -79,9 +79,9 @@ Because UL data symbols (10–14) carry no embedded pilot subcarriers, Symbol 9 
 |Non-pilot SC |170 (indexed D[0..169] in ascending bin order) |184 - 14
 |Control SC |10, at D[8 + 17k] for k = 0..9 |QPSK R=1/2 -> 80 info bits/frame (24-bit epoch + 16-bit CRC + 34 reserved + 6 tail)
 |Data SC |160 |170 - 10; partitioned into 40 contiguous clusters of 4 SC
-|10-Pair R=3/4 Mode (Baseline) |4 clusters/pair/sym = 128 SC/pair/frame -> 512 coded b -> 384 info b |378 required (326 audio + 52 overhead) + 6 spare bits/pair/frame (R=2/3 at 10 pairs gives 341 b = -37 short, infeasible)
-|8-Pair R=2/3 Mode (Preferred D1 Fallback) |5 clusters/pair/sym = 160 SC/pair/frame -> 640 coded b -> 426 info b |378 required + 48 spare bits/pair/frame (~{p_dl_awgn_coding_gain_r23_db} dB AWGN coding gain; ~{p_dl_faded_relief_deff56_db} dB faded-link relief via d_eff 5->6, D1/D2-gated, requires PREREQ-1)
-|8-Pair R=3/4 Mode (Secondary Fallback) |5 clusters/pair/sym = 160 SC/pair/frame -> 640 coded b -> 480 info b |378 required + 102 spare bits/pair/frame (same R=3/4 FEC; lower coding gain than R=2/3)
+|10-Pair R=3/4 Mode (Baseline) |4 clusters/pair/sym = 128 SC/pair/frame -> 512 coded b -> {p_dl_info_bits_10pair_r34} info b |{p_dl_required_bits_total} required ({p_dl_audio_bits_total} audio + {p_dl_overhead_bits_total} overhead w/ Band 0 CRC-{p_band0_crc_bits}) + {p_dl_spare_10pair_r34} spare (R=2/3 at 10 pairs gives 341 b = {p_dl_shortfall_10pair_r23} short in 8+5 TDD)
+|8-Pair R=2/3 Mode (Preferred D1 Fallback) |5 clusters/pair/sym = 160 SC/pair/frame -> 640 coded b -> {p_dl_info_bits_8pair_r23} info b |{p_dl_required_bits_total} required + {p_dl_spare_8pair_r23} spare bits/pair/frame (~{p_dl_awgn_coding_gain_r23_db} dB AWGN coding gain; ~{p_dl_faded_relief_deff56_db} dB faded-link relief via d_eff 5->6, D1/D2-gated, requires PREREQ-1)
+|8-Pair R=3/4 Mode (Secondary Fallback) |5 clusters/pair/sym = 160 SC/pair/frame -> 640 coded b -> {p_dl_info_bits_8pair_r34} info b |{p_dl_required_bits_total} required + {p_dl_spare_8pair_r34} spare bits/pair/frame (same R=3/4 FEC; lower coding gain than R=2/3)
 |===
 
 === 5.2 Bijective cluster placement algorithm (deterministic, collision-free)
@@ -151,8 +151,9 @@ Properties: Bijective; advancing q -> q + 1 steps by {p_ul_slots_per_mic} slots 
 
 == 8. Downlink modulation, control SCs, and FEC
 
-Data SCs: 16-QAM Gray-coded, K=7 convolutional code ([171, 133]_8) punctured to R=3/4 in 10-pair mode (128 SC/pair -> 512 coded b -> 384 info b; 378 used, 6 spare) or R=2/3 in 8-pair fallback mode (160 SC/pair -> 640 coded b -> 426 info b; 378 used, 48 spare). Depth-128 per-pair interleaver and soft-input erasure-aware Viterbi (3-bit LLR scaled by |H_k|^2).
-Per `SR-2`, spare info bits SHALL be known zeros and the Viterbi decoder SHALL prune paths inconsistent with known-zero padding (+{p_dl_pad_credit_8pair_db} dB credit in 8-pair R=2/3).
+Data SCs: 16-QAM Gray-coded, K=7 convolutional code ([171, 133]_8) punctured to R=3/4 in 10-pair mode (128 SC/pair -> 512 coded b -> {p_dl_info_bits_10pair_r34} info b; {p_dl_required_bits_total} used incl. Band 0 CRC-{p_band0_crc_bits}, {p_dl_spare_10pair_r34} spare) or R=2/3 in 8-pair fallback mode (160 SC/pair -> 640 coded b -> {p_dl_info_bits_8pair_r23} info b; {p_dl_required_bits_total} used, {plus}{p_dl_spare_8pair_r23} spare). Depth-128 per-pair interleaver and soft-input erasure-aware Viterbi (3-bit LLR scaled by |H_k|^2).
+Per `SR-2`, spare info bits SHALL be known zeros and the Viterbi decoder SHALL prune paths inconsistent with known-zero padding ({plus}{p_dl_pad_credit_8pair_db} dB credit in 8-pair R=2/3).
+Pre-freeze architecture trade options (`ECO v6.3-rev1.4`): (1) short LDPC or CRC-aided Polar (~1.5–2 dB gain within the 35 µs decode budget) or tail-biting K=7 CC (recovers 6 tail bits); (2) base 2x2 TX diversity (CDD/SFBC) to raise d_eff directly (supported by ZC-{p_zc_len} + staggered-pilot DFT smoothing); and (3) TDD rebalance ({p_tdd_rebalance_dl_data_syms} DL + {p_tdd_rebalance_ul_data_syms} UL symbols with UL 16-QAM R=2/3) to give all 10 pairs R=2/3 at {p_tdd_rebalance_iem_lat_spec_ms} ms spec latency.
 
 Control SCs (10/symbol at D[8 + 17k] = 80/frame): Broadcast QPSK Gray-coded, K=7 R=1/2 convolutional code -> 80 info bits/frame carrying 24-bit epoch/activation header + 16-bit CRC + 34 reserved bits + 6 convolutional tail bits.
 
@@ -174,11 +175,11 @@ UL: Symbol 9 comb-6 LS per mic across 2 RX antennas + linear/DFT interpolation +
 
 [width="99%",cols="20%,16%,16%,16%,16%,16%",options="header",]
 |===
-|*Configuration* |*SC / Pair* |*Coded Bits* |*Info Bits* |*Spare vs. 378 b* |*Feasibility / Role*
-|10 pairs, 16-QAM R=3/4 |128 |512 |384 |+6 bits |Baseline mode (326 audio + 52 overhead = 378 b)
-|10 pairs, 16-QAM R=2/3 |128 |512 |341 |-37 bits |Infeasible (-37 bits short)
-|8 pairs, 16-QAM R=2/3 |160 |640 |426 |+48 bits |Preferred D1 fallback (~{p_dl_awgn_coding_gain_r23_db} dB AWGN coding gain; ~{p_dl_faded_relief_deff56_db} dB faded-link relief via d_eff 5->6, D1/D2-gated, requires PREREQ-1)
-|8 pairs, 16-QAM R=3/4 |160 |640 |480 |+102 bits |Secondary fallback (same R=3/4 FEC)
+|*Configuration* |*SC / Pair* |*Coded Bits* |*Info Bits* |*Spare vs. {p_dl_required_bits_total} b* |*Feasibility / Role*
+|10 pairs, 16-QAM R=3/4 |128 |512 |{p_dl_info_bits_10pair_r34} |{p_dl_spare_10pair_r34} bits |Baseline mode ({p_dl_audio_bits_total} audio + {p_dl_overhead_bits_total} overhead w/ Band 0 CRC-{p_band0_crc_bits} = {p_dl_required_bits_total} b)
+|10 pairs, 16-QAM R=2/3 (8+5 TDD) |128 |512 |341 |{p_dl_shortfall_10pair_r23} bits |Infeasible in 8+5 TDD ({p_dl_shortfall_10pair_r23} bits short; feasible via {p_tdd_rebalance_dl_data_syms}+{p_tdd_rebalance_ul_data_syms} TDD rebalance trade)
+|8 pairs, 16-QAM R=2/3 |160 |640 |{p_dl_info_bits_8pair_r23} |{plus}{p_dl_spare_8pair_r23} bits |Preferred D1 fallback (~{p_dl_awgn_coding_gain_r23_db} dB AWGN coding gain; ~{p_dl_faded_relief_deff56_db} dB faded-link relief via d_eff 5->6, D1/D2-gated, requires PREREQ-1)
+|8 pairs, 16-QAM R=3/4 |160 |640 |{p_dl_info_bits_8pair_r34} |{plus}{p_dl_spare_8pair_r34} bits |Secondary fallback (same R=3/4 FEC)
 |UL Mic (125 SC, QPSK R=3/4) |125 / mic |250 |187 |+13 vs. 174 b |Baseline UL mode (R=2/3 gives 166 b = -8 short)
 |===
 
@@ -210,7 +211,7 @@ When body shadow attenuates the direct LOS path by {p_dl_body_loss_db} dB while 
 
 == 12–15. Power control, timing advance, rotation, and coexistence
 
-UL closed-loop power control (1 dB step, 30 dB range, -55 dBm target, slew >= 20 dB/s per D4) and timing advance (1-sample = 104 ns resolution, 2*t_prop advance in FPGA TX buffer) operate per v6.2.2-B/D.
+UL closed-loop power control (1 dB step, 30 dB range, -55 dBm target, slew >= 20 dB/s per D4) and timing advance (1-sample = 104 ns resolution, 2*t_prop advance in FPGA TX buffer) operate per v6.2.2-B/D; AD9361 dual-synth TDD mode at the mains-powered base is registered as an M2/M3 trade option to avoid RX/TX VCO relock delay.
 Coexistence gating (`mesh_tx_enable` derived from `tdd_phase[3:0]`) SHALL restrict 2.4 GHz TX strictly to UHF-idle intervals by blanking during each device's UHF RX window with `{p_coex_setup_samples}`-sample (`{p_coex_setup_ns}` ns) setup margin:
 beltpack DL symbols `{p_coex_beltpack_rx_sym_start}`–`{p_coex_beltpack_rx_sym_end}` (samples `{p_dl_sync_start_sample}`–`{p_dl_data_end_sample}`);
 mic DL Sync symbol `{p_coex_mic_rx_sym_start}` only (samples `{p_dl_sync_start_sample}`–`{p_dl_sync_end_sample}`) in D7 baseline mesh-preloaded mode (or DL symbols `{p_coex_mic_ext_rx_sym_start}`–`{p_coex_mic_ext_rx_sym_end}` if D7 selects extended RX);

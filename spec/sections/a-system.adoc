@@ -1,6 +1,6 @@
 = v6.3-REV1-A — System Specification
 
-Document: v6.3-REV1.4-A System Specification (updated from v6.2.2-A by ECO v6.3-rev1; RQ-18 denominator clarified by ECO v6.3-rev1.1; D1 SNR/link budget and PREREQ-1/SR-1..3 updated by ECO v6.3-rev1.2; coexistence gating, D7, RK-13, and D1 cap-aware fallback updated by ECO v6.3-rev1.3; IMDA TS SRD sub-band 27d compliance, full-band ZC-184 DL Sync, staggered pilots, DFT CP smoothing, and EVM/NMSE SINR ceiling updated by ECO v6.3-rev1.4) | Status: Freeze candidate for Milestone M2 FPGA RTL, measurement-gated (see §11, §13) | Supersedes: v6.2.2-A, v6.2.1-A | Companion documents: v6.3-REV1.4-B (PHY), v6.3-REV1-C (Codec), v6.3-REV1.4-D (Control Plane), v6.3-REV1.4-E (Verification Plan)
+Document: v6.3-REV1.4-A System Specification (updated from v6.2.2-A by ECO v6.3-rev1; RQ-18 denominator clarified by ECO v6.3-rev1.1; D1 SNR/link budget and PREREQ-1/SR-1..3 updated by ECO v6.3-rev1.2; coexistence gating, D7, RK-13, and D1 cap-aware fallback updated by ECO v6.3-rev1.3; IMDA TS SRD sub-band 27d compliance, full-band ZC-184 DL Sync, staggered pilots, DFT CP smoothing, EVM/NMSE SINR ceiling, ADPCM C1–C3, Band 0 CRC-10/limiter C4, show-hour outage C6, clock/dual-synth & pre-freeze architecture trades updated by ECO v6.3-rev1.4) | Status: Freeze candidate for Milestone M2 FPGA RTL, measurement-gated (see §11, §13) | Supersedes: v6.2.2-A, v6.2.1-A | Companion documents: v6.3-REV1.4-B (PHY), v6.3-REV1.4-C (Codec), v6.3-REV1.4-D (Control Plane), v6.3-REV1.4-E (Verification Plan)
 
 == 1. Purpose and scope
 
@@ -72,11 +72,11 @@ ____
 |RQ-2 |Mono handheld mic channels, uplink |6 |Committed
 |RQ-3 |Sample rate |48.000 kHz, 24-bit PCM in |Committed
 |RQ-4 |Occupied bandwidth |8.0 MHz TV channel, 6.90 MHz active |Committed
-|RQ-5 |Downlink payload |378 bits/pair/frame (326 audio incl. 8-bit unsigned BFP exp [4b Mid + 4b Side] + 30 header + 16 per-band CRC + 6 tail). 6 spare bits at 10-pair R=3/4 (384 info bits); +48 spare at 8-pair R=2/3 (426 info bits). |Committed (v6.2.2-C)
+|RQ-5 |Downlink payload |{p_dl_required_bits_total} bits/pair/frame ({p_dl_audio_bits_total} audio incl. 8-bit unsigned BFP exp [4b Mid + 4b Side] + 30 header + {p_dl_per_band_crc_total} per-band CRC [{p_band0_crc_bits}-bit Band 0 CRC + 3x4b Bands 1–3] + {p_tail_bits} tail). {p_dl_spare_10pair_r34} spare bits at 10-pair R=3/4 ({p_dl_info_bits_10pair_r34} info bits); {plus}{p_dl_spare_8pair_r23} spare at 8-pair R=2/3 ({p_dl_info_bits_8pair_r23} info bits). |Committed (v6.3-REV1.4-C)
 |RQ-6 |Uplink payload |168 bits/mic/frame (144 audio + 24 header) + 6 tail = 174 bits (13 spare at R=3/4) |Committed (v6.2.2-C)
-|RQ-7 |Downlink FEC & mode |16-QAM R=3/4 at 10 pairs (384 info bits; 128 SC/pair; +6 spare). If D1 fails at 10 pairs, preferred fallback is 8 pairs at 16-QAM R=2/3 (426 info bits; 160 SC/pair; +48 spare, ~{p_dl_awgn_coding_gain_r23_db} dB AWGN coding gain; ~{p_dl_faded_relief_deff56_db} dB faded-link relief via d_eff 5->6, D1/D2-gated, requires PREREQ-1). R=2/3 at 10 pairs is infeasible (-37 bits short). |Decision D1
+|RQ-7 |Downlink FEC & mode |16-QAM R=3/4 at 10 pairs ({p_dl_info_bits_10pair_r34} info bits; 128 SC/pair; {p_dl_spare_10pair_r34} spare after Band 0 CRC-{p_band0_crc_bits}). If D1 fails at 10 pairs, preferred fallback is 8 pairs at 16-QAM R=2/3 ({p_dl_info_bits_8pair_r23} info bits; 160 SC/pair; {plus}{p_dl_spare_8pair_r23} spare, ~{p_dl_awgn_coding_gain_r23_db} dB AWGN coding gain; ~{p_dl_faded_relief_deff56_db} dB faded-link relief via d_eff 5->6, D1/D2-gated, requires PREREQ-1). R=2/3 at 10 pairs is infeasible ({p_dl_shortfall_10pair_r23} bits short against {p_dl_required_bits_total} b in 8+5 TDD). |Decision D1
 |RQ-8 |Uplink FEC |QPSK R=3/4 (13 spare bits; R=2/3 yields 166 info bits, -8 bits short) |Committed
-|RQ-9 |Per-channel frame loss target |<= 10^-7 |Committed; measured at D1
+|RQ-9 |Per-channel reliability & outage |<= 10^-7 frame loss (fixed 15 dB multipath baseline) AND <= {p_outage_events_max_per_show_hour} correlated outage event > {p_outage_event_duration_ms} ms per show-hour at {p_d1_nominal_radius_m} m (`C6` shadowing/interference/hop tail gate) |Committed; measured at D1
 |RQ-10 |Audio SQNR, Band 0 Mid (Mode 0) |>= 95 dB peak-to-noise against full-scale 1 kHz sine (~96.3 dB theoretical / ~96 dB achieved with 16-bit BFP + TPDF dither; ~93.3 dB RMS sine). Program material vs. RMS is typically 81–93 dB depending on crest factor and is evaluated in M1 audible-artifact tests. |Committed (v6.2.2-C)
 |===
 
@@ -131,7 +131,7 @@ ____
 |DL slot |258.75 µs: 1 Sync + 8 Data |Yes
 |UL slot |172.50 µs: 1 Sync (comb-6 per-mic pilots) + 5 OFDMA |Yes
 |Guards |34.375 µs each (68.75 µs total) |Yes
-|DL modulation & FEC |16-QAM R=3/4 at 10 pairs (128 SC/pair, 384 info bits, +6 spare); 16-QAM R=2/3 framer mode at 8 pairs (160 SC/pair, 426 info bits, +48 spare); QPSK R=1/2 (control SC) |No — D1
+|DL modulation & FEC |16-QAM R=3/4 at 10 pairs (128 SC/pair, {p_dl_info_bits_10pair_r34} info bits, {p_dl_spare_10pair_r34} spare); 16-QAM R=2/3 framer mode at 8 pairs (160 SC/pair, {p_dl_info_bits_8pair_r23} info bits, {plus}{p_dl_spare_8pair_r23} spare); QPSK R=1/2 (control SC) |No — D1 (short LDPC/Polar & tail-biting trade registered)
 |UL modulation |QPSK R=3/4 |Yes
 |DL allocation |Bijective group/rotation clusters, 40 clusters of 4 SC (4 clusters/pair/sym at 10 pairs; 5 clusters/pair/sym at 8 pairs) |No — D1, D2
 |UL allocation |Bijective slot/rotation clusters, 30 slots of 5 data SC + 1 SC guard |No — D2
@@ -148,15 +148,15 @@ ____
 |Filter bank |L=48 NPR CMFB, M=4 bands, 12 taps/branch, 47-sample (0.979 ms) delay |Yes
 |Sub-band rate |12 kHz (6 samples per 0.50 ms frame) |Yes
 |Band 0 coding |Stateless 16-bit BFP PCM with 4-bit unsigned exponent e in \{0..15} per stream (base 2^-9, 6 dB/step = 90 dB peak tracking from 2^24 down to 2^9; 8 bits/pair) |Yes
-|Bands 1–3 coding |2nd-order leak-free (alpha=1) backward-adaptive ADPCM using sign(q_b[n])*sign(s_hat_b[n-1]), stability-triangle clamped, Delta_max = 2^(24-B+1) LSB; zero coefficients on relock (~5 ms partial restoration / ~43 ms full convergence) |Yes
+|Bands 1–3 coding |2nd-order leak-free (alpha=1) backward-adaptive ADPCM (`B=1` mid-rise ±0.5*Delta; full `|q|` Jayant tables; synchronized periodic reset every {p_adpcm_sync_reset_frames} frames / {p_adpcm_sync_reset_ms} ms) using sign(q_b[n])*sign(s_hat_b[n-1]), stability-triangle clamped, Delta_max = 2^(24-B+1) LSB; zero coefficients on relock (~{p_adpcm_relock_partial_ms} ms partial restoration / ~{p_adpcm_relock_full_ms} ms full convergence) |Amended by ECO v6.3-rev1.4 (C1–C3)
 |DL bit allocation |16-mode M/S table, 53 bits/pair/sample (318 sample bits) + 8-bit BFP exp (4b Mid + 4b Side) = 326 audio bits/pair/frame; Mode 0 = (16,10,3,0)/(16,6,2,0) |Yes
 |UL bit allocation |Fixed mono (14,7,3,0) = 24 bits/sample (144 b/frame) |Yes
-|DL header & integrity |30-bit header + 16-bit per-band CRC (4x4 bits) + 6 tail = 52 overhead bits (378 total bits/pair/frame) |Yes
+|DL header & integrity |30-bit header + {p_dl_per_band_crc_total}-bit per-band CRC ({p_band0_crc_bits}-bit Band 0 + 3x4-bit Bands 1–3) + {p_tail_bits} tail = {p_dl_overhead_bits_total} overhead bits ({p_dl_required_bits_total} total bits/pair/frame) |Amended by ECO v6.3-rev1.4 (C4)
 |UL header |24 bits (12 step anchor/exp + 12 CRC-12) |Yes
-|Per-band partial decode |Band 0 has no soft-LLR trust metric — stateless BFP decodes if its 4-bit CRC (and header CRC) passes, else zeroed. Bands 1–3 use D5 thresholds (0.90/0.80/0.60). |Yes
+|Per-band partial decode |Band 0 has no soft-LLR trust metric — stateless BFP decodes if its {p_band0_crc_bits}-bit CRC (and header CRC) passes, else zeroed. Bands 1–3 use D5 thresholds (0.90/0.80/0.60). |Amended by ECO v6.3-rev1.4 (C4)
 |PLC tiering |1–2 frames: extrapolate; 3–10: extrapolate + fade; >10: silence |Yes
-|LBRR side information |D3 resolved: Option A — no LBRR (6 spare bits insufficient; Band 0 stateless BFP provides exact N+1 recovery; PLC bridges frame N) |Yes
-|Safety limiter |IEM beltpack output, 0-latency clipless feedback limiter (-6 dBFS) |Yes
+|LBRR side information |D3 resolved: Option A — no LBRR ({p_dl_spare_10pair_r34} spare bits at 10-pair `R=3/4` after Band 0 CRC-{p_band0_crc_bits}; Band 0 stateless BFP provides exact N+1 recovery; PLC bridges frame N) |Yes
+|Safety limiter |IEM beltpack output, -6 dBFS feedback limiter followed by sample-by-sample hard clipper calibrated against IEM transducer SPL sensitivity |Amended by ECO v6.3-rev1.4 (C4)
 |===
 
 === 4.3 Control-plane commitments (content in v6.2.2-D)
@@ -186,8 +186,8 @@ Frame = 500.00 µs exact, 4,800 I/Q samples @ 9.60 MSPS +
  +
 DL Data Symbols (1..8): +
 184 active SC = 14 pilots + 10 control SC (QPSK R=1/2 -> 80 info b/frame incl. 6 tail) + 160 data SC +
-10 pairs, R=3/4: 4 clusters of 4 SC/pair/sym = 128 SC/pair/frame -> 512 coded b -> 384 info b (378 used, 6 spare) +
-8 pairs, R=2/3: 5 clusters of 4 SC/pair/sym = 160 SC/pair/frame -> 640 coded b -> 426 info b (378 used, 48 spare) +
+10 pairs, R=3/4: 4 clusters of 4 SC/pair/sym = 128 SC/pair/frame -> 512 coded b -> {p_dl_info_bits_10pair_r34} info b ({p_dl_required_bits_total} used, {p_dl_spare_10pair_r34} spare after Band 0 CRC-{p_band0_crc_bits}) +
+8 pairs, R=2/3: 5 clusters of 4 SC/pair/sym = 160 SC/pair/frame -> 640 coded b -> {p_dl_info_bits_8pair_r23} info b ({p_dl_required_bits_total} used, {plus}{p_dl_spare_8pair_r23} spare) +
 UL Sync Symbol (9): +
 Per-mic comb-6 ZC-90 pilots across bins ±1..±90 (30 tones/mic at 225 kHz spacing) +
 UL OFDMA Symbols (10..14): +
@@ -236,15 +236,15 @@ Notes on Latency:
 
 The base station 40.000 MHz reference drives the AD9361 sample clock and TDD frame counter, while Dante audio arrives on the IEEE 1588 PTP network clock. On independent clocks, ±20 ppm relative drift equals 0.96 samples/s at 48 kHz, slipping a 0.05–0.26 ms elastic buffer (2.4–12.5 samples) every 2.5–13 seconds.
 
-Architectural Commitment: Single Clock Master. Option A or Option B is mandatory:
+Architectural Commitment: Single Clock Master. Option A or Option B (with mandatory low-jitter clock cleaner) is mandatory:
 
 [width="100%",cols="25%,25%,25%,25%",options="header",]
 |===
 |*Option* |*Architecture* |*Latency Added* |*Complexity / Notes*
-|A (Recommended) |TDD is PTP Grandmaster; Dante Broadway runs as PTP slave |0 ms |Zynq PS acts as PTP GM; confirm Broadway PTP slave lock profile in M4.
-|B (Alternative) |Broadway is PTP Master; derive 40.000 MHz TDD clock via fractional-N PLL (ratio 2500/3: ÷3, ×2500) from 48 kHz |0 ms |48 kHz x (2500/3) = 40.000 MHz exact; verify AD9361 CLKIN phase jitter spec in M3.
+|A (Base-GM option) |TDD is PTP Grandmaster; Dante Broadway runs as PTP slave |0 ms |Zynq PS acts as PTP GM; operationally intrusive on venue networks requiring Dante PTPv1 leader election confirmation in M4.
+|B (Co-recommended practical) |Broadway / venue clock is PTP Master; derive 40.000 MHz TDD clock via fractional-N PLL (ratio 2500/3: ÷3, ×2500) + mandatory jitter-cleaning PLL/VCXO ahead of AD9361 CLKIN |0 ms |48 kHz x (2500/3) = 40.000 MHz exact; avoids forcing base as venue PTP GM while jitter cleaner protects AD9361 phase noise (verify in M3-CLK-1).
 |C (PROHIBITED free-run) |Asynchronous Sample Rate Converter (ASRC) between Dante and codec |~0.50 ms |Pushes free-running latency >3.00 ms. Allowed ONLY if strict phase-lock is enforced.
-|D (Hardware fallback) |40 MHz VCXO steered by PLL locked to Dante 48 kHz |0 ms |Zero jitter penalty; requires BOM change from fixed TCXO to VCXO.
+|D (Hardware fallback) |40 MHz VCXO steered by PLL locked to Dante 48 kHz |0 ms |Zero jitter penalty; implements Option B jitter cleaner natively via BOM VCXO.
 |===
 
 === 6.2 Latency optimization lever table
@@ -263,7 +263,7 @@ Architectural Commitment: Single Clock Master. Option A or Option B is mandatory
 [width="100%",cols="20%,20%,20%,20%,20%",options="header",]
 |===
 |*Regime* |*Trigger* |*Timing* |*Fits 34.375 µs?* |*Protection*
-|1. Steady-state TDD (same LO) |Every frame |VCO relock <= 25 µs (cal retained) + DAC bias concurrent |Yes (~9 µs margin) |Fast Lock from boot; no VCO cal during switching; temp refresh deferred to breaks
+|1. Steady-state TDD (same LO) |Every frame |VCO relock <= 25 µs (cal retained) + DAC bias concurrent; AD9361 dual-synth TDD mode at mains-powered base eliminates TX/RX relock if ADI transient checks pass in M3 |Yes (~9 µs margin; larger with base dual-synth) |Fast Lock from boot; no VCO cal during switching; temp refresh deferred to breaks
 |2. Planned hop (stored profile) |Scheduled change |~100 µs profile recall |No (frame-level) |Mesh distributes map/epoch ahead; autonomous execution at target frame; 1.0–1.5 ms micro-fade
 |3. Emergency hop (unstored) |Interference |~500 µs empirical end-to-end tune |No (last resort) |2–5 ms deliberate mute; stateless 16-bit Band 0 resync; PLC covers lost frame
 |===
@@ -307,9 +307,9 @@ The mesh is never in the frame-level swap loop. Coexistence gating SHALL disable
 [width="100%",cols="20%,20%,20%,20%,20%",options="header",]
 |===
 |*ID* |*Decision* |*Gate* |*Pass criterion* |*Fallback if fail*
-|D1 |Does 16-QAM R=3/4 at 10 pairs (measured d_eff extracted from PER-vs-SNR slope per SR-3; switched diversity credited as {plus}{p_dl_rx_div_gain_db} dB average gain only; Singapore sub-band 27d {plus}{p_uhf_eirp_dbm} dBm EIRP) meet 10^-7 at 50 m under combined {p_dl_evm_floor_db} dB EVM + {p_dl_nmse_gate_db} dB SR-1 NMSE SINR ceiling and body-shadow K-factor collapse? |M3-RF-1 downlink emulation (`WMAS-NOTE-D1-SNR-REV1.1` §8): venue B_c + delay spread up to {p_dl_est_tau_rms_max_ns} ns at K=0 dB, {p_dl_evm_floor_db} dB EVM, 3-bit \|H\|^2 LLR, SR-1/SR-2/PREREQ-1, full-band ZC-{p_zc_len} + staggered pilots + DFT CP smoother |Extrapolated <= 10^-7 per-channel frame loss at 50 m (95% upper bound) against measured d_eff -> 10 IEM pairs (16-QAM R=3/4, 128 SC/pair, 384 info bits, {plus}6 spare; working req {p_dl_req_esn0_deff5_db} dB at d_eff=5 vs {p_dl_sinr_dft_ceiling_db} dB SINR ceiling) |If M3-RF-1 fails at 50 m, switch to 8 IEM pairs at 16-QAM R=2/3 (160 SC/pair, 426 info bits, {plus}48 spare, ~{p_dl_awgn_coding_gain_r23_db} dB AWGN coding gain / ~{p_dl_faded_relief_deff56_db} dB faded-link relief via d_eff 5->6, D1/D2-gated, requires PREREQ-1; {p_tdd_total_channels_fallback} ch = {p_tdd_channel_density_fallback} ch/MHz), {p_d1_fallback_radius_m} m stage radius (preserves 26 ch / {p_tdd_channel_density} ch/MHz), or 8 pairs R=3/4 ({plus}102 spare).
+|D1 |Does 16-QAM R=3/4 at 10 pairs (measured d_eff extracted from PER-vs-SNR slope per SR-3; switched diversity credited as {plus}{p_dl_rx_div_gain_db} dB average gain only; Singapore sub-band 27d {plus}{p_uhf_eirp_dbm} dBm EIRP) meet <= 10^-7 multipath PER AND <= {p_outage_events_max_per_show_hour} outage event > {p_outage_event_duration_ms} ms per show-hour at {p_d1_nominal_radius_m} m (`C6`) under combined {p_dl_evm_floor_db} dB EVM + {p_dl_nmse_gate_db} dB SR-1 NMSE SINR ceiling and body-shadow K-factor collapse? (R=2/3 at 10 pairs in 8+5 TDD is infeasible: {p_dl_shortfall_10pair_r23} bits short against {p_dl_required_bits_total} b) |M3-RF-1 downlink emulation (`WMAS-NOTE-D1-SNR-REV1.1` §8): venue B_c + delay spread up to {p_dl_est_tau_rms_max_ns} ns at K=0 dB, log-normal shadowing + interference/hop outages (`C6`), {p_dl_evm_floor_db} dB EVM, 3-bit \|H\|^2 LLR, SR-1/SR-2/PREREQ-1, full-band ZC-{p_zc_len} + staggered pilots + DFT CP smoother |Extrapolated <= 10^-7 multipath PER AND <= {p_outage_events_max_per_show_hour} event > {p_outage_event_duration_ms} ms per show-hour at {p_d1_nominal_radius_m} m (95% upper bound) -> 10 IEM pairs (16-QAM R=3/4, 128 SC/pair, {p_dl_info_bits_10pair_r34} info bits, {p_dl_spare_10pair_r34} spare after Band 0 CRC-{p_band0_crc_bits}; working req {p_dl_req_esn0_deff5_db} dB at d_eff=5 vs {p_dl_sinr_dft_ceiling_db} dB SINR ceiling) |Fallback & Pre-freeze Trade Options: (1) 8 IEM pairs at 16-QAM R=2/3 (160 SC/pair, {p_dl_info_bits_8pair_r23} info bits, {plus}{p_dl_spare_8pair_r23} spare, ~{p_dl_awgn_coding_gain_r23_db} dB AWGN / ~{p_dl_faded_relief_deff56_db} dB faded relief via d_eff 5->6, requires PREREQ-1; {p_tdd_total_channels_fallback} ch = {p_tdd_channel_density_fallback} ch/MHz), {p_d1_fallback_radius_m} m radius (preserves 26 ch), or 8 pairs R=3/4 ({plus}{p_dl_spare_8pair_r34} spare); (2) Pre-freeze trade options to preserve 10 pairs without dropping capacity: TDD rebalance ({p_tdd_rebalance_dl_data_syms} DL + {p_tdd_rebalance_ul_data_syms} UL symbols with UL 16-QAM R=2/3 -> 160 SC/pair on DL at {p_tdd_rebalance_iem_lat_spec_ms} ms spec latency), base 2x2 TX CDD/SFBC, or short LDPC/Polar (or tail-biting CC) FEC.
 |D2 |Cluster size: DL 4 SC (40 clusters) vs. 6/8 SC; UL 5 SC (30 slots) vs. 7 SC |M3 measured B_c in representative venues |OPEN — M3 GATED: 10-pair ({p_dl_min_sep_10pair_mhz} MHz) and 8-pair ({p_dl_min_sep_8pair_mhz} MHz) pass M1 PHY separation gates; 90th-percentile cluster coherence >= 0.99 gated on M3 RF sounding |Increase cluster size; recheck D1
-|D3 |LBRR bit budget allocation |CLOSED (Option A): no LBRR; preserves {p_dl_audio_bits_total} audio bits/frame and {p_total_iem_fast} ms fast / {p_total_iem_spec} ms spec-allowance latency |Verified in M1 (Band 0 stateless recovery + PLC) |N/A (resolved)
+|D3 |LBRR bit budget allocation |CLOSED (Option A): no LBRR; preserves {p_dl_audio_bits_total} audio bits/frame and {p_total_iem_fast} ms fast / {p_total_iem_spec} ms spec-allowance latency; prior 6 spare bits assigned to Band 0 CRC-{p_band0_crc_bits} (`C4`) |Verified in M1 (Band 0 stateless recovery + PLC) |N/A (resolved)
 |D4 |Power-control update rate & slew |M4 near-far & body-fade step test |30 dB range, < 1 dB static error, slew >= 20 dB/s for body-fade tracking |Faster loop update or per-frame TA refinement
 |D5 |Per-band trust thresholds for Bands 1–3 ({p_d5_q1_threshold}/{p_d5_q2_threshold}/{p_d5_q3_threshold}); Band 0 uses 4-bit CRC only |M1 injected band-erasure test; M2/M3 audio hardware |THRESHOLD LOGIC CLOSED (objective NMSE improvement verified in M1-COD-3); subjective listening ("Audible artifact < audible PLC baseline") deferred to M2/M3 |Raise thresholds toward frame-atomic
 |D6 |PA static back-off vs. CFR |M3 ACLR measurement, actual 8 MHz OFDM |ETSI EN 300 422-1 mask, >= 3 dB margin |Add CFR; re-measure; DPD only if CFR insufficient
@@ -324,12 +324,12 @@ The mesh is never in the frame-level swap loop. Coexistence gating SHALL disable
 |RK-1 |Reciprocity for autonomous remap (2x2 base vs 1x1 switched beltpack) |Undefined swap rule |RESOLVED in v6.2.2-D §3.2 (uses reported DL SNR aggregate) |v6.2.2-D
 |RK-2 |Trigger-table definition (EMA, hysteresis, dwell) |Autonomous remap undefined |RESOLVED in v6.2.2-D §3.3 |v6.2.2-D
 |RK-3 |FPGA<->nRF coexistence gating interface |Gating unimplemented |Specified in v6.2.2-D §9.3; RTL/FW in M2/M5 |v6.2.2-D / M2
-|RK-4 |10^-7 at 50 m with 16-QAM R=3/4 may fail if venue B_c limits d_eff or if body-shadow attenuation collapses K toward 0 dB while EVM/NMSE caps effective SINR |D1 fallback shifts to 8 pairs R=2/3 (160 SC/pair, {plus}48 spare, ~{p_dl_awgn_coding_gain_r23_db} dB AWGN coding gain / ~{p_dl_faded_relief_deff56_db} dB faded-link relief via d_eff 5->6, D1/D2-gated, requires PREREQ-1) or {p_d1_fallback_radius_m} m radius |Unmeasured; Singapore IMDA TS SRD sub-band 27d clears {plus}{p_uhf_eirp_dbm} dBm EIRP ({p_dl_margin_10pair_deff5_db} dB thermal margin; 13 dBm cap removed by ECO v6.3-rev1.4); real SINR ceiling ({p_dl_sinr_dft_ceiling_db} dB at {p_dl_evm_floor_db} dB EVM) gated in M3-RF-1 (`WMAS-NOTE-D1-SNR-REV1.1`). RQ-18 compliance for {p_tdd_total_channels_fallback}-channel fallback confirmed via {p_occupied_bw_mhz} MHz occupied BW denominator ({p_tdd_channel_density_fallback} ch/MHz). |v6.2.2-B / M3
+|RK-4 |10^-7 fixed-15 dB multipath PER or > {p_outage_event_duration_ms} ms show-hour outage gate at 50 m (`C6`) may fail under shadowing, limited B_c, or body-shadow K collapse while EVM/NMSE caps SINR |D1 fallback shifts to 8 pairs R=2/3 ({plus}{p_dl_spare_8pair_r23} spare, ~{p_dl_awgn_coding_gain_r23_db} dB AWGN / ~{p_dl_faded_relief_deff56_db} dB faded relief, PREREQ-1), {p_d1_fallback_radius_m} m radius, or pre-freeze trades ({p_tdd_rebalance_dl_data_syms}+{p_tdd_rebalance_ul_data_syms} TDD rebalance, base 2x2 CDD/SFBC, short LDPC/Polar) |Unmeasured; Singapore IMDA 27d clears {plus}{p_uhf_eirp_dbm} dBm EIRP ({p_dl_margin_10pair_deff5_db} dB thermal margin); real SINR ceiling ({p_dl_sinr_dft_ceiling_db} dB at {p_dl_evm_floor_db} dB EVM) and `C6` show-hour outages gated in M3-RF-1 (`WMAS-NOTE-D1-SNR-REV1.1`). RQ-18 compliance for {p_tdd_total_channels_fallback}-channel fallback confirmed via {p_occupied_bw_mhz} MHz occupied BW ({p_tdd_channel_density_fallback} ch/MHz). |v6.2.2-B / M3
 |RK-5 |Per-band decode thresholds (Bands 1–3) are engineering guesses |Partial decode may not beat frame-atomic |Threshold logic and objective NMSE improvement verified in M1-COD-3; subjective listening deferred to M2/M3 |v6.2.2-C / M2-M3
 |RK-6 |Latency margin if processing exceeds fast estimates |2.82 ms phase-locked spec allowance leaves 0.18 ms margin vs 3.00 ms |Fast pipeline yields 2.16 ms; M2/M3 confirms |v6.2.2-A / M3
 |RK-7 |4th harmonic of 614–620.875 MHz lands in 2.4 GHz band |Lower-band operation restricted |Gating mitigates; measured in M3 |M3
-|RK-8 |Dante PTP <-> 40 MHz TDD clock domain mismatch; free-running ASRC exceeds 3.0 ms |Buffer slip every 2.5–13 s or >3.0 ms latency |Single clock master (Option A/B) mandated in §6.1 |v6.2.2-A / M3 / M4
-|RK-9 |ADPCM predictor drift or pole instability under burst erasures or transients (`v6.3-REV1` §8.2 RK-4) |Bands 1–3 divergence |Stability-triangle clamp, zero-on-relock, and Jayant tables (`GAP-7`) verified; M2 RTL and ADPCM dither amplitude (`GAP-9`) pending |v6.3-REV1-C / M2
+|RK-8 |Dante PTP <-> 40 MHz TDD clock domain mismatch; free-running ASRC exceeds 3.0 ms |Buffer slip every 2.5–13 s or >3.0 ms latency; Option A forces base as venue PTP GM |Option B (Dante PTP Master + ×2500/3 synth with mandatory low-jitter PLL/VCXO cleaner ahead of AD9361 CLKIN) co-recommended alongside Option A/D in §6.1; verified in M3-CLK-1 / M4 |v6.2.2-A / M3 / M4
+|RK-9 |ADPCM predictor drift or RX-only desync under burst erasures or transients (`v6.3-REV1` §8.2 RK-4, `C1`–`C3`) |Bands 1–3 divergence or `B=1/3/4` quantizer failure |Stability-triangle clamp, `C1` full `|q|` Jayant tables, `C2` 1-bit mid-rise quantization, `C3` {p_adpcm_sync_reset_frames}-frame ({p_adpcm_sync_reset_ms} ms) synchronized periodic reset verified in `test_adpcm.py`; M2 RTL & `GAP-9` ADPCM dither amplitude pending |v6.3-REV1.4-C / M2
 |RK-10 |Uplink Symbol 9 comb-6 inter-carrier interference under residual mic CFO (`v6.3-REV1` §8.2 RK-5) |UL channel estimation degradation |CLOSED (M1 Verified): mandatory DCXO pre-lock and unwrapped comb-6 interpolation verified in UL-SYNC-COMB6 |v6.3-REV1-B
 |RK-11 |Fixed-point quantization or cycle-latency drift between Python reference and FPGA RTL (`v6.3-REV1` §8.2 RK-6) |RTL mismatch vs. M1 baseline |ACTIVE — M2 GATE: bit-accurate RTL testbenches required in M2 (`GAP-3` dither PRNG and `GAP-9` ADPCM dither amplitude must close prior to M2 freeze) |v6.3-REV1-E / M2
 |RK-12 |Venue multipath coherence bandwidth (B_c < 150 kHz) or adjacent-channel RF coexistence (`v6.3-REV1` §8.2 RK-8) |Cluster flatness / coex failure |ACTIVE — M2/M3 GATE: `tdd_phase[3:0]` coex interface in M2 (`M2-COEX-1`); venue B_c sounding in M3 (D2) |v6.3-REV1-B / M2-M3

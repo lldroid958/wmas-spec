@@ -24,11 +24,13 @@ class AdpcmGap7Tests(unittest.TestCase):
         self.assertEqual(adpcm.delta_max(10), 32768.0)
         self.assertEqual(adpcm.delta_max(6), 524288.0)
         self.assertEqual(adpcm.delta_max(3), 4194304.0)
-        self.assertEqual(adpcm.jayant_multiplier(1, 0), 0.90)
-        self.assertEqual(adpcm.jayant_multiplier(1, -1), 1.10)
+        self.assertEqual(adpcm.jayant_multiplier(1, -1, prev_q=1), 0.90)
+        self.assertEqual(adpcm.jayant_multiplier(1, -1, prev_q=-1), 1.10)
         self.assertEqual(adpcm.jayant_multiplier(2, 2), 1.20)
         self.assertEqual(adpcm.jayant_multiplier(3, -3), 1.15)
+        self.assertEqual(adpcm.jayant_multiplier(3, -4), 1.25)
         self.assertEqual(adpcm.jayant_multiplier(4, 7), 1.08)
+        self.assertEqual(adpcm.jayant_multiplier(4, -8), 1.12)
         self.assertEqual(adpcm.jayant_multiplier(10, 0), 0.95)
         self.assertEqual(adpcm.jayant_multiplier(10, 1), 0.98)
         self.assertEqual(adpcm.jayant_multiplier(10, 3), 1.02)
@@ -54,6 +56,35 @@ class AdpcmGap7Tests(unittest.TestCase):
             self.assertGreaterEqual(enc.delta, adpcm.DELTA_MIN)
             self.assertLessEqual(enc.delta, adpcm.delta_max(10))
         self.assertEqual((enc.a1, enc.a2, enc.delta), (dec.a1, dec.a2, dec.delta))
+
+    def test_b1_midrise_and_b3_b4_extreme_quantization(self):
+        # C2: B=1 codes positive and negative residuals symmetrically (+-0.5 * Delta)
+        enc1 = adpcm.AdpcmState(bits=1, delta=100.0)
+        dec1 = adpcm.AdpcmState(bits=1, delta=100.0)
+        q_pos, s_pos = adpcm.encode_step(enc1, 80.0)
+        self.assertEqual(q_pos, 1)
+        self.assertEqual(s_pos, 50.0)
+        self.assertEqual(adpcm.decode_step(dec1, q_pos), 50.0)
+        q_neg, s_neg = adpcm.encode_step(enc1, -200.0)
+        self.assertEqual(q_neg, -1)
+        self.assertEqual(adpcm.decode_step(dec1, q_neg), s_neg)
+        # C1: B=3 q=-4 and B=4 q=-8 must encode/decode cleanly without IndexError
+        for bits, x_neg, q_exp in ((3, -1000.0, -4), (4, -1000.0, -8)):
+            enc = adpcm.AdpcmState(bits=bits, delta=10.0)
+            dec = adpcm.AdpcmState(bits=bits, delta=10.0)
+            q, se = adpcm.encode_step(enc, x_neg)
+            self.assertEqual(q, q_exp)
+            self.assertEqual(adpcm.decode_step(dec, q), se)
+
+    def test_sync_periodic_reset_reconverges_rx_only_decoder(self):
+        # C3: simulate RX-only frame drop mismatch then synchronized reset at frame_idx % 100 == 0
+        enc = adpcm.AdpcmState(bits=6, delta=64.0, a1=0.6, a2=-0.2, s_hat_1=500.0, s_hat_2=-200.0)
+        dec = adpcm.AdpcmState(bits=6, delta=64.0)
+        dec.relock_reset(anchor_delta=64.0)
+        self.assertNotEqual((enc.a1, enc.a2), (dec.a1, dec.a2))
+        self.assertTrue(adpcm.sync_reset_if_due(enc, 100, anchor_delta=64.0))
+        self.assertTrue(adpcm.sync_reset_if_due(dec, 100, anchor_delta=64.0))
+        self.assertEqual((enc.a1, enc.a2, enc.s_hat_1, enc.s_hat_2, enc.delta), (dec.a1, dec.a2, dec.s_hat_1, dec.s_hat_2, dec.delta))
 
     def test_relock_reset(self):
         st = adpcm.AdpcmState(bits=6, delta=128.0, a1=0.5, a2=-0.3, s_hat_1=100.0, s_hat_2=-50.0)

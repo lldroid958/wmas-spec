@@ -3,6 +3,11 @@ n_iem_channels_fallback: {value: 16,   unit: channels, spec: "A §3.1 RQ-1 (D1 f
 n_mic_channels:          {value: 6,    unit: channels, spec: "A §3.1 RQ-2"}
 tdd_total_channels_fallback: {value: 22, unit: channels, spec: "A §3.3 RQ-18 / §11 D1"}
 frame_loss_target:    {value: 1.0e-7, unit: prob,   spec: "A §3.1 RQ-9"}
+outage_event_duration_ms: {value: 2, unit: ms, spec: "A §3.1 RQ-9 / §11 D1 (C6 outage duration threshold > 2 ms)"}
+outage_events_max_per_show_hour: {value: 1, unit: events/h, spec: "A §3.1 RQ-9 / E M3-RF-1 (C6 correlated outage gate at 50 m)"}
+tdd_rebalance_dl_data_syms: {value: 10, unit: symbols, spec: "A §11 D1 pre-freeze trade option (10 DL + 3 UL)"}
+tdd_rebalance_ul_data_syms: {value: 3, unit: symbols, spec: "A §11 D1 pre-freeze trade option (10 DL + 3 UL)"}
+tdd_rebalance_iem_lat_spec_ms: {value: 2.8775, unit: ms, spec: "A §6 / §11 D1 pre-freeze trade (2.82 + 0.0575 ms)"}
 frame_loss_rejected:  {value: 1.0e-5, unit: prob,   spec: "A §2"}
 glitch_rate_rejected: {value: 0.52, unit: 1/s,      spec: "A §2"}
 glitch_interval_s:    {value: 1.92, unit: s,        spec: "A §2"}
