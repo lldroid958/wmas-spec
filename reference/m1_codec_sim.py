@@ -510,6 +510,80 @@ def run_add2_benchmark() -> None:
             )
 
 
+def run_gap9_sweep() -> None:
+    """Reproduce the GAP-9 comparative dither sweep in reports/WMAS-NOTE-GAP9-DITHER.adoc."""
+    import os
+    import sys
+
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    from wmas_ref import adpcm
+
+    amp_fs = float(1 << 22)
+    stimuli: Dict[str, List[float]] = {
+        "fs_sine": [amp_fs * math.sin(2.0 * math.pi * 1500.0 * n / SUBBAND_FS) for n in range(600)],
+        "low_40dbfs": [amp_fs * (10.0 ** (-40.0 / 20.0)) * math.sin(2.0 * math.pi * 1500.0 * n / SUBBAND_FS) for n in range(600)],
+        "low_60dbfs": [amp_fs * (10.0 ** (-60.0 / 20.0)) * math.sin(2.0 * math.pi * 1500.0 * n / SUBBAND_FS) for n in range(600)],
+        "chirp_step": [
+            250000.0 * math.sin(2.0 * math.pi * (200.0 + 5000.0 * n / 1200.0) * n / SUBBAND_FS)
+            + (400000.0 if 400 <= n < 800 else 0.0)
+            for n in range(1200)
+        ],
+        "idle": [0.0] * 600,
+    }
+
+    for bits in (10, 6, 3, 2, 1):
+        print(f"\n=== B = {bits} ===")
+        for sname, xs in stimuli.items():
+            base_d = None
+            for scale in (0.0, 0.5, 1.0):
+                st = adpcm.AdpcmState(bits=bits, delta=adpcm.DELTA_MIN)
+                rng = DeterministicTPDF(seed=0x12345678, width_bits=16)
+                errs: List[float] = []
+                deltas: List[float] = []
+                max_a2 = 0.0
+                min_tri = 10.0
+                flips = nonzero_r = 0
+                for x in xs:
+                    s_tilde = st.a1 * st.s_hat_1 + st.a2 * st.s_hat_2
+                    r = x - s_tilde
+                    d = (rng.tpdf_unit_span() * st.delta * scale) if scale > 0.0 else 0.0
+                    q, s_hat = adpcm.encode_step(st, x, dither=d)
+                    if r != 0.0:
+                        nonzero_r += 1
+                        if (q > 0 and r < 0) or (q < 0 and r > 0):
+                            flips += 1
+                    max_a2 = max(max_a2, abs(st.a2))
+                    min_tri = min(min_tri, (1.0 - st.a2 - adpcm.A1_MARGIN) - abs(st.a1))
+                    errs.append(x - s_hat)
+                    deltas.append(st.delta)
+                skip = 60 if len(xs) >= 600 else 0
+                x_s, e_s, d_s = xs[skip:], errs[skip:], deltas[skip:]
+                sig_p = sum(v * v for v in x_s) / len(x_s)
+                err_p = sum(v * v for v in e_s) / len(e_s)
+                sqnr_str = f"{10.0 * math.log10(sig_p / max(err_p, 1e-30)):6.2f}" if sig_p > 0 else "   N/A"
+                mx, me = sum(x_s) / len(x_s), sum(e_s) / len(e_s)
+                vx, ve = sum((v - mx) ** 2 for v in x_s), sum((v - me) ** 2 for v in e_s)
+                rho = abs(sum((a - mx) * (b - me) for a, b in zip(x_s, e_s))) / math.sqrt(vx * ve) if vx > 0 and ve > 0 else 0.0
+                pos_blk = [
+                    math.sqrt(sum(v * v for v in e_s[i : i + 24]) / 24)
+                    for i in range(0, len(e_s) - 23, 24)
+                ]
+                pos_blk = [v for v in pos_blk if v > 1e-12]
+                nmod = (20.0 * math.log10(max(pos_blk) / min(pos_blk))) if len(pos_blk) >= 2 else 0.0
+                mean_d = sum(d_s) / len(d_s)
+                if scale == 0.0:
+                    base_d = mean_d
+                infl = mean_d / base_d if base_d else 1.0
+                flip_pct = (100.0 * flips / nonzero_r) if nonzero_r else 0.0
+                print(
+                    f"  {sname:10s} s={scale:.1f} | SQNR={sqnr_str} dB | rms_e={math.sqrt(err_p):9.1f} | "
+                    f"rho={rho:.3f} | nmod={nmod:5.1f} dB | mean_D={mean_d:10.1f} ({infl:4.2f}x) | "
+                    f"max|a2|={max_a2:.4f} | tri_m={min_tri:.4f} | flip={flip_pct:4.1f}%"
+                )
+
+
 def main():
     parser = argparse.ArgumentParser(description="WMAS M1/M2 Codec Reference Simulation")
     parser.add_argument("--adpcm-dither", choices=["full", "half", "zero"], default="full")
@@ -518,11 +592,14 @@ def main():
     parser.add_argument("--prng-seed", type=lambda v: int(v, 0), default=0x12345678)
     parser.add_argument("--prng-bits", type=int, default=16)
     parser.add_argument("--duration", type=float, default=0.05)
-    parser.add_argument("--benchmark", choices=["single", "add2"], default="single")
+    parser.add_argument("--benchmark", choices=["single", "add2", "gap9"], default="single")
     args = parser.parse_args()
 
     if args.benchmark == "add2":
         run_add2_benchmark()
+        return
+    if args.benchmark == "gap9":
+        run_gap9_sweep()
         return
 
     cfg = SimConfig(
