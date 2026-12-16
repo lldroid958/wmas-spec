@@ -70,19 +70,20 @@ def cmfb_prototype() -> list[float]:
 
 
 def cmfb_filter_bank() -> tuple[list[list[float]], list[list[float]]]:
-    """Return (h_ana, h_syn) of shape (4, 48) for the L=48, M=4 NPR CMFB."""
+    """Return (h_ana, h_syn) of shape (4, 48) for the L=48, M=4 NPR CMFB (unity passband gain)."""
     p = cmfb_prototype()
     m_mid = (CMFB_TAPS - 1) / 2.0
+    ana_scale = 2.0 / math.sqrt(CMFB_BANDS)  # 1.0 for M=4 -> unity analysis passband gain
     h_ana: list[list[float]] = []
     h_syn: list[list[float]] = []
     for k in range(CMFB_BANDS):
         theta = ((-1.0) ** k) * (math.pi / 4.0)
         hk = [
-            2.0 * p[n] * math.cos(((2.0 * k + 1.0) * math.pi / (2.0 * CMFB_BANDS)) * (n - m_mid) + theta)
+            ana_scale * p[n] * math.cos(((2.0 * k + 1.0) * math.pi / (2.0 * CMFB_BANDS)) * (n - m_mid) + theta)
             for n in range(CMFB_TAPS)
         ]
         h_ana.append(hk)
-        h_syn.append(list(reversed(hk)))
+        h_syn.append([CMFB_BANDS * v for v in reversed(hk)])
     return h_ana, h_syn
 
 

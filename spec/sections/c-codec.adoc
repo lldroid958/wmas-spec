@@ -23,7 +23,7 @@ For every DL stereo sample index `n`, the encoder SHALL apply the exact {p_ms_do
 The filterbank SHALL split the {p_audio_fs_hz} Hz signal into {p_cmfb_bands} critically sampled subbands (`0–6`, `6–12`, `12–18`, `18–24` kHz) at {p_adpcm_subband_rate_khz} kHz ({p_cmfb_frame_samples_subband} samples/band/frame):
 
 * Prototype filter: `L={p_cmfb_taps}` symmetric real prototype `p[n]` (`n = 0..47`, `p[47 - n] = p[n]`), initialized with a Kaiser window (`beta = {p_cmfb_kaiser_beta}`) and refined for power-complementary NPR (`p[0..23]` frozen in `params/codec_cmfb.yaml` `cmfb_proto_half` and `reference/wmas_ref/cmfb.py`). // numcheck:ignore
-* Analysis & synthesis modulation (`k = 0..3`, `n = 0..47`, `m_mid = 23.5`): `h_ana[k, n] = 2 * p[n] * cos(((2*k + 1) * pi / (2*{p_cmfb_bands})) * (n - m_mid) + (-1)^k * pi/4)` and `h_syn[k, n] = h_ana[k, 47 - n]`. // numcheck:ignore
+* Analysis & synthesis modulation (`k = 0..3`, `n = 0..47`, `m_mid = 23.5`, unity passband gain): `h_ana[k, n] = (2 / sqrt({p_cmfb_bands})) * p[n] * cos(((2*k + 1) * pi / (2*{p_cmfb_bands})) * (n - m_mid) + (-1)^k * pi/4)` and `h_syn[k, n] = {p_cmfb_bands} * h_ana[k, 47 - n]`. // numcheck:ignore
 * Decimation & upsampling alignment: analysis decimates every {p_cmfb_bands} input samples (`s mod {p_cmfb_bands} == 0`); synthesis zero-stuffs by {p_cmfb_bands} (`step == 0`), yielding exact group delay `{p_cmfb_group_delay_samples}` samples (`{p_cmfb_delay_ms}` ms at {p_audio_fs_hz} Hz) and multi-tone NPR reconstruction error `< {p_cmfb_npr_error_max_db}` dB (`~-89.6 dB` in `test_cmfb.py`). // numcheck:ignore
 
 == 4. Reference implementation and verification

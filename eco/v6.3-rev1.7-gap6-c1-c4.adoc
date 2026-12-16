@@ -2,7 +2,7 @@
 :eco-id: v6.3-rev1.7
 :status: draft
 :base: v6.3-rev1.6
-:affects: spec/front.adoc, spec/sections/c-codec.adoc, params/codec_cmfb.yaml, params/reconciliation.yaml, reference/wmas_ref/cmfb.py, reference/m1_codec_sim.py, reference/tests/test_cmfb.py, eco/BACKLOG.adoc
+:affects: spec/front.adoc, spec/sections/c-codec.adoc, params/codec_cmfb.yaml, params/reconciliation.yaml, reference/wmas_ref/cmfb.py, reference/m1_codec_sim.py, reference/tests/test_cmfb.py, reports/WMAS-RPT-M1-FULL-001-ADD2.adoc, eco/BACKLOG.adoc
 :author: WMAS System Engineering
 :date: 2026-12-16
 
@@ -41,7 +41,8 @@ Freezing the {p_cmfb_taps}-tap symmetric prototype (`cmfb_proto_half`) with exac
 
 == Reference-model and vector impact
 - `reference/wmas_ref/cmfb.py` (new): pure-Python `ms_forward_25bit`, `ms_inverse_25bit`, `cmfb_prototype`, `cmfb_filter_bank`, and `CmfbFilterbank`.
-- `reference/m1_codec_sim.py`: reuses `ms_forward_25bit` and `ms_inverse_25bit` from `wmas_ref.cmfb`.
+- `reference/m1_codec_sim.py`: reuses `ms_forward_25bit`, `ms_inverse_25bit`, and `CmfbFilterbank` from `wmas_ref.cmfb` (zero duplicated M/S or CMFB logic; `CMFB_DELAY_SAMPLES = 47`). // numcheck:ignore
+- `reports/WMAS-RPT-M1-FULL-001-ADD2.adoc`: refreshed via `python reference/m1_codec_sim.py --benchmark add2` against the frozen NPR CMFB (`94.32 dB` peak / `91.31 dB` RMS end-to-end SQNR; `0.00175` steady-state relock NMSE). // numcheck:ignore
 - `reference/tests/test_cmfb.py` (new): verifies `params/` consistency, 25-bit M/S lossless extremes, `{p_cmfb_group_delay_samples}`-sample (`{p_cmfb_delay_ms}` ms) impulse group delay, and multi-tone NPR error `< {p_cmfb_npr_error_max_db}` dB.
 
 == Verification impact
