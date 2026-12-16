@@ -15,7 +15,7 @@ changes:
 This ECO closes `GAP-9` by fixing the normative Bands 1–3 ADPCM TPDF dither amplitude at full-LSB `±1.0 * Delta_b[n]` (`adpcm_dither_scale_lsb = 1.0`), aligning `spec/sections/c-codec.adoc` §5.2, `params/codec_adpcm.yaml`, `reference/wmas_ref/adpcm.py`, and `reference/m1_codec_sim.py` (`--adpcm-dither full` default).
 
 == Rationale
-Per the `GAP-9` comparative decision memo (`2026-12-16`), `±1.0 * Delta_b[n]` satisfies Schuchman's condition ($\Phi_d(2\pi k/\Delta) = 0$) for exact dead-zone linearization across `B >= 2` mid-tread quantizers, preventing dead-zone gating and noise-modulation pumping on `6–24` kHz decay tails at the cost of `~2–3` dB lower SQNR in `B=3`/`B=10` and `0.5` LSB idle floor at `Delta_min = 1.0` (`~ -138` dBFS in `24`-bit space, inaudible). // numcheck:ignore
+Per the `GAP-9` comparative decision memo (`2026-12-16`), `±1.0 * Delta_b[n]` satisfies Schuchman's condition ($\Phi_d(2\pi k/\Delta) = 0$) for exact dead-zone linearization across `B >= 2` mid-tread quantizers, preventing dead-zone gating and noise-modulation pumping on `6–24` kHz decay tails at the cost of `~2–3` dB lower SQNR in `B=3`/`B=10` and `0.5` LSB RMS idle floor at `Delta_min = 1.0` (`-144.5` dBFS re `2^23` full-scale, inaudible). // numcheck:ignore
 
 == Rejected options
 - Fixing ADPCM dither at `±0.5 * Delta_b[n]`: rejected because `Φ_d(2π/Δ) ≈ 0.405 != 0` leaves dead-zone nonlinearity and residual noise modulation in `B >= 2` subbands. // numcheck:ignore
@@ -26,20 +26,20 @@ Per the `GAP-9` comparative decision memo (`2026-12-16`), `±1.0 * Delta_b[n]` s
 - `spec/sections/a-system.adoc`: updated header to `v6.3-REV1.5-A`, `RK-9`, and `RK-11` (`GAP-9` closed; `GAP-3` remains open prior to M2 freeze).
 - `spec/sections/e-verification.adoc`: updated header to `v6.3-REV1.5-E` and `M1-COD-2` (`GAP-9` closed).
 - `eco/BACKLOG.adoc`: marked `GAP-9` as `CLOSED by ECO v6.3-rev1.5`.
-- `reports/WMAS-RPT-M1-FULL-001-ADD2.adoc`: archived `M1-COD-1`/`M1-COD-2` re-baseline numbers under `±1.0 * Delta_b[n]` (`86.23 dB` end-to-end CMFB SQNR, `0.00941` steady-state NMSE, `0` stability clamps). // numcheck:ignore
+- `reports/WMAS-RPT-M1-FULL-001-ADD2.adoc`: archived reproducible `M1-COD-1`/`M1-COD-2` re-baseline numbers under `±1.0 * Delta_b[n]` (`89.24 dB` peak / `86.22 dB` RMS end-to-end CMFB SQNR, `0.00941` steady-state NMSE, and `666`–`715` `|a2| = 0.75` stability-clamp activations with `0` pole escapes via `python reference/m1_codec_sim.py --benchmark add2`). // numcheck:ignore
 
 == Parameter changes
 - `params/codec_adpcm.yaml`: added `adpcm_dither_scale_lsb: 1.0`.
 - `params/reconciliation.yaml`: added `ADPCM-09`.
 
 == Reference-model and vector impact
-- `reference/wmas_ref/adpcm.py` & `reference/tests/test_adpcm.py`: added `DITHER_SCALE_DELTA = 1.0` and `test_gap9_full_lsb_dither_scale`.
-- `reference/m1_codec_sim.py`: updated `GAP-9` docstring (`--adpcm-dither full` is already the default).
+- `reference/wmas_ref/adpcm.py` & `reference/tests/test_adpcm.py`: added `DITHER_SCALE_DELTA = 1.0` and `test_gap9_full_lsb_dither_boundary_clamp_and_lock` (4800-sample `|a2| = 0.75` boundary-clamp test under `±1.0 * Delta_b[n]`). // numcheck:ignore
+- `reference/m1_codec_sim.py`: fixed `peak_pow = amp_24 ** 2` (`C §4.5` peak-to-noise convention) and added `--benchmark add2` harness reproducing `WMAS-RPT-M1-FULL-001-ADD2.adoc` verbatim (full 5-entry `JAYANT_B3` / 9-entry `JAYANT_B4` already present from PR #13). // numcheck:ignore
 - Band 0 golden vectors (`reference/vectors/band0_bfp_boundaries.json`) are unchanged.
 
 == Verification impact
 - `tools/derive_check.py`: `135` checks (`ADPCM-09` added), `0` failed, `1` pre-existing `LAT-16` warning. // numcheck:ignore
-- `python3 -m unittest discover -s reference/tests -v`: `28` tests pass. // numcheck:ignore
+- `python3 -m unittest discover -s reference/tests -v`: `28` tests pass (including `> 100` `|a2| = 0.75` clamp activations under `±1.0 * Delta_b[n]`). // numcheck:ignore
 
 == Freeze scope
-Closes `GAP-9` ahead of Milestone M2 FPGA RTL freeze; `GAP-3` (TPDF PRNG algorithm, word width, and seed) remains the final codec freeze gate before creating `freeze/manifest-<tag>.json` and a signed annotated tag.
+Closes `GAP-9` ahead of Milestone M2 FPGA RTL freeze; `GAP-1` (rounding tie rule), `GAP-3` (TPDF PRNG algorithm, word width, and seed), and `GAP-6` (sub-spec baseline stubs) remain open pre-freeze items before creating `freeze/manifest-<tag>.json` and a signed annotated tag.

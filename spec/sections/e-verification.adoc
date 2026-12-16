@@ -1,6 +1,6 @@
 = v6.3-REV1.5-E — Verification Plan & M1 Closure Summary
 
-Document: v6.3-REV1.5-E Verification Plan Summary (updated by ECO v6.3-rev1, ECO v6.3-rev1.2, ECO v6.3-rev1.4, and ECO v6.3-rev1.5) | Status: Milestone M1 baseline verified (`WMAS-RPT-M1-FULL-001-REV1`; ZC-{p_zc_len} DL Sync, {plus}{p_dl_pilot_stagger_step}-bin staggered pilots, and DFT CP smoother verified in Python reference tests; `PREREQ-1` cross-frame gate added by ECO v6.3-rev1.2; `GAP-9` closed by ECO v6.3-rev1.5); M2 FPGA RTL freeze candidate (pending `GAP-3` closure and signed freeze tag) | Parent: WMAS-SPEC-v6.3-REV1
+Document: v6.3-REV1.5-E Verification Plan Summary (updated by ECO v6.3-rev1, ECO v6.3-rev1.2, ECO v6.3-rev1.4, and ECO v6.3-rev1.5) | Status: Milestone M1 baseline verified (`WMAS-RPT-M1-FULL-001-REV1`; ZC-{p_zc_len} DL Sync, {plus}{p_dl_pilot_stagger_step}-bin staggered pilots, and DFT CP smoother verified in Python reference tests; `PREREQ-1` cross-frame gate added by ECO v6.3-rev1.2; `GAP-9` closed by ECO v6.3-rev1.5); M2 FPGA RTL freeze candidate (pending `GAP-1`/`GAP-3`/`GAP-6` closure and signed freeze tag) | Parent: WMAS-SPEC-v6.3-REV1
 
 == 1. Milestone M1 (DSP Reference Model) Verification — CLOSED
 

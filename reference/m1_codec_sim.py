@@ -396,19 +396,118 @@ def run_simulation(cfg: SimConfig, duration_sec: float = 0.05) -> Dict[str, floa
     sig_pow = float(np.mean(ref_l ** 2))
     noise_pow = max(float(np.mean(err ** 2)), 1e-30)
     sqnr_rms_db = 10.0 * math.log10(sig_pow / noise_pow)
-    peak_pow = 0.5 * (amp_24 ** 2)
+    peak_pow = amp_24 ** 2  # C §4.5 peak-to-noise convention (+3.01 dB above sine RMS)
     sqnr_peak_db = 10.0 * math.log10(peak_pow / noise_pow)
 
     bfp_err = m_in.astype(np.float64) - m_bfp_direct
+    bfp_sig_pow = float(np.mean(m_in.astype(np.float64) ** 2))
     bfp_noise_pow = max(float(np.mean(bfp_err ** 2)), 1e-30)
     bfp_peak_sqnr_db = 10.0 * math.log10((float(np.max(np.abs(m_in))) ** 2) / bfp_noise_pow)
+    bfp_rms_sqnr_db = 10.0 * math.log10(bfp_sig_pow / bfp_noise_pow)
 
     return {
         "sqnr_peak_db": sqnr_peak_db,
         "sqnr_rms_db": sqnr_rms_db,
         "bfp_peak_sqnr_db": bfp_peak_sqnr_db,
+        "bfp_rms_sqnr_db": bfp_rms_sqnr_db,
         "frames_simulated": float(num_frames),
     }
+
+
+def run_add2_benchmark() -> None:
+    """Reproduce every table in reports/WMAS-RPT-M1-FULL-001-ADD2.adoc."""
+    import os
+    import sys
+
+    here = os.path.dirname(os.path.abspath(__file__))
+    if here not in sys.path:
+        sys.path.insert(0, here)
+    from wmas_ref import adpcm
+
+    print("=== ADD2 §2.1: M1-COD-1 & End-to-End L=48 CMFB ===")
+    for bfp_d, adpcm_d in (("tpdf", "half"), ("tpdf", "full"), ("zero", "full")):
+        cfg = SimConfig(adpcm_dither=adpcm_d, bfp_dither=bfp_d, splitter="cmfb")
+        res = run_simulation(cfg, duration_sec=0.05)
+        print(
+            f"cmfb bfp={bfp_d:4s} adpcm={adpcm_d:4s} | "
+            f"e2e peak={res['sqnr_peak_db']:.2f} dB / rms={res['sqnr_rms_db']:.2f} dB | "
+            f"Band0_BFP peak={res['bfp_peak_sqnr_db']:.2f} dB / rms={res['bfp_rms_sqnr_db']:.2f} dB"
+        )
+
+    print("\n=== ADD2 §2.2: M1-COD-2 Multi-Tone Relock (Band 1 B=10, Frame 20 Reset) ===")
+    n_frames = 120
+    t = np.arange(n_frames * FRAME_SAMPLES_48K, dtype=np.float64) / FS
+    amp = float(1 << 21)
+    x_48k = (
+        0.40 * amp * np.sin(2.0 * math.pi * 1000.0 * t)
+        + 0.25 * amp * np.sin(2.0 * math.pi * 8500.0 * t)
+        + 0.20 * amp * np.sin(2.0 * math.pi * 14500.0 * t)
+        + 0.15 * amp * np.sin(2.0 * math.pi * 20500.0 * t)
+    )
+    relock_sample = 20 * FRAME_SAMPLES_SB
+    for splitter in ("cmfb", "dct"):
+        fb = SubbandFilterbank(mode=splitter)
+        b1_all: List[float] = []
+        for f in range(n_frames):
+            sb = fb.analyze_frame(x_48k[f * FRAME_SAMPLES_48K : (f + 1) * FRAME_SAMPLES_48K])
+            b1_all.extend(float(v) for v in sb[1])
+        for scale in (0.5, 1.0):
+            st = adpcm.AdpcmState(bits=10, delta=adpcm.DELTA_MIN)
+            rng = DeterministicTPDF(seed=0x12345678, width_bits=16)
+            e5, r5, ess, rss = [], [], [], []
+            for idx, x in enumerate(b1_all):
+                if idx == relock_sample:
+                    st.relock_reset(anchor_delta=st.delta)
+                d = rng.tpdf_unit_span() * st.delta * scale
+                _, s_hat = adpcm.encode_step(st, x, dither=d)
+                if relock_sample <= idx < relock_sample + 60:
+                    e5.append((x - s_hat) ** 2)
+                    r5.append(x ** 2)
+                if idx >= relock_sample + 516:
+                    ess.append((x - s_hat) ** 2)
+                    rss.append(x ** 2)
+            print(
+                f"splitter={splitter:4s} scale={scale:.1f} | "
+                f"5ms_NMSE={sum(e5)/max(sum(r5),1e-30):.5f} | "
+                f"ss_NMSE={sum(ess)/max(sum(rss),1e-30):.5f}"
+            )
+
+    print("\n=== ADD2 §2.3: M1-COD-2 Boundary-Clamp Stress (4800 samples: 3 kHz resonant + swept chirp+step) ===")
+    stress: List[float] = []
+    for n in range(4800):
+        if n < 3000:
+            stress.append(1200000.0 * math.sin(0.5 * math.pi * n + 0.3) + (400000.0 if 800 <= n < 1600 else 0.0))
+        else:
+            k = n - 3000
+            freq = 200.0 + (5000.0 * k / 1800.0)
+            stress.append(250000.0 * math.sin(2.0 * math.pi * freq * k / SUBBAND_FS) + (400000.0 if 400 <= k < 1000 else 0.0))
+    for bits in (10, 6, 3):
+        for scale in (0.5, 1.0):
+            st = adpcm.AdpcmState(bits=bits, delta=adpcm.DELTA_MIN)
+            rng = DeterministicTPDF(seed=0x12345678, width_bits=16)
+            a2_clamps = a1_clamps = 0
+            max_a1 = max_a2 = 0.0
+            min_tri = 10.0
+            sq_err = sq_sig = 0.0
+            for x in stress:
+                d = rng.tpdf_unit_span() * st.delta * scale
+                _, s_hat = adpcm.encode_step(st, x, dither=d)
+                if abs(st.a2) >= adpcm.A2_MAX - 1e-12:
+                    a2_clamps += 1
+                tri = (1.0 - st.a2 - adpcm.A1_MARGIN) - abs(st.a1)
+                if tri <= 1e-12:
+                    a1_clamps += 1
+                max_a1 = max(max_a1, abs(st.a1))
+                max_a2 = max(max_a2, abs(st.a2))
+                min_tri = min(min_tri, tri)
+                sq_err += (x - s_hat) ** 2
+                sq_sig += x ** 2
+            sqnr_db = 10.0 * math.log10(sq_sig / max(sq_err, 1e-30))
+            print(
+                f"B={bits:2d} scale={scale:.1f} | SQNR={sqnr_db:5.2f} dB | "
+                f"a2_clamps={a2_clamps:4d} | a1_clamps={a1_clamps:2d} | "
+                f"max|a1|={max_a1:.4f} | max|a2|={max_a2:.4f} | min_tri={min_tri:.4f}"
+            )
 
 
 def main():
@@ -419,7 +518,12 @@ def main():
     parser.add_argument("--prng-seed", type=lambda v: int(v, 0), default=0x12345678)
     parser.add_argument("--prng-bits", type=int, default=16)
     parser.add_argument("--duration", type=float, default=0.05)
+    parser.add_argument("--benchmark", choices=["single", "add2"], default="single")
     args = parser.parse_args()
+
+    if args.benchmark == "add2":
+        run_add2_benchmark()
+        return
 
     cfg = SimConfig(
         adpcm_dither=args.adpcm_dither,
@@ -432,7 +536,7 @@ def main():
     print(
         f"splitter={cfg.splitter} bfp_dither={cfg.bfp_dither} adpcm_dither={cfg.adpcm_dither} | "
         f"end2end SQNR_peak={res['sqnr_peak_db']:.2f} dB, SQNR_rms={res['sqnr_rms_db']:.2f} dB | "
-        f"M1-COD-1 Band0_BFP_peak={res['bfp_peak_sqnr_db']:.2f} dB"
+        f"M1-COD-1 Band0_BFP_peak={res['bfp_peak_sqnr_db']:.2f} dB (rms={res['bfp_rms_sqnr_db']:.2f} dB)"
     )
 
 
