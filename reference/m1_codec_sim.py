@@ -322,7 +322,9 @@ def partial_decode_gate(band0_crc_ok: bool, band_qual: Tuple[float, float, float
 
 def run_simulation(cfg: SimConfig, duration_sec: float = 0.05) -> Dict[str, float]:
     """Run Mode 0 stereo simulation and report group-delay-aligned SQNR + direct Band 0 BFP SQNR."""
-    # Independent per-quantizer-stream PRNGs (stream_id = 4 * ch + band; ch 0=Mid, 1=Side; band 0..3)
+    # Independent per-quantizer-stream PRNGs (stream_id = 4 * ch + band; ch 0=Mid, 1=Side; band 0..3).
+    # rng_bfp_direct is measurement-only (raw 48 kHz M1-COD-1 check, not in the CMFB audio output) and
+    # intentionally reuses stream_id=0 so ADD2 Band-0 direct figures match the stream-0 golden vectors.
     rng_bfp_direct = DeterministicTPDF(seed=cfg.prng_seed, stream_id=0, width_bits=cfg.prng_bits)
     rng_mid_b0 = DeterministicTPDF(seed=cfg.prng_seed, stream_id=0, width_bits=cfg.prng_bits)
     rng_side_b0 = DeterministicTPDF(seed=cfg.prng_seed, stream_id=4, width_bits=cfg.prng_bits)

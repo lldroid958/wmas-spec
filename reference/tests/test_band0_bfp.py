@@ -89,6 +89,7 @@ class Band0(unittest.TestCase):
 
     def test_tpdf_prng_and_dithered_golden_vectors(self):
         p = load_params()
+        self.assertEqual(list(tp.TPDF_SHIFTS), p["tpdf_prng_shifts"]["value"])
         self.assertEqual(tp.TPDF_WIDTH_BITS, p["tpdf_prng_width_bits"]["value"])
         self.assertEqual(tp.TPDF_BASE_SEED, p["tpdf_prng_seed"]["value"])
         self.assertEqual(tp.TPDF_WARMUP_DRAWS, p["tpdf_prng_warmup_draws"]["value"])

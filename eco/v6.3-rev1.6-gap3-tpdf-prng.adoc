@@ -9,6 +9,7 @@
 ////
 changes:
   - {param: tpdf_prng_bits_total, new: 32}
+  - {param: tpdf_prng_shifts, new: [13, 17, 5]}
   - {param: tpdf_prng_width_bits, new: 16}
   - {param: tpdf_prng_seed, new: 305419896}
   - {param: tpdf_prng_warmup_draws, new: 16}
@@ -41,8 +42,8 @@ This ECO closes both `GAP-3` and `GAP-1` ahead of Milestone M2 FPGA RTL freeze:
 - `eco/BACKLOG.adoc`: marked `GAP-1` and `GAP-3` as `CLOSED by ECO v6.3-rev1.6`.
 
 == Parameter changes
-- `params/band0_bfp.yaml`: added `tpdf_prng_bits_total` (`32`), `tpdf_prng_width_bits` (`16`), `tpdf_prng_seed` (`305419896` = `0x12345678`), `tpdf_prng_warmup_draws` (`16`), and `tpdf_streams_per_pair` (`8`).
-- `params/reconciliation.yaml`: added `BFP-12` and `BFP-13`.
+- `params/band0_bfp.yaml`: added `tpdf_prng_bits_total` (`32`), `tpdf_prng_shifts` (`[13, 17, 5]`), `tpdf_prng_width_bits` (`16`), `tpdf_prng_seed` (`305419896` = `0x12345678`), `tpdf_prng_warmup_draws` (`16`), and `tpdf_streams_per_pair` (`8`).
+- `params/reconciliation.yaml`: added `BFP-12`, `BFP-13`, and `BFP-14`.
 
 == Reference-model and vector impact
 - `reference/wmas_ref/tpdf_prng.py`: normative `derive_stream_seed()` (SplitMix32/fmix32) and `TpdfPrng` (`xorshift32`, `16`-draw warm-up, upper-`16`-bit `Q16`, `u_1 + u_2` consumption order). // numcheck:ignore
@@ -51,7 +52,9 @@ This ECO closes both `GAP-3` and `GAP-1` ahead of Milestone M2 FPGA RTL freeze:
 - `reference/gen_vectors.py`: regenerated `reference/vectors/band0_bfp_tpdf_vectors.json` (`16` dithered vectors across `e_b = 0..15`, zero-dither `band0_bfp_boundaries.json` unchanged). // numcheck:ignore
 
 == Verification impact
-- `tools/derive_check.py`: `137` checks (`BFP-12` and `BFP-13` added), `0` failed, `1` pre-existing `LAT-16` warning. // numcheck:ignore
+- `tools/derive_check.py`: `138` checks (`BFP-12`, `BFP-13`, `BFP-14` added), `0` failed, `1` pre-existing `LAT-16` warning. // numcheck:ignore
+- `tools/numcheck.py prose`: `227` total un-sourced literals vs. `350` baseline (`c-codec.adoc` `21` vs. `44` baseline; `0` regressions). // numcheck:ignore
+- `tools/numcheck.py eco`: `ECO numbers OK` across all `7` ECOs. // numcheck:ignore
 - `python3 -m unittest discover -s reference/tests -v`: `29` tests pass (covering SplitMix32 per-stream independence, `16`-draw warm-up, `u_1 + u_2` consumption order, `GAP-1` half-away-from-zero ties, PRNG independence across `C3` resets, and bit-exact dithered golden vectors). // numcheck:ignore
 
 == Freeze scope

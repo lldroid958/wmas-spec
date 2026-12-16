@@ -15,6 +15,7 @@ bfp_input_max:     {value: 32767, unit: LSB, spec: "v6.3 §7.2"}
 pcm_min:           {value: -32768, unit: LSB, spec: "C §5.1 / v6.3 §7.2"}
 pcm_max:           {value: 32767, unit: LSB, spec: "C §5.1 / v6.3 §7.2"}
 tpdf_prng_bits_total: {value: 32, unit: bits, spec: "C §5.1-5.2 (GAP-3 closed: xorshift32 shifts 13, 17, 5)"}
+tpdf_prng_shifts:     {value: [13, 17, 5], unit: shifts, spec: "C §5.1-5.2 (GAP-3 closed: xorshift32 shift triplet)"}
 tpdf_prng_width_bits: {value: 16, unit: bits, spec: "C §5.1-5.2 (GAP-3 closed: upper 16 bits Q16 slice)"}
 tpdf_prng_seed:    {value: 305419896, unit: u32, spec: "C §5.1-5.2 (GAP-3 closed: base seed 0x12345678, SplitMix32 per-stream, zero-guard 0x9E3779B9)"}
 tpdf_prng_warmup_draws: {value: 16, unit: draws, spec: "C §5.1-5.2 (GAP-3 closed: warm-up draws discarded after stream init)"}

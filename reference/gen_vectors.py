@@ -52,7 +52,7 @@ def tpdf_vectors():
 
 def main():
     os.makedirs(OUT, exist_ok=True)
-    doc = {"model": "band0_bfp", "rounding": b0.ROUNDING, "dither": "none (zero-dither boundaries)",
+    doc = {"model": "band0_bfp", "rounding": b0.ROUNDING, "dither": "none (GAP-3)",
            "vectors": boundary_vectors()}
     with open(os.path.join(OUT, "band0_bfp_boundaries.json"), "w", encoding="utf-8") as f:
         json.dump(doc, f, indent=1, sort_keys=True)

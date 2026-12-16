@@ -58,10 +58,11 @@ class TpdfPrng:
             self.next_u32()
 
     def next_u32(self) -> int:
+        s1, s2, s3 = TPDF_SHIFTS
         x = self.state
-        x ^= (x << 13) & 0xFFFFFFFF
-        x ^= (x >> 17) & 0xFFFFFFFF
-        x ^= (x << 5) & 0xFFFFFFFF
+        x ^= (x << s1) & 0xFFFFFFFF
+        x ^= (x >> s2) & 0xFFFFFFFF
+        x ^= (x << s3) & 0xFFFFFFFF
         self.state = x & 0xFFFFFFFF
         return self.state
 
