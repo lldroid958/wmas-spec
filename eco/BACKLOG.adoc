@@ -24,9 +24,10 @@ A §6.0 lists IEM stage values only.
 Under the stage-equality assumption that reconciles the fast mic total (2.01 ms), the 2.67 ms spec-allowance mic total implies a mic output stage of -0.028 ms.
 See tools/derive_check.py check LAT-16.
 
-== GAP-6  Sub-spec stubs
-B §12-15, C §1-4 and §8-12, D §1-10 and E are summaries that defer to v6.0 to v6.2.1 documents not in this repository.
-Import those baselines as earlier commits, or restate the normative content, before the first freeze.
+== GAP-6  Sub-spec stubs (IN PROGRESS: C §1–4 CLOSED by ECO v6.3-rev1.7)
+B §12-15, C §8-12, D §1-10 and E are summaries that defer to v6.0 to v6.2.1 documents not in this repository.
+`C §1–4` (signal flow, 25-bit lossless Joint M/S transform, and `L=48`, `M=4` NPR CMFB with frozen 24-tap symmetric prototype `cmfb_proto_half`) is now restated normatively in `spec/sections/c-codec.adoc` §1–4, `params/codec_cmfb.yaml`, `reference/wmas_ref/cmfb.py`, and `reference/tests/test_cmfb.py` (`ECO v6.3-rev1.7`).
+Import or restate the remaining baselines (`B §12–15`, `C §8–12`, `D §1–10`, `E`) before the first freeze.
 
 == GAP-7  ADPCM step-size multiplier table M_b(q) & Delta_min (CLOSED by ECO v6.3-rev1)
 C §5.2 previously specified `Delta_b[n+1] = clamp(Delta_b[n] * M_b(q_b[n]), Delta_min, Delta_max)` without tabulating `M_b(q)` or `Delta_min`.

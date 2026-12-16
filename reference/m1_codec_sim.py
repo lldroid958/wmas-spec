@@ -21,6 +21,12 @@ from dataclasses import dataclass
 from typing import Dict, List, Tuple
 import numpy as np
 
+from wmas_ref.cmfb import (
+    CMFB_GROUP_DELAY_SAMPLES,
+    CmfbFilterbank,
+    ms_forward_25bit as _ref_ms_fwd,
+    ms_inverse_25bit as _ref_ms_inv,
+)
 from wmas_ref.tpdf_prng import TpdfPrng as DeterministicTPDF
 
 FS = 48000
@@ -29,7 +35,7 @@ SUBBAND_FS = 12000           # 4 bands -> 12 kHz subband rate
 FRAME_SAMPLES_SB = 6         # 6 samples per 0.50 ms frame
 NUM_BANDS = 4
 CMFB_TAPS = 48
-CMFB_DELAY_SAMPLES = 44  # L - 1 - (M - 1) = 44 samples for s%4==3 decimation + step==0 upsampling
+CMFB_DELAY_SAMPLES = CMFB_GROUP_DELAY_SAMPLES  # 47 samples (0.979 ms) per C §3 / wmas_ref.cmfb
 ADPCM_SYNC_RESET_FRAMES = 100       # C3: 100 frames (50 ms)
 
 # Mode 0 baseline bit allocations: (B0, B1, B2, B3)
@@ -72,53 +78,23 @@ def round_half_away_array(x: np.ndarray) -> np.ndarray:
 
 def ms_forward_25bit(left_24: np.ndarray, right_24: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
     """25-bit lossless Mid/Side transform prior to quantization: M = L + R, S = L - R."""
-    l64 = left_24.astype(np.int64)
-    r64 = right_24.astype(np.int64)
-    return l64 + r64, l64 - r64
+    m_list, s_list = _ref_ms_fwd(left_24.tolist(), right_24.tolist())
+    return np.asarray(m_list, dtype=np.int64), np.asarray(s_list, dtype=np.int64)
 
 
 def ms_inverse_25bit(mid_25: np.ndarray, side_25: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
     """Inverse M/S transform: L = (M + S) / 2, R = (M - S) / 2."""
-    return 0.5 * (mid_25 + side_25), 0.5 * (mid_25 - side_25)
-
-
-def design_l48_kaiser_cmfb(
-    num_taps: int = 48, num_bands: int = 4, beta: float = 8.0
-) -> Tuple[np.ndarray, np.ndarray]:
-    """Design L=48 Kaiser-windowed (beta=8.0) cosine-modulated prototype & M=4 analysis/synthesis bank."""
-    n = np.arange(num_taps, dtype=np.float64)
-    m_mid = (num_taps - 1) / 2.0
-    wc = math.pi / (2.0 * num_bands)
-    idx = n - m_mid
-    h_lp = np.where(np.isclose(idx, 0.0), wc / math.pi, np.sin(wc * idx) / (math.pi * idx))
-    win = np.i0(beta * np.sqrt(np.maximum(0.0, 1.0 - ((n - m_mid) / m_mid) ** 2))) / np.i0(beta)
-    proto = h_lp * win
-
-    k_idx = np.arange(num_bands, dtype=np.float64)[:, None]
-    n_row = n[None, :]
-    theta = ((-1.0) ** k_idx) * (math.pi / 4.0)
-    mod = (
-        2.0
-        * math.sqrt(1.0 / num_bands)
-        * np.cos(((2.0 * k_idx + 1.0) * math.pi / (2.0 * num_bands)) * (n_row - m_mid) + theta)
-    )
-    h_ana = proto[None, :] * mod
-    h_syn = h_ana[:, ::-1].copy()
-    return h_ana, h_syn
+    l_list, r_list = _ref_ms_inv(mid_25.tolist(), side_25.tolist())
+    return np.asarray(l_list, dtype=np.float64), np.asarray(r_list, dtype=np.float64)
 
 
 class SubbandFilterbank:
-    """Supports M=4 subband splitting/synthesis via L=48 CMFB or M1 block-DCT prototype."""
+    """Supports M=4 subband splitting/synthesis via frozen L=48 NPR CMFB (wmas_ref.cmfb) or M1 block-DCT."""
 
     def __init__(self, mode: str = "cmfb"):
         self.mode = mode
         if mode == "cmfb":
-            self.h_ana, self.h_syn = design_l48_kaiser_cmfb(num_taps=CMFB_TAPS, num_bands=NUM_BANDS, beta=8.0)
-            self.tap_len = self.h_ana.shape[1]
-            self.in_buf = np.zeros(self.tap_len, dtype=np.float64)
-            self.up_buf = np.zeros((NUM_BANDS, self.tap_len), dtype=np.float64)
-            self._gain = 1.0
-            self._gain = self._calibrate_gain()
+            self._cmfb = CmfbFilterbank()
         elif mode == "dct":
             k = np.arange(4)[:, None]
             n = np.arange(4)[None, :]
@@ -127,55 +103,19 @@ class SubbandFilterbank:
         else:
             raise ValueError(f"Unsupported splitter mode: {mode}")
 
-    def _calibrate_gain(self) -> float:
-        saved_in = self.in_buf.copy()
-        saved_up = self.up_buf.copy()
-        self.in_buf.fill(0.0)
-        self.up_buf.fill(0.0)
-        fsig = np.arange(960, dtype=np.float64)
-        tone = 10000.0 * np.sin(2.0 * math.pi * 1000.0 * fsig / FS)
-        outs = []
-        for i in range(0, len(tone), FRAME_SAMPLES_48K):
-            sb = self.analyze_frame(tone[i : i + FRAME_SAMPLES_48K])
-            outs.append(self.synthesize_frame(sb))
-        rec = np.concatenate(outs)
-        self.in_buf = saved_in
-        self.up_buf = saved_up
-        rms_in = np.sqrt(np.mean(tone[240:720] ** 2))
-        rms_out = np.sqrt(np.mean(rec[240 + CMFB_DELAY_SAMPLES : 720 + CMFB_DELAY_SAMPLES] ** 2))
-        return (rms_out / rms_in) if rms_out > 0 else 1.0
-
     def analyze_frame(self, x_24: np.ndarray) -> np.ndarray:
         """Convert 24 input samples (0.50 ms @ 48 kHz) into shape (4, 6) subband samples @ 12 kHz."""
         if self.mode == "dct":
             blocks = x_24.reshape(FRAME_SAMPLES_SB, NUM_BANDS).astype(np.float64)
             return self.dct4 @ blocks.T
-
-        out = np.zeros((NUM_BANDS, FRAME_SAMPLES_SB), dtype=np.float64)
-        sb_ptr = 0
-        for s in range(FRAME_SAMPLES_48K):
-            self.in_buf = np.roll(self.in_buf, 1)
-            self.in_buf[0] = float(x_24[s])
-            if (s % NUM_BANDS) == (NUM_BANDS - 1):
-                out[:, sb_ptr] = self.h_ana @ self.in_buf
-                sb_ptr += 1
-        return out
+        return np.asarray(self._cmfb.analyze_frame(x_24.tolist()), dtype=np.float64)
 
     def synthesize_frame(self, sb_4x6: np.ndarray) -> np.ndarray:
         """Reconstruct 24 samples @ 48 kHz from shape (4, 6) subband samples @ 12 kHz."""
         if self.mode == "dct":
             rec_blocks = (self.dct4.T @ sb_4x6).T
             return rec_blocks.reshape(FRAME_SAMPLES_48K)
-
-        out = np.zeros(FRAME_SAMPLES_48K, dtype=np.float64)
-        for sb_idx in range(FRAME_SAMPLES_SB):
-            for step in range(NUM_BANDS):
-                sample_in = sb_4x6[:, sb_idx] if step == 0 else np.zeros(NUM_BANDS, dtype=np.float64)
-                for b in range(NUM_BANDS):
-                    self.up_buf[b] = np.roll(self.up_buf[b], 1)
-                    self.up_buf[b, 0] = sample_in[b]
-                out[sb_idx * NUM_BANDS + step] = float(np.sum(self.h_syn * self.up_buf)) / self._gain
-        return out
+        return np.asarray(self._cmfb.synthesize_frame(sb_4x6.tolist()), dtype=np.float64)
 
 
 def band0_bfp_encode_decode(

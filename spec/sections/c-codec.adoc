@@ -1,10 +1,34 @@
-= v6.3-REV1.6-C — Codec Specification
+= v6.3-REV1.7-C — Codec Specification
 
-Document: v6.3-REV1.6-C Codec Specification (updated from v6.2.2-C by ECO v6.3-rev1, ECO v6.3-rev1.4, ECO v6.3-rev1.5, and ECO v6.3-rev1.6) | Status: Freeze candidate for Milestone M2 FPGA RTL (GAP-1, GAP-3, GAP-7, GAP-9, and C1–C4 closed; GAP-6 sub-spec stubs pending before signed freeze tag); D5 threshold logic closed (subjective listening deferred to M2/M3) | Parent: WMAS-SPEC-v6.3-REV1 | Supersedes: v6.2.2-C, v6.2.1-C
+Document: v6.3-REV1.7-C Codec Specification (updated from v6.2.2-C by ECO v6.3-rev1, ECO v6.3-rev1.4, ECO v6.3-rev1.5, ECO v6.3-rev1.6, and ECO v6.3-rev1.7) | Status: Freeze candidate for Milestone M2 FPGA RTL (C §1–4, GAP-1, GAP-3, GAP-7, GAP-9, and C1–C4 closed; GAP-6 remaining stubs C §8–12 pending before signed freeze tag); D5 threshold logic closed (subjective listening deferred to M2/M3) | Parent: WMAS-SPEC-v6.3-REV1 | Supersedes: v6.2.2-C, v6.2.1-C
 
-== 1–4. Signal flow, Joint M/S transform, and L=48 NPR CMFB
+== 1. Codec signal flow and framing
 
-Signal flow, 25-bit lossless Joint Mid/Side transform (M_25 = L + R, S_25 = L - R), and L=48 Kaiser-windowed (beta=8.0) Near-Perfect Reconstruction CMFB (M=4 bands: 0–6, 6–12, 12–18, 18–24 kHz at 12 kHz sub-band rate, 6 samples/frame, 47-sample = 0.979 ms delay) remain bit-exact as defined in v6.0-C/v6.2.2-C §1–§4.
+The audio codec operates at {p_audio_fs_hz} Hz on {p_ms_input_bits}-bit linear signed PCM (`[-2^23, +2^23 - 1]`), framed into {p_cmfb_frame_samples_48k}-sample ({p_superframe_us} µs = `0.50` ms) blocks aligned to the TDD superframe:
+
+* Downlink stereo encoder: accepts `(L, R)` pairs, applies the {p_ms_domain_bits}-bit lossless Joint M/S transform (§2), decomposes each M/S channel via the `L={p_cmfb_taps}`, `M={p_cmfb_bands}` NPR CMFB (§3) into {p_cmfb_bands} subbands of {p_cmfb_frame_samples_subband} samples/frame at {p_adpcm_subband_rate_khz} kHz, encodes Band 0 with stateless 16-bit BFP PCM (§5.1) and Bands 1–3 with leak-free 2nd-order ADPCM (§5.2), and packs the {p_dl_required_bits_total}-bit stereo-pair block (§6–7).
+* Uplink mono encoder: decomposes single-channel {p_ms_input_bits}-bit PCM via the same `L={p_cmfb_taps}`, `M={p_cmfb_bands}` CMFB into {p_cmfb_frame_samples_subband} samples/band/frame, encodes Band 0 with 14-bit BFP PCM and Bands 1–2 with 7/3-bit ADPCM, and packs the 174-bit UL block (§7.2).
+* Decoder path: performs CRC/soft-LLR partial-decode gating (§8–12), reconstructs subbands via BFP/ADPCM inverse steps, synthesizes {p_cmfb_frame_samples_48k} samples at {p_audio_fs_hz} Hz through the synthesis CMFB (§3), applies inverse Joint M/S on DL (§2), and passes the output through the safety limiter and hard clipper (§8–12).
+
+== 2. Joint Mid/Side (M/S) stereo transform ({p_ms_domain_bits}-bit lossless)
+
+For every DL stereo sample index `n`, the encoder SHALL apply the exact {p_ms_domain_bits}-bit lossless Mid/Side transform (`M[n], S[n] in [-2^24, +2^24]`):
+
+* Forward transform: `M[n] = L[n] + R[n]` and `S[n] = L[n] - R[n]`.
+* Inverse transform: `L_hat[n] = 0.5 * (M_hat[n] + S_hat[n])` and `R_hat[n] = 0.5 * (M_hat[n] - S_hat[n])`.
+* Bit-allocation coupling: Modes 0–15 (§6) dynamically partition 53 sample bits/pair across `(M, S)` while Band 0 BFP (§5.1) tracks the full `|x| <= 2^24` {p_ms_domain_bits}-bit M/S range.
+
+== 3. L={p_cmfb_taps}, M={p_cmfb_bands} Kaiser-initialized NPR CMFB
+
+The filterbank SHALL split the {p_audio_fs_hz} Hz signal into {p_cmfb_bands} critically sampled subbands (`0–6`, `6–12`, `12–18`, `18–24` kHz) at {p_adpcm_subband_rate_khz} kHz ({p_cmfb_frame_samples_subband} samples/band/frame):
+
+* Prototype filter: `L={p_cmfb_taps}` symmetric real prototype `p[n]` (`n = 0..47`, `p[47 - n] = p[n]`), initialized with a Kaiser window (`beta = {p_cmfb_kaiser_beta}`) and refined for power-complementary NPR (`p[0..23]` frozen in `params/codec_cmfb.yaml` `cmfb_proto_half` and `reference/wmas_ref/cmfb.py`). // numcheck:ignore
+* Analysis & synthesis modulation (`k = 0..3`, `n = 0..47`, `m_mid = 23.5`, unity passband gain): `h_ana[k, n] = (2 / sqrt({p_cmfb_bands})) * p[n] * cos(((2*k + 1) * pi / (2*{p_cmfb_bands})) * (n - m_mid) + (-1)^k * pi/4)` and `h_syn[k, n] = {p_cmfb_bands} * h_ana[k, 47 - n]`. // numcheck:ignore
+* Decimation & upsampling alignment: analysis decimates every {p_cmfb_bands} input samples (`s mod {p_cmfb_bands} == 0`); synthesis zero-stuffs by {p_cmfb_bands} (`step == 0`), yielding exact group delay `{p_cmfb_group_delay_samples}` samples (`{p_cmfb_delay_ms}` ms at {p_audio_fs_hz} Hz) and multi-tone NPR reconstruction error `< {p_cmfb_npr_error_max_db}` dB (`~-89.6 dB` in `test_cmfb.py`). // numcheck:ignore
+
+== 4. Reference implementation and verification
+
+Bit-exact M/S and `L={p_cmfb_taps}` NPR CMFB behavior is implemented in `reference/wmas_ref/cmfb.py` (`ms_forward_25bit`, `ms_inverse_25bit`, `CmfbFilterbank`) and verified in `reference/tests/test_cmfb.py` (`47`-sample group delay and `< {p_cmfb_npr_error_max_db}` dB multi-tone NPR error).
 
 === 4.5 SQNR measurement convention and crest-factor characterization
 

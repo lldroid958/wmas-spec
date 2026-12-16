@@ -1,0 +1,37 @@
+# Codec signal flow, 25-bit M/S transform, and L=48 M=4 NPR CMFB.  Normative text: C §1-4.
+ms_input_bits:             {value: 24,   unit: bits,    spec: "C §1-2 (24-bit linear signed PCM input)"}
+ms_domain_bits:            {value: 25,   unit: bits,    spec: "C §2 (25-bit lossless M/S domain [-2^24, +2^24])"}
+cmfb_taps:                 {value: 48,   unit: taps,    spec: "C §3 (L=48 prototype filter length)"}
+cmfb_bands:                {value: 4,    unit: bands,   spec: "C §3 (M=4 critically sampled subbands)"}
+cmfb_kaiser_beta:          {value: 8.0,  unit: beta,    spec: "C §3 (Kaiser beta=8.0 initialization)"}
+cmfb_group_delay_samples:  {value: 47,   unit: samples, spec: "C §3 (L - 1 = 47 samples = 0.979 ms @ 48 kHz)"}
+cmfb_frame_samples_48k:    {value: 24,   unit: samples, spec: "C §1 (0.50 ms frame @ 48 kHz)"}
+cmfb_frame_samples_subband: {value: 6,   unit: samples, spec: "C §1 (0.50 ms frame @ 12 kHz subband rate)"}
+cmfb_proto_half:
+  value:
+    - 1.5525595e-05
+    - 3.2851911e-05
+    - 6.0917605e-05
+    - 0.000128704453
+    - 0.000306660663
+    - 0.000691303766
+    - 0.00133228032
+    - 0.002120453933
+    - 0.002669780714
+    - 0.002268815274
+    - 1.9086682e-05
+    - -0.004785678073
+    - -0.012109458351
+    - -0.020627135576
+    - -0.027431191719
+    - -0.028252108575
+    - -0.018331454215
+    - 0.006166634046
+    - 0.046595790337
+    - 0.100659186368
+    - 0.162130962834
+    - 0.221742124504
+    - 0.269138397904
+    - 0.295408500106
+  unit: coeff
+  spec: "C §3 (Frozen L=48 symmetric prototype half p[0..23], p[47-n] = p[n]; NPR < -80 dB)"
