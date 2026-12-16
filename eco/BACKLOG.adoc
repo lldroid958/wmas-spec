@@ -41,3 +41,23 @@ the 10 MHz RF channel (§2.1) and 5-row latency / LDPC wording (§2.2) in `WMAS-
 == GAP-9  Bands 1–3 ADPCM dither amplitude (+-1.0 Delta vs. +-0.5 Delta) (M2 FREEZE BLOCKER)
 C §5.2 writes `r'_b[n] = r_b[n] + d_1 - d_2` (+-1.0 Delta in quantizer LSB units), whereas `m1_codec_sim.py` computes `tpdf_1lsb(rng, 1)[0] * delta * 0.5` (+-0.5 Delta).
 Human decision required prior to M2 freeze: confirm whether normative ADPCM dither is `+-1.0 Delta` (update `m1_codec_sim.py`) or `+-0.5 Delta` (document `+-0.5 Delta` in `spec/sections/c-codec.adoc` §5.2).
+
+== Future Considerations (Post-M2 / Architecture, RF Hardware & Validation Backlog)
+
+The items below record architectural, RF-hardware, and experimental-validation gaps identified during pre-freeze review for future ECOs and Milestone M3/v7 planning.
+They do not alter the committed M1/M2 baseline.
+
+=== Area 1: RF Front-End Linearity, Selectivity & Oscillator Impairment (Hardware / M3 Bench)
+* *Receiver front-end linearity & adjacent-channel selectivity:* OFDM DSP cannot recover signals clipped or intermodulated in the analog front end; M3 bench testing SHOULD measure blocking, adjacent-channel selectivity, AGC headroom, LNA/SAW filtering, and IIP3/P1dB overload limits.
+* *Strong nearby RF transmitters (desensitisation & intermodulation):* Characterize receiver desense and intermodulation distortion (IMD) under strong nearby in-band and out-of-band transmitters alongside `D6` PA ACLR and 2.4 GHz coexistence desense.
+* *Oscillator residual CFO & phase noise:* Beyond steady-state CFO tracking (`<< 0.01 ppm`), quantify AD936x LO phase-noise contribution to the `-34.0 dB` combined EVM floor (coupled to `RK-8` / `M3-CLK-1` Option B jitter-cleaning PLL).
+
+=== Area 2: Downlink Diversity, Coding & Adaptive Resource Allocation (PHY / Future ECOs)
+* *Downlink transmit diversity (`2x2 CDD / SFBC`):* DL spatial diversity (`D=1` switched beltpack RX) is weaker than UL (`2x2` MRC); evaluate base `2x2` CDD/SFBC (already registered as a `D1`/`B §8` trade option) to raise `d_eff` against severe multipath fades and correlated shadowing across beltpack antennas.
+* *Stronger FEC (short LDPC or CRC-aided Polar):* Evaluate replacing punctured `K=7` convolutional coding at `~400`-bit blocks (`~1.5–2 dB` estimated gain within the `35 us` decode budget, registered in `B §8`) to expand thermal-noise and severe-fade margin.
+* *Adaptive frequency and resource allocation:* Explore dynamically reducing reliance on degraded subcarriers, redistributing payload across healthier frequency regions, or adapting coding rates from channel estimates (per ETSI WMAS guidance), trading off control-plane overhead, latency, and beltpack power against static bijective rotation.
+* *Long interference bursts & correlated band-wide fades:* Evaluate how burst-error durations exceeding interleaver depth and correlated band-wide shadowing interact with fast standby-slot hopping (`D §1–3`) and the `C6` show-hour outage budget.
+
+=== Area 3: Experimental Validation & SINR Accounting (M3 Bench)
+* *Effective SINR vs. physical RF SNR reporting:* Ensure M3 verification reports distinguish physical RF input SNR (`42.4 dB` thermal) from the `33.3 dB` effective SINR ceiling (thermal + `-34.0 dB` EVM + estimation NMSE), avoiding misinterpreting SINR as RF front-end gain.
+* *Three-condition PER vs. input RF SNR characterization:* In `M3-RF-1`, measure PER against input RF SNR under three isolated regimes to quantify how much theoretical frequency-diversity and channel-estimation gain survives in real venues: (1) AWGN only, (2) frequency-selective multipath, and (3) multipath combined with a moving body-shadowing model.
