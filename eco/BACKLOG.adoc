@@ -47,6 +47,18 @@ Human decision required prior to M2 freeze: confirm whether normative ADPCM dith
 The items below record architectural, RF-hardware, and experimental-validation gaps identified during pre-freeze review for future ECOs and Milestone M3/v7 planning.
 They do not alter the committed M1/M2 baseline.
 
+=== Guiding Principle: RF–PHY Co-Design (Optimise for the Recoverable Operating Envelope)
+
+The system SHOULD NOT pursue RF hardware perfection in isolation, nor assume sophisticated DSP can compensate for every RF deficiency; RF hardware and PHY/DSP SHALL be designed and validated as complementary parts of a single communication system, with the experimental balance determined via M3 bench characterization.
+The RF front end MUST deliver a sufficiently clean and undistorted signal for the PHY to operate reliably, and within that recoverable operating envelope, PHY techniques SHOULD extract the maximum possible information from imperfect channel conditions.
+Minimum RF performance SHALL mean a measured, validated engineering threshold under realistic stress, not merely a target that happens to work in a favourable test environment.
+
+This principle governs Areas 1–3 below through three priorities:
+
+1. *RF integrity (Area 1):* Ensure adequate link budget, receiver sensitivity, front-end linearity, selectivity, and resistance to desensitisation and interference, preventing irreversible signal degradation before digital processing.
+2. *PHY recovery capability (Area 2):* Exploit channel estimation, equalisation, diversity, interleaving, and FEC to tolerate noise, fading, multipath, and interference within the recoverable operating envelope.
+3. *Measured system performance (Area 3):* Characterise the combined RF–PHY system using packet error rate (PER) against physical RF input SNR under AWGN, frequency-selective multipath, body shadowing, and interference conditions; evaluate RF and PHY performance both independently and end-to-end.
+
 === Area 1: RF Front-End Linearity, Selectivity & Oscillator Impairment (Hardware / M3 Bench)
 * *Receiver front-end linearity & adjacent-channel selectivity:* OFDM DSP cannot recover signals clipped or intermodulated in the analog front end; M3 bench testing SHOULD measure blocking, adjacent-channel selectivity, AGC headroom, LNA/SAW filtering, and IIP3/P1dB overload limits.
 * *Strong nearby RF transmitters (desensitisation & intermodulation):* Characterize receiver desense and intermodulation distortion (IMD) under strong nearby in-band and out-of-band transmitters alongside `D6` PA ACLR and 2.4 GHz coexistence desense.
