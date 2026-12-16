@@ -8,7 +8,7 @@ Three layers, one source of truth each.
 | Numbers | YAML / CSV (JSON is a generated export) | `params/` |
 | Bit-exact behavior | Python reference model + golden vectors | `reference/` |
 
-`archive/` holds the original v6.2.2 Word document the repository was imported from.
+`archive/` holds documents that should be deemed superceded.
 `eco/` holds engineering change orders; `eco/BACKLOG.adoc` lists gaps found while making the spec executable.
 `tools/` holds the checks.
 `AGENTS.md` is the instruction file for Claude, Gemini and other agents (`CLAUDE.md` and `GEMINI.md` point to it).
@@ -32,12 +32,6 @@ A disagreement between layers is a defect, resolved by an ECO.
 
     pip install pyyaml
     make check
-
-## Status of the import
-
-The prose is a mechanical conversion of the Word file.
-It is not yet in RFC 2119 language and many numbers are still literals in prose; the ratchet baseline records the current count.
-Sub-specs B, C, D and E contain summary stubs that defer to earlier documents (see `eco/BACKLOG.adoc`, GAP-6).
 
 ## License
 
