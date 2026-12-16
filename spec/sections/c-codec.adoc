@@ -1,6 +1,6 @@
-= v6.3-REV1.4-C — Codec Specification
+= v6.3-REV1.5-C — Codec Specification
 
-Document: v6.3-REV1.4-C Codec Specification (updated from v6.2.2-C by ECO v6.3-rev1 and ECO v6.3-rev1.4) | Status: Freeze candidate for Milestone M2 FPGA RTL (GAP-7, C1–C4 closed; GAP-3 dither PRNG/seed and GAP-9 ADPCM dither amplitude pending before signed freeze tag); D5 threshold logic closed (subjective listening deferred to M2/M3) | Parent: WMAS-SPEC-v6.3-REV1 | Supersedes: v6.2.2-C, v6.2.1-C
+Document: v6.3-REV1.5-C Codec Specification (updated from v6.2.2-C by ECO v6.3-rev1, ECO v6.3-rev1.4, and ECO v6.3-rev1.5) | Status: Freeze candidate for Milestone M2 FPGA RTL (GAP-7, GAP-9, and C1–C4 closed; GAP-3 dither PRNG/seed pending before signed freeze tag); D5 threshold logic closed (subjective listening deferred to M2/M3) | Parent: WMAS-SPEC-v6.3-REV1 | Supersedes: v6.2.2-C, v6.2.1-C
 
 == 1–4. Signal flow, Joint M/S transform, and L=48 NPR CMFB
 
@@ -38,7 +38,7 @@ Band 0 Mid and Side streams use stateless Block-Floating-Point PCM per 6-sample 
 Bands 1, 2, and 3 use 2nd-order backward-adaptive ADPCM with decoder-identical state updates:
 
 * Prediction: s_tilde_b[n] = a_\{1,b} * s_hat_b[n-1] + a_\{2,b} * s_hat_b[n-2]
-* Residual & Dither (`GAP-9`): r_b[n] = x_b[n] - s_tilde_b[n]; r'_b[n] = r_b[n] + d_1 - d_2 (note: `m1_codec_sim.py` applies half-LSB `±0.5 * Delta_b[n]` TPDF dither rather than full-LSB `±1.0 * Delta_b[n]`; human decision required prior to M2 freeze).
+* Residual & Dither (`GAP-9` closed): r_b[n] = x_b[n] - s_tilde_b[n]; the encoder SHALL add full-LSB TPDF dither (`±{p_adpcm_dither_scale_lsb} * Delta_b[n]` span, Schuchman dead-zone linearization) according to `r'_b[n] = r_b[n] + (u_1 + u_2) * {p_adpcm_dither_scale_lsb} * Delta_b[n]` with `u_1, u_2 ~ U(-0.5, +0.5)` (note: historical M1 report `WMAS-RPT-M1-FULL-001-REV1` measured `0.5 * Delta_b[n]`; bit-exact PRNG/seed remains gated on `GAP-3`).
 * Quantize & Reconstruct (`C2` mid-rise 1-bit fix): For `B_b >= 2`, `q_b[n] = clamp(round(r'_b[n] / Delta_b[n]), -2^\{B_b-1}, 2^\{B_b-1}-1)` and `r_hat_b[n] = q_b[n] * Delta_b[n]`. For `B_b = 1` (Mode 1 Side Band 2), the encoder SHALL use symmetric 1-bit mid-rise quantization `q_1[n] in \{-1, +1}` (`+1` if `r'_1[n] >= 0`, `-1` otherwise) with `r_hat_1[n] = 0.5 * q_1[n] * Delta_1[n]` (`±0.5 * Delta_1[n]`) so both positive and negative residuals are coded symmetrically.
 * Leak-Free State Update (alpha = 1): s_hat_b[n] = s_tilde_b[n] + r_hat_b[n] (no 31/32 leak factor; bounded drift via synchronized periodic reset per §5.3).
 * Step-Size Adaptation & Bound (`GAP-7` / `C1` closed): Delta_b[n+1] = clamp(Delta_b[n] * M_b(q_b[n]), {p_adpcm_delta_min}, Delta_max), with Delta_min = {p_adpcm_delta_min} LSB and Delta_max = 2^\{24 - B_b + 1} LSB (so Delta_max * 2^\{B_b - 1} = 2^\{24} full-scale across bands: e.g., B=10 -> Delta_max = 2^15 = 32,768; B=6 -> 2^19 = 524,288; B=3 -> 2^22 = 4,194,304).

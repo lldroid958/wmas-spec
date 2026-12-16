@@ -3,7 +3,7 @@
 WMAS M1/M2 DSP Reference Codec Simulation (aligned with WMAS-SPEC-v6.3-REV1.4-C & -E).
 
 Configurable options:
-  - GAP-9: Bands 1-3 ADPCM dither ('full' = +-1.0*Delta, 'half' = +-0.5*Delta, 'zero' = 0)
+  - GAP-9 (CLOSED): normative Bands 1-3 ADPCM dither is 'full' (+-1.0*Delta); 'half'/'zero' retained for trade sweeps
   - GAP-3: Band 0 TPDF dither ('zero' = zero-dither conformance, 'tpdf' = seeded PRNG TPDF)
   - Subband filterbank: 'cmfb' (L=48 Kaiser beta=8.0, M=4 bands) or 'dct' (M1 block-DCT)
 

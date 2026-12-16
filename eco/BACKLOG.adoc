@@ -38,9 +38,9 @@ Imported from `m1_codec_sim.py` (`Delta_min = 1.0`, Jayant tables for `B = 1..4`
 Three summary-PDF discrepancies were resolved in `spec/sections/a-system.adoc` §12:
 the 10 MHz RF channel (§2.1) and 5-row latency / LDPC wording (§2.2) in `WMAS-SPEC-v6.3-REV1` are marked non-normative (normative values remain `8.0` MHz `tv_channel_mhz`, `0.979 ms` `L=48` CMFB, and `K=7` convolutional), and `WMAS-SPEC-v6.3-REV1` §8.2 `RK-4..RK-8` are renumbered to `RK-9..RK-12`.
 
-== GAP-9  Bands 1–3 ADPCM dither amplitude (+-1.0 Delta vs. +-0.5 Delta) (M2 FREEZE BLOCKER)
-C §5.2 writes `r'_b[n] = r_b[n] + d_1 - d_2` (+-1.0 Delta in quantizer LSB units), whereas `m1_codec_sim.py` computes `tpdf_1lsb(rng, 1)[0] * delta * 0.5` (+-0.5 Delta).
-Human decision required prior to M2 freeze: confirm whether normative ADPCM dither is `+-1.0 Delta` (update `m1_codec_sim.py`) or `+-0.5 Delta` (document `+-0.5 Delta` in `spec/sections/c-codec.adoc` §5.2).
+== GAP-9  Bands 1–3 ADPCM dither amplitude (+-1.0 Delta vs. +-0.5 Delta) (CLOSED by ECO v6.3-rev1.5)
+C §5.2 writes `r'_b[n] = r_b[n] + d_1 - d_2` (+-1.0 Delta in quantizer LSB units), whereas the historical `m1_codec_sim.py` prototype computed `tpdf_1lsb(rng, 1)[0] * delta * 0.5` (+-0.5 Delta).
+Human decision recorded (2026-12-16): normative Bands 1–3 ADPCM dither is fixed at `+-1.0 * Delta_b[n]` (`adpcm_dither_scale_lsb = 1.0`) for Schuchman dead-zone linearization across `B >= 2`. Closed in `params/codec_adpcm.yaml`, `spec/sections/c-codec.adoc` §5.2, `reference/wmas_ref/adpcm.py`, and `reference/m1_codec_sim.py` (`--adpcm-dither full` default).
 
 == Future Considerations (Post-M2 / Architecture, RF Hardware & Validation Backlog)
 

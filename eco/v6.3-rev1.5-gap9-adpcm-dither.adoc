@@ -1,0 +1,44 @@
+= ECO v6.3-rev1.5: Close GAP-9 Bands 1–3 ADPCM dither amplitude at +-1.0 * Delta_b[n]
+:eco-id: v6.3-rev1.5
+:status: draft
+:base: v6.3-rev1.4
+:affects: spec/front.adoc, spec/sections/a-system.adoc, spec/sections/c-codec.adoc, spec/sections/e-verification.adoc, params/codec_adpcm.yaml, params/reconciliation.yaml, reference/wmas_ref/adpcm.py, reference/tests/test_adpcm.py, reference/m1_codec_sim.py, eco/BACKLOG.adoc
+:author: WMAS System Engineering
+:date: 2026-12-16
+
+////
+changes:
+  - {param: adpcm_dither_scale_lsb, new: 1.0}
+////
+
+== Intent
+This ECO closes `GAP-9` by fixing the normative Bands 1–3 ADPCM TPDF dither amplitude at full-LSB `±1.0 * Delta_b[n]` (`adpcm_dither_scale_lsb = 1.0`), aligning `spec/sections/c-codec.adoc` §5.2, `params/codec_adpcm.yaml`, `reference/wmas_ref/adpcm.py`, and `reference/m1_codec_sim.py` (`--adpcm-dither full` default).
+
+== Rationale
+Per the `GAP-9` comparative decision memo (`2026-12-16`), `±1.0 * Delta_b[n]` satisfies Schuchman's condition ($\Phi_d(2\pi k/\Delta) = 0$) for exact dead-zone linearization across `B >= 2` mid-tread quantizers, preventing dead-zone gating and noise-modulation pumping on `6–24` kHz decay tails at the cost of `~2–3` dB lower SQNR in `B=3`/`B=10` and `0.5` LSB idle floor at `Delta_min = 1.0` (`~ -138` dBFS in `24`-bit space, inaudible). // numcheck:ignore
+
+== Rejected options
+- Fixing ADPCM dither at `±0.5 * Delta_b[n]`: rejected because `Φ_d(2π/Δ) ≈ 0.405 != 0` leaves dead-zone nonlinearity and residual noise modulation in `B >= 2` subbands. // numcheck:ignore
+
+== Normative text changes
+- `spec/front.adoc`: appended `ECO v6.3-rev1.5` and updated `GAP-9` status to closed.
+- `spec/sections/c-codec.adoc`: updated header to `v6.3-REV1.5-C` and §5.2 (`r'_b[n] = r_b[n] + (u_1 + u_2) * {p_adpcm_dither_scale_lsb} * Delta_b[n]`, `±1.0 * Delta_b[n]` full-LSB TPDF).
+- `spec/sections/a-system.adoc`: updated header to `v6.3-REV1.5-A`, `RK-9`, and `RK-11` (`GAP-9` closed; `GAP-3` remains open prior to M2 freeze).
+- `spec/sections/e-verification.adoc`: updated header to `v6.3-REV1.5-E` and `M1-COD-2` (`GAP-9` closed).
+- `eco/BACKLOG.adoc`: marked `GAP-9` as `CLOSED by ECO v6.3-rev1.5`.
+
+== Parameter changes
+- `params/codec_adpcm.yaml`: added `adpcm_dither_scale_lsb: 1.0`.
+- `params/reconciliation.yaml`: added `ADPCM-09`.
+
+== Reference-model and vector impact
+- `reference/wmas_ref/adpcm.py` & `reference/tests/test_adpcm.py`: added `DITHER_SCALE_DELTA = 1.0` and `test_gap9_full_lsb_dither_scale`.
+- `reference/m1_codec_sim.py`: updated `GAP-9` docstring (`--adpcm-dither full` is already the default).
+- Band 0 golden vectors (`reference/vectors/band0_bfp_boundaries.json`) are unchanged.
+
+== Verification impact
+- `tools/derive_check.py`: `135` checks (`ADPCM-09` added), `0` failed, `1` pre-existing `LAT-16` warning. // numcheck:ignore
+- `python3 -m unittest discover -s reference/tests -v`: `28` tests pass. // numcheck:ignore
+
+== Freeze scope
+Closes `GAP-9` ahead of Milestone M2 FPGA RTL freeze; `GAP-3` (TPDF PRNG algorithm, word width, and seed) remains the final codec freeze gate before creating `freeze/manifest-<tag>.json` and a signed annotated tag.
