@@ -1,0 +1,54 @@
+= ECO v6.3-rev1.7: Restate C §1–4 (Signal flow, 25-bit M/S transform, and L=48 M=4 NPR CMFB)
+:eco-id: v6.3-rev1.7
+:status: draft
+:base: v6.3-rev1.6
+:affects: spec/front.adoc, spec/sections/c-codec.adoc, params/codec_cmfb.yaml, params/reconciliation.yaml, reference/wmas_ref/cmfb.py, reference/m1_codec_sim.py, reference/tests/test_cmfb.py, eco/BACKLOG.adoc
+:author: WMAS System Engineering
+:date: 2026-12-16
+
+////
+changes:
+  - {param: ms_input_bits, new: 24}
+  - {param: ms_domain_bits, new: 25}
+  - {param: cmfb_taps, new: 48}
+  - {param: cmfb_bands, new: 4}
+  - {param: cmfb_kaiser_beta, new: 8.0}
+  - {param: cmfb_group_delay_samples, new: 47}
+  - {param: cmfb_frame_samples_48k, new: 24}
+  - {param: cmfb_frame_samples_subband, new: 6}
+  - {param: cmfb_proto_half, new: [1.5525595e-05, 3.2851911e-05, 6.0917605e-05, 0.000128704453, 0.000306660663, 0.000691303766, 0.00133228032, 0.002120453933, 0.002669780714, 0.002268815274, 1.9086682e-05, -0.004785678073, -0.012109458351, -0.020627135576, -0.027431191719, -0.028252108575, -0.018331454215, 0.006166634046, 0.046595790337, 0.100659186368, 0.162130962834, 0.221742124504, 0.269138397904, 0.295408500106]}
+////
+
+== Intent
+This ECO closes the `C §1–4` portion of `GAP-6` by restating the normative codec signal flow, {p_ms_domain_bits}-bit lossless Joint Mid/Side (M/S) stereo transform, and `L={p_cmfb_taps}`, `M={p_cmfb_bands}` Kaiser-initialized (`beta = {p_cmfb_kaiser_beta}`) Near-Perfect Reconstruction (NPR) CMFB inside `spec/sections/c-codec.adoc`, backed by `params/codec_cmfb.yaml`, `params/reconciliation.yaml`, `reference/wmas_ref/cmfb.py`, and `reference/tests/test_cmfb.py`.
+
+== Rationale
+Previously `spec/sections/c-codec.adoc` §1–4 was a 1-sentence stub deferring to external `v6.0-C`/`v6.2.2-C` documents, and the repository had no frozen CMFB prototype coefficient table or `M2-COD-1` NPR `< {p_cmfb_npr_error_max_db}` dB reference model (`e-verification.adoc` `M1-COD-2`/`M2-COD-1`).
+Freezing the {p_cmfb_taps}-tap symmetric prototype (`cmfb_proto_half`) with exact `{p_cmfb_group_delay_samples}`-sample (`{p_cmfb_delay_ms}` ms) group delay and `< {p_cmfb_npr_error_max_db}` dB multi-tone NPR error makes `C §1–4` self-contained and RTL-verifiable.
+
+== Rejected options
+- Keeping `C §1–4` as a stub pointing to external `v6.0-C`/`v6.2.2-C`: rejected because `GAP-6` requires normative content to live in the repository before the first freeze.
+- Freezing an unoptimized sinc-times-Kaiser prototype without power-complementary refinement: rejected because unoptimized modulation exhibits ~`10` dB aliasing error in Bands 1–3 rather than `< {p_cmfb_npr_error_max_db}` dB NPR. // numcheck:ignore
+
+== Normative text changes
+- `spec/front.adoc`: updated header to `v6.3-REV1.7-C` and recorded `ECO v6.3-rev1.7`.
+- `spec/sections/c-codec.adoc`: replaced the §1–4 stub with normative §1 (signal flow & {p_cmfb_frame_samples_48k}-sample / {p_cmfb_frame_samples_subband}-sample framing), §2 ({p_ms_domain_bits}-bit lossless M/S transform), §3 (`L={p_cmfb_taps}`, `M={p_cmfb_bands}` NPR CMFB equations, `{p_cmfb_group_delay_samples}`-sample delay, `< {p_cmfb_npr_error_max_db}` dB NPR), and §4 (reference model link), preserving §4.5.
+- `eco/BACKLOG.adoc`: marked `C §1–4` closed under `GAP-6`.
+
+== Parameter changes
+- `params/codec_cmfb.yaml` (new): added `ms_input_bits`, `ms_domain_bits`, `cmfb_taps`, `cmfb_bands`, `cmfb_kaiser_beta`, `cmfb_group_delay_samples`, `cmfb_frame_samples_48k`, `cmfb_frame_samples_subband`, and `cmfb_proto_half` (`24` symmetric coefficients). // numcheck:ignore
+- `params/reconciliation.yaml`: added `CMFB-01`..`CMFB-04`.
+
+== Reference-model and vector impact
+- `reference/wmas_ref/cmfb.py` (new): pure-Python `ms_forward_25bit`, `ms_inverse_25bit`, `cmfb_prototype`, `cmfb_filter_bank`, and `CmfbFilterbank`.
+- `reference/m1_codec_sim.py`: reuses `ms_forward_25bit` and `ms_inverse_25bit` from `wmas_ref.cmfb`.
+- `reference/tests/test_cmfb.py` (new): verifies `params/` consistency, 25-bit M/S lossless extremes, `{p_cmfb_group_delay_samples}`-sample (`{p_cmfb_delay_ms}` ms) impulse group delay, and multi-tone NPR error `< {p_cmfb_npr_error_max_db}` dB.
+
+== Verification impact
+- `tools/derive_check.py`: `142` checks (`CMFB-01`..`CMFB-04` added), `0` failed, `1` pre-existing `LAT-16` warning. // numcheck:ignore
+- `tools/numcheck.py prose`: `0` regressions (`c-codec.adoc` <= `44` baseline). // numcheck:ignore
+- `tools/numcheck.py eco`: `ECO numbers OK` across all `8` ECOs. // numcheck:ignore
+- `python3 -m unittest discover -s reference/tests -v`: `33` tests pass (`4` new tests in `test_cmfb.py`). // numcheck:ignore
+
+== Freeze scope
+Closes `C §1–4` under `GAP-6`; remaining `GAP-6` stubs (`B §12–15`, `C §8–12`, `D §1–10`, `E`) remain open before creating `freeze/manifest-<tag>.json` and a signed annotated tag.

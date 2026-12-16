@@ -21,6 +21,7 @@ from dataclasses import dataclass
 from typing import Dict, List, Tuple
 import numpy as np
 
+from wmas_ref.cmfb import ms_forward_25bit as _ref_ms_fwd, ms_inverse_25bit as _ref_ms_inv
 from wmas_ref.tpdf_prng import TpdfPrng as DeterministicTPDF
 
 FS = 48000
@@ -72,14 +73,14 @@ def round_half_away_array(x: np.ndarray) -> np.ndarray:
 
 def ms_forward_25bit(left_24: np.ndarray, right_24: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
     """25-bit lossless Mid/Side transform prior to quantization: M = L + R, S = L - R."""
-    l64 = left_24.astype(np.int64)
-    r64 = right_24.astype(np.int64)
-    return l64 + r64, l64 - r64
+    m_list, s_list = _ref_ms_fwd(left_24.tolist(), right_24.tolist())
+    return np.asarray(m_list, dtype=np.int64), np.asarray(s_list, dtype=np.int64)
 
 
 def ms_inverse_25bit(mid_25: np.ndarray, side_25: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
     """Inverse M/S transform: L = (M + S) / 2, R = (M - S) / 2."""
-    return 0.5 * (mid_25 + side_25), 0.5 * (mid_25 - side_25)
+    l_list, r_list = _ref_ms_inv(mid_25.tolist(), side_25.tolist())
+    return np.asarray(l_list, dtype=np.float64), np.asarray(r_list, dtype=np.float64)
 
 
 def design_l48_kaiser_cmfb(
