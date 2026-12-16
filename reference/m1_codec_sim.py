@@ -4,7 +4,8 @@ WMAS M1/M2 DSP Reference Codec Simulation (aligned with WMAS-SPEC-v6.3-REV1.4-C 
 
 Configurable options:
   - GAP-9 (CLOSED): normative Bands 1-3 ADPCM dither is 'full' (+-1.0*Delta); 'half'/'zero' retained for trade sweeps
-  - GAP-3 (CLOSED): normative TPDF PRNG is xorshift32 (13,17,5), upper 16 bits Q16, seed 0x12345678 (`wmas_ref.tpdf_prng.TpdfPrng`)
+  - GAP-3 (CLOSED): normative TPDF PRNG is xorshift32 (13,17,5), upper 16 bits Q16, SplitMix32 per-stream seed from 0x12345678, 16-draw warm-up, never reseeded in operation (`wmas_ref.tpdf_prng.TpdfPrng`)
+  - GAP-1 (CLOSED): normative rounding is half-away-from-zero (`round_half_away`) matching `band0_bfp.py` and `adpcm.py`
   - Subband filterbank: 'cmfb' (L=48 Kaiser beta=8.0, M=4 bands) or 'dct' (M1 block-DCT)
 
 Includes ECO v6.3-rev1.4 updates:
@@ -57,6 +58,16 @@ class SimConfig:
     splitter: str = "cmfb"           # 'cmfb' (L=48 Kaiser beta=8.0) or 'dct' (M1 block-DCT)
     prng_seed: int = 0x12345678
     prng_bits: int = 16
+
+
+def round_half_away_scalar(x: float) -> int:
+    """GAP-1 normative round half-away-from-zero matching band0_bfp.py and adpcm.py."""
+    return int(math.floor(x + 0.5)) if x >= 0.0 else -int(math.floor(-x + 0.5))
+
+
+def round_half_away_array(x: np.ndarray) -> np.ndarray:
+    """Vectorized GAP-1 normative round half-away-from-zero (avoids IEEE ties-to-even bias)."""
+    return np.where(x >= 0.0, np.floor(x + 0.5), -np.floor(-x + 0.5))
 
 
 def ms_forward_25bit(left_24: np.ndarray, right_24: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
@@ -193,7 +204,7 @@ def band0_bfp_encode_decode(
         raise ValueError(f"Unsupported bfp_dither: {cfg.bfp_dither}")
 
     scaled = x_b0 * scale + dither
-    q = np.clip(np.rint(scaled), q_min, q_max)
+    q = np.clip(round_half_away_array(scaled), q_min, q_max)
     inv_scale = 1.0 / scale if scale > 0.0 else 0.0
     return q * inv_scale, e_b
 
@@ -241,7 +252,7 @@ class LeakFreeADPCMChannel:
         self.delta = self.delta_min
 
     def sync_reset_if_due(self, frame_idx: int) -> bool:
-        """C3 synchronized periodic reset every 100 frames (50 ms)."""
+        """C3 synchronized periodic reset every 100 frames (50 ms). PRNG is NEVER reseeded."""
         if frame_idx % ADPCM_SYNC_RESET_FRAMES == 0:
             self.reset_on_relock()
             return True
@@ -274,7 +285,7 @@ class LeakFreeADPCMChannel:
                 q = 1 if r_dithered >= 0.0 else -1
                 r_hat = 0.5 * q * self.delta
             else:
-                q = int(np.clip(round(r_dithered / max(self.delta, 1e-12)), q_min, q_max))
+                q = int(np.clip(round_half_away_scalar(r_dithered / max(self.delta, 1e-12)), q_min, q_max))
                 r_hat = q * self.delta
 
             s_hat = s_pred + r_hat
@@ -311,12 +322,21 @@ def partial_decode_gate(band0_crc_ok: bool, band_qual: Tuple[float, float, float
 
 def run_simulation(cfg: SimConfig, duration_sec: float = 0.05) -> Dict[str, float]:
     """Run Mode 0 stereo simulation and report group-delay-aligned SQNR + direct Band 0 BFP SQNR."""
-    rng = DeterministicTPDF(seed=cfg.prng_seed, width_bits=cfg.prng_bits)
+    # Independent per-quantizer-stream PRNGs (stream_id = 4 * ch + band; ch 0=Mid, 1=Side; band 0..3)
+    rng_bfp_direct = DeterministicTPDF(seed=cfg.prng_seed, stream_id=0, width_bits=cfg.prng_bits)
+    rng_mid_b0 = DeterministicTPDF(seed=cfg.prng_seed, stream_id=0, width_bits=cfg.prng_bits)
+    rng_side_b0 = DeterministicTPDF(seed=cfg.prng_seed, stream_id=4, width_bits=cfg.prng_bits)
     fb_mid = SubbandFilterbank(mode=cfg.splitter)
     fb_side = SubbandFilterbank(mode=cfg.splitter)
 
-    adpcm_mid = [LeakFreeADPCMChannel(b, cfg, rng) for b in MODE0_MID_BITS[1:]]
-    adpcm_side = [LeakFreeADPCMChannel(b, cfg, rng) for b in MODE0_SIDE_BITS[1:]]
+    adpcm_mid = [
+        LeakFreeADPCMChannel(b, cfg, DeterministicTPDF(seed=cfg.prng_seed, stream_id=1 + i, width_bits=cfg.prng_bits))
+        for i, b in enumerate(MODE0_MID_BITS[1:])
+    ]
+    adpcm_side = [
+        LeakFreeADPCMChannel(b, cfg, DeterministicTPDF(seed=cfg.prng_seed, stream_id=5 + i, width_bits=cfg.prng_bits))
+        for i, b in enumerate(MODE0_SIDE_BITS[1:])
+    ]
 
     total_samples = int(FS * duration_sec)
     total_samples -= (total_samples % FRAME_SAMPLES_48K)
@@ -338,7 +358,7 @@ def run_simulation(cfg: SimConfig, duration_sec: float = 0.05) -> Dict[str, floa
         for sb in range(0, FRAME_SAMPLES_48K, FRAME_SAMPLES_SB):
             s_idx = f * FRAME_SAMPLES_48K + sb
             m_bfp_direct[s_idx : s_idx + FRAME_SAMPLES_SB], _ = band0_bfp_encode_decode(
-                m_in[s_idx : s_idx + FRAME_SAMPLES_SB].astype(np.float64), MODE0_MID_BITS[0], cfg, rng
+                m_in[s_idx : s_idx + FRAME_SAMPLES_SB].astype(np.float64), MODE0_MID_BITS[0], cfg, rng_bfp_direct
             )
 
         m_sb = fb_mid.analyze_frame(m_in[sl])
@@ -347,8 +367,8 @@ def run_simulation(cfg: SimConfig, duration_sec: float = 0.05) -> Dict[str, floa
         m_dec = np.zeros_like(m_sb)
         s_dec = np.zeros_like(s_sb)
 
-        m_dec[0], _ = band0_bfp_encode_decode(m_sb[0], MODE0_MID_BITS[0], cfg, rng)
-        s_dec[0], _ = band0_bfp_encode_decode(s_sb[0], MODE0_SIDE_BITS[0], cfg, rng)
+        m_dec[0], _ = band0_bfp_encode_decode(m_sb[0], MODE0_MID_BITS[0], cfg, rng_mid_b0)
+        s_dec[0], _ = band0_bfp_encode_decode(s_sb[0], MODE0_SIDE_BITS[0], cfg, rng_side_b0)
 
         for idx in range(3):
             adpcm_mid[idx].sync_reset_if_due(f)
@@ -427,7 +447,7 @@ def run_add2_benchmark() -> None:
             b1_all.extend(float(v) for v in sb[1])
         for scale in (0.5, 1.0):
             st = adpcm.AdpcmState(bits=10, delta=adpcm.DELTA_MIN)
-            rng = DeterministicTPDF(seed=0x12345678, width_bits=16)
+            rng = DeterministicTPDF(seed=0x12345678, stream_id=1, width_bits=16)
             e5, r5, ess, rss = [], [], [], []
             for idx, x in enumerate(b1_all):
                 if idx == relock_sample:
@@ -455,10 +475,10 @@ def run_add2_benchmark() -> None:
             k = n - 3000
             freq = 200.0 + (5000.0 * k / 1800.0)
             stress.append(250000.0 * math.sin(2.0 * math.pi * freq * k / SUBBAND_FS) + (400000.0 if 400 <= k < 1000 else 0.0))
-    for bits in (10, 6, 3):
+    for bits, sid in ((10, 1), (6, 5), (3, 2)):
         for scale in (0.5, 1.0):
             st = adpcm.AdpcmState(bits=bits, delta=adpcm.DELTA_MIN)
-            rng = DeterministicTPDF(seed=0x12345678, width_bits=16)
+            rng = DeterministicTPDF(seed=0x12345678, stream_id=sid, width_bits=16)
             a2_clamps = a1_clamps = 0
             max_a1 = max_a2 = 0.0
             min_tri = 10.0

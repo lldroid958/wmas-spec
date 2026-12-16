@@ -28,7 +28,12 @@ def boundary_vectors():
 
 def tpdf_vectors():
     """Bit-exact Band 0 dithered vectors across e_b = 0..15 using normative xorshift32 upper-16 Q16 PRNG."""
-    rng = tp.TpdfPrng(seed=tp.TPDF_SEED, width_bits=tp.TPDF_WIDTH_BITS)
+    rng = tp.TpdfPrng(
+        seed=tp.TPDF_BASE_SEED,
+        stream_id=0,
+        width_bits=tp.TPDF_WIDTH_BITS,
+        warmup_draws=tp.TPDF_WARMUP_DRAWS,
+    )
     rows = []
     for e_target in range(b0.E_MIN, b0.E_MAX + 1):
         amp = int((b0.PCM_MAX * 0.9) * (2 ** (b0.OFFSET - e_target)))
@@ -59,7 +64,13 @@ def main():
         "shifts": list(tp.TPDF_SHIFTS),
         "slice": "upper_16_bits_q16",
         "width_bits": tp.TPDF_WIDTH_BITS,
-        "seed": f"0x{tp.TPDF_SEED:08x}",
+        "base_seed": f"0x{tp.TPDF_BASE_SEED:08x}",
+        "stream_id": 0,
+        "seed_derivation": "splitmix32_fmix32",
+        "zero_guard": f"0x{tp.TPDF_ZERO_GUARD:08x}",
+        "warmup_draws": tp.TPDF_WARMUP_DRAWS,
+        "reset_cadence": "never_reseed_in_operation",
+        "consumption_order": "u1_plus_u2_consecutive_draws_n0_to_n5",
         "vectors": tpdf_vectors(),
     }
     with open(os.path.join(OUT, "band0_bfp_tpdf_vectors.json"), "w", encoding="utf-8") as f:

@@ -1,9 +1,8 @@
 """Band 0 stateless block-floating-point PCM (spec C §5.1).
 
 Integer / exact-rational arithmetic only; no floating point anywhere on the normative path.
-
-Items marked ASSUMPTION are NOT stated in v6.2.2 and were chosen so the model is executable.
-Each is a candidate ECO; see eco/BACKLOG.adoc.  Changing one changes the golden vectors.
+GAP-1 (rounding tie rule: half_away_from_zero) and GAP-3 (xorshift32 TPDF PRNG) are closed
+by ECO v6.3-rev1.6.
 """
 from __future__ import annotations
 from fractions import Fraction
@@ -13,7 +12,8 @@ E_MIN, E_MAX = 0, 15          # params/band0_bfp.yaml: e_b_min, e_b_max
 OFFSET = 9                    # scale = 2**(e_b - OFFSET)
 PCM_MIN, PCM_MAX = -32768, 32767
 
-# ASSUMPTION GAP-1: rounding rule for round() is unspecified. Half away from zero chosen.
+# GAP-1 CLOSED (ECO v6.3-rev1.6): normative rounding rule is round half-away-from-zero
+# (avoids IEEE ties-to-even even-code bias under discrete Q16 TPDF dither).
 ROUNDING = "half_away_from_zero"
 
 
@@ -44,7 +44,8 @@ def encode(x: Sequence[int], dither: Sequence[Fraction] | None = None) -> tuple[
     """Encode 6 sub-band samples. `dither` is d1-d2 in output LSB per sample (|d| < 1).
 
     GAP-3 closed: normative dither uses `wmas_ref.tpdf_prng.TpdfPrng` (xorshift32,
-    upper 16 bits Q16, seed 0x12345678). With dither=None the zero-dither datapath runs.
+    upper 16 bits Q16, SplitMix32 per-stream seed from 0x12345678, 16-draw warm-up,
+    never reseeded in operation). With dither=None the zero-dither datapath runs.
     """
     if dither is None:
         dither = [Fraction(0)] * len(x)

@@ -89,10 +89,14 @@ class AdpcmGap7Tests(unittest.TestCase):
         self.assertEqual((enc.a1, enc.a2, enc.s_hat_1, enc.s_hat_2, enc.delta), (dec.a1, dec.a2, dec.s_hat_1, dec.s_hat_2, dec.delta))
 
     def test_gap9_full_lsb_dither_boundary_clamp_and_lock(self):
-        # GAP-9 & GAP-3 closed: exercise |a2| = +-0.75 stability clamp under +-1.0 * Delta_b[n]
-        # driven by the normative xorshift32 upper-16-bit Q16 PRNG.
-        for bits in (10, 3):
-            rng = tp.TpdfPrng(seed=tp.TPDF_SEED, width_bits=tp.TPDF_WIDTH_BITS)
+        # GAP-1, GAP-3 & GAP-9 closed: exercise |a2| = +-0.75 stability clamp under +-1.0 * Delta_b[n]
+        # driven by per-stream SplitMix32-seeded xorshift32 upper-16-bit Q16 PRNG (16-draw warm-up).
+        # Also verify GAP-1 half-away-from-zero ties and PRNG independence from C3 sync reset.
+        for x_tie, exp in ((0.5, 1), (-0.5, -1), (1.5, 2), (-1.5, -2), (2.5, 3), (-2.5, -3)):
+            self.assertEqual(adpcm._round_half_away(x_tie), exp)
+
+        for bits, sid in ((10, 1), (3, 2)):
+            rng = tp.TpdfPrng(seed=tp.TPDF_BASE_SEED, stream_id=sid, width_bits=tp.TPDF_WIDTH_BITS)
             enc = adpcm.AdpcmState(bits=bits, delta=adpcm.DELTA_MIN)
             dec = adpcm.AdpcmState(bits=bits, delta=adpcm.DELTA_MIN)
             a2_clamps = 0
@@ -113,6 +117,10 @@ class AdpcmGap7Tests(unittest.TestCase):
                     a2_clamps += 1
             self.assertGreater(a2_clamps, 100)
             self.assertEqual((enc.a1, enc.a2, enc.delta), (dec.a1, dec.a2, dec.delta))
+            # Verify C3 sync reset does not reset PRNG state (never reseeded in operation)
+            st_before = rng.state
+            adpcm.sync_reset_if_due(enc, 100, anchor_delta=enc.delta)
+            self.assertEqual(rng.state, st_before)
 
     def test_relock_reset(self):
         st = adpcm.AdpcmState(bits=6, delta=128.0, a1=0.5, a2=-0.3, s_hat_1=100.0, s_hat_2=-50.0)

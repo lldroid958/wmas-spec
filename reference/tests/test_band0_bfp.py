@@ -90,17 +90,39 @@ class Band0(unittest.TestCase):
     def test_tpdf_prng_and_dithered_golden_vectors(self):
         p = load_params()
         self.assertEqual(tp.TPDF_WIDTH_BITS, p["tpdf_prng_width_bits"]["value"])
-        self.assertEqual(tp.TPDF_SEED, p["tpdf_prng_seed"]["value"])
-        # Zero-seed guard
-        g0 = tp.TpdfPrng(seed=0)
-        self.assertEqual(g0.state, tp.TPDF_ZERO_GUARD)
+        self.assertEqual(tp.TPDF_BASE_SEED, p["tpdf_prng_seed"]["value"])
+        self.assertEqual(tp.TPDF_WARMUP_DRAWS, p["tpdf_prng_warmup_draws"]["value"])
+        self.assertEqual(tp.TPDF_STREAMS_PER_PAIR, p["tpdf_streams_per_pair"]["value"])
+
+        # Per-stream SplitMix32 seed independence across all 8 M/S x band streams
+        seeds = [tp.derive_stream_seed(tp.TPDF_BASE_SEED, sid) for sid in range(tp.TPDF_STREAMS_PER_PAIR)]
+        self.assertEqual(len(set(seeds)), tp.TPDF_STREAMS_PER_PAIR)
+        self.assertTrue(all(s != 0 for s in seeds))
+
+        # Warm-up discard (16 draws) and consumption order (u1 + u2 consecutive draws)
+        rng_raw = tp.TpdfPrng(seed=tp.TPDF_BASE_SEED, stream_id=0, warmup_draws=0)
+        for _ in range(tp.TPDF_WARMUP_DRAWS):
+            rng_raw.next_u32()
+        u1 = Fraction((rng_raw.next_u32() >> 16) & 0xFFFF, 65536) - Fraction(1, 2)
+        u2 = Fraction((rng_raw.next_u32() >> 16) & 0xFFFF, 65536) - Fraction(1, 2)
+        rng_norm = tp.TpdfPrng(seed=tp.TPDF_BASE_SEED, stream_id=0)
+        self.assertEqual(rng_norm.tpdf_fraction(), u1 + u2)
+
+        # GAP-1: half-away-from-zero tie behavior (avoids IEEE ties-to-even even-code bias)
+        for num, expected in ((1, 1), (-1, -1), (3, 2), (-3, -2), (5, 3), (-5, -3)):
+            self.assertEqual(b0._round(Fraction(num, 2)), expected)
+
         # Verify upper-16-bit slice Q16 golden vectors bit-for-bit
         path = os.path.join(os.path.dirname(HERE), "vectors", "band0_bfp_tpdf_vectors.json")
         with open(path, encoding="utf-8") as fh:
             doc = json.load(fh)
         self.assertEqual(doc["prng"], "xorshift32")
         self.assertEqual(doc["slice"], "upper_16_bits_q16")
-        rng = tp.TpdfPrng(seed=tp.TPDF_SEED, width_bits=tp.TPDF_WIDTH_BITS)
+        self.assertEqual(doc["seed_derivation"], "splitmix32_fmix32")
+        self.assertEqual(doc["warmup_draws"], tp.TPDF_WARMUP_DRAWS)
+        self.assertEqual(doc["reset_cadence"], "never_reseed_in_operation")
+        self.assertEqual(doc["rounding"], "half_away_from_zero")
+        rng = tp.TpdfPrng(seed=tp.TPDF_BASE_SEED, stream_id=doc["stream_id"], width_bits=tp.TPDF_WIDTH_BITS)
         for v in doc["vectors"]:
             dither = [rng.tpdf_fraction() for _ in range(6)]
             self.assertEqual([str(d) for d in dither], v["dither"])
