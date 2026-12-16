@@ -84,6 +84,7 @@ checks:
   - {id: ADPCM-06, expr: "adpcm_jayant_b4[0] < 1.0 and adpcm_jayant_b4[8] > 1.0", expect: true}
   - {id: ADPCM-07, expr: "adpcm_delta_min >= 1.0", expect: true}
   - {id: ADPCM-08, expr: "adpcm_sync_reset_frames / (frames_per_s / 1000) == adpcm_sync_reset_ms", expect: true}
+  - {id: ADPCM-09, expr: "adpcm_dither_scale_lsb == 1.0", expect: true}
   # ---- Latency ------------------------------------------------------------
   - {id: LAT-01, expr: "stage_dante_in_spec + stage_framing_spec + stage_decode_spec + stage_elastic_spec + stage_out_iem_spec", expect: 2.82, tol: 5e-4, ref: total_iem_spec}
   - {id: LAT-02, expr: "stage_dante_in_fast + stage_framing_fast + stage_decode_fast + stage_elastic_fast + stage_out_iem_fast", expect: 2.16, tol: 5e-4, ref: total_iem_fast}

@@ -9,6 +9,7 @@ adpcm_relock_full_ms:       {value: 43,   unit: ms,      spec: "C §5.3 / v6.3 �
 adpcm_relock_full_samples:  {value: 516,  unit: samples, spec: "v6.3 §7.3 / M1-COD-2"}
 adpcm_sync_reset_frames:    {value: 100,  unit: frames,  spec: "C §5.3 (C3 synchronized periodic reset every 100 frames)"}
 adpcm_sync_reset_ms:        {value: 50,   unit: ms,      spec: "C §5.3 (100 * 0.50 ms synchronized periodic reset interval)"}
+adpcm_dither_scale_lsb:     {value: 1.0,  unit: Delta,   spec: "C §5.2 (GAP-9 closed: full-LSB +-1.0*Delta TPDF dither)"}
 d5_q1_threshold:            {value: 0.90, unit: quality, spec: "A §11 D5 / v6.3 §7.4"}
 d5_q2_threshold:            {value: 0.80, unit: quality, spec: "A §11 D5 / v6.3 §7.4"}
 d5_q3_threshold:            {value: 0.60, unit: quality, spec: "A §11 D5 / v6.3 §7.4"}

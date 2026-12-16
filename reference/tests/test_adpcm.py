@@ -12,6 +12,7 @@ class AdpcmGap7Tests(unittest.TestCase):
     def test_tables_match_params(self):
         p = load_params()
         self.assertEqual(adpcm.DELTA_MIN, p["adpcm_delta_min"]["value"])
+        self.assertEqual(adpcm.DITHER_SCALE_DELTA, p["adpcm_dither_scale_lsb"]["value"])
         self.assertEqual(adpcm.A2_MAX, p["adpcm_a2_max"]["value"])
         self.assertEqual(adpcm.A1_MARGIN, p["adpcm_a1_margin"]["value"])
         self.assertEqual(list(adpcm.JAYANT_B_LE_4[1]), p["adpcm_jayant_b1"]["value"])
@@ -85,6 +86,45 @@ class AdpcmGap7Tests(unittest.TestCase):
         self.assertTrue(adpcm.sync_reset_if_due(enc, 100, anchor_delta=64.0))
         self.assertTrue(adpcm.sync_reset_if_due(dec, 100, anchor_delta=64.0))
         self.assertEqual((enc.a1, enc.a2, enc.s_hat_1, enc.s_hat_2, enc.delta), (dec.a1, dec.a2, dec.s_hat_1, dec.s_hat_2, dec.delta))
+
+    def test_gap9_full_lsb_dither_boundary_clamp_and_lock(self):
+        # GAP-9 closed: exercise |a2| = +-0.75 stability clamp under +-1.0 * Delta_b[n] TPDF dither
+        # across 4800 samples (resonant 3 kHz + swept FM chirp + step transient) with zero pole escapes.
+        state_rng = 0x12345678
+
+        def next_tpdf() -> float:
+            nonlocal state_rng
+            out = 0.0
+            for _ in range(2):
+                x = state_rng
+                x ^= (x << 13) & 0xFFFFFFFF
+                x ^= (x >> 17) & 0xFFFFFFFF
+                x ^= (x << 5) & 0xFFFFFFFF
+                state_rng = x & 0xFFFFFFFF
+                out += ((state_rng & 0xFFFF) / 65536.0) - 0.5
+            return out
+
+        for bits in (10, 3):
+            enc = adpcm.AdpcmState(bits=bits, delta=adpcm.DELTA_MIN)
+            dec = adpcm.AdpcmState(bits=bits, delta=adpcm.DELTA_MIN)
+            a2_clamps = 0
+            for n in range(4800):
+                if n < 3000:
+                    x = 1200000.0 * math.sin(0.5 * math.pi * n + 0.3) + (400000.0 if 800 <= n < 1600 else 0.0)
+                else:
+                    k = n - 3000
+                    freq = 200.0 + (5000.0 * k / 1800.0)
+                    x = 250000.0 * math.sin(2.0 * math.pi * freq * k / 12000.0) + (400000.0 if 400 <= k < 1000 else 0.0)
+                d = next_tpdf() * adpcm.DITHER_SCALE_DELTA * enc.delta
+                q, se = adpcm.encode_step(enc, x, dither=d)
+                sd = adpcm.decode_step(dec, q)
+                self.assertEqual(se, sd)
+                self.assertLessEqual(abs(enc.a2), adpcm.A2_MAX)
+                self.assertLessEqual(abs(enc.a1), 1.0 - enc.a2 - adpcm.A1_MARGIN + 1e-12)
+                if abs(enc.a2) >= adpcm.A2_MAX - 1e-12:
+                    a2_clamps += 1
+            self.assertGreater(a2_clamps, 100)
+            self.assertEqual((enc.a1, enc.a2, enc.delta), (dec.a1, dec.a2, dec.delta))
 
     def test_relock_reset(self):
         st = adpcm.AdpcmState(bits=6, delta=128.0, a1=0.5, a2=-0.3, s_hat_1=100.0, s_hat_2=-50.0)
