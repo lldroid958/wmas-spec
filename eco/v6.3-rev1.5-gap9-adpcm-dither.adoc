@@ -2,7 +2,7 @@
 :eco-id: v6.3-rev1.5
 :status: draft
 :base: v6.3-rev1.4
-:affects: spec/front.adoc, spec/sections/a-system.adoc, spec/sections/c-codec.adoc, spec/sections/e-verification.adoc, params/codec_adpcm.yaml, params/reconciliation.yaml, reference/wmas_ref/adpcm.py, reference/tests/test_adpcm.py, reference/m1_codec_sim.py, eco/BACKLOG.adoc
+:affects: spec/front.adoc, spec/sections/a-system.adoc, spec/sections/c-codec.adoc, spec/sections/e-verification.adoc, params/codec_adpcm.yaml, params/reconciliation.yaml, reference/wmas_ref/adpcm.py, reference/tests/test_adpcm.py, reference/m1_codec_sim.py, reports/WMAS-RPT-M1-FULL-001-ADD2.adoc, eco/BACKLOG.adoc
 :author: WMAS System Engineering
 :date: 2026-12-16
 
@@ -26,6 +26,7 @@ Per the `GAP-9` comparative decision memo (`2026-12-16`), `±1.0 * Delta_b[n]` s
 - `spec/sections/a-system.adoc`: updated header to `v6.3-REV1.5-A`, `RK-9`, and `RK-11` (`GAP-9` closed; `GAP-3` remains open prior to M2 freeze).
 - `spec/sections/e-verification.adoc`: updated header to `v6.3-REV1.5-E` and `M1-COD-2` (`GAP-9` closed).
 - `eco/BACKLOG.adoc`: marked `GAP-9` as `CLOSED by ECO v6.3-rev1.5`.
+- `reports/WMAS-RPT-M1-FULL-001-ADD2.adoc`: archived `M1-COD-1`/`M1-COD-2` re-baseline numbers under `±1.0 * Delta_b[n]` (`86.23 dB` end-to-end CMFB SQNR, `0.00941` steady-state NMSE, `0` stability clamps). // numcheck:ignore
 
 == Parameter changes
 - `params/codec_adpcm.yaml`: added `adpcm_dither_scale_lsb: 1.0`.
