@@ -1,0 +1,107 @@
+= WMAS-NOTE-GAP9-DITHER — Bands 1–3 ADPCM Dither Amplitude Trade Study (`±0.5Δ` vs. `±1.0Δ`)
+
+Document ID: WMAS-NOTE-GAP9-DITHER +
+Status: DECISION RECORD — CLOSED (`±1.0 * Delta_b[n]` adopted by `ECO v6.3-rev1.5`, 2026-12-16) +
+Companion To: `ECO v6.3-rev1.5`, `WMAS-RPT-M1-FULL-001-ADD2`, `spec/sections/c-codec.adoc` §5.2 +
+Reproducible Command: `python reference/m1_codec_sim.py --benchmark gap9` (uses `reference/wmas_ref/adpcm.py` + `DeterministicTPDF` `xorshift32`, seed `0x12345678`, 16-bit width)
+
+== 1. Evidence Pack
+
+=== 1.1 Pre-Resolution Artifact Discrepancy
+
+[width="100%",cols="22%,22%,38%,18%",options="header",]
+|===
+|*Artifact* |*Location* |*Pre-Resolution Definition* |*Effective Span*
+|Normative Spec |`spec/sections/c-codec.adoc` §5.2 |`r'_b[n] = r_b[n] + d_1 - d_2` (`d_i ~ U(-0.5, +0.5)*Delta`) |`±1.0Δ`
+|Historical M1 Report |`WMAS-RPT-M1-FULL-001-REV1.adoc` §5.3 |`tpdf_1lsb(...) * 0.5 * Delta` |`±0.5Δ`
+|Reference Model |`reference/wmas_ref/adpcm.py` |Caller-supplied `dither` (`0.0` default; now `DITHER_SCALE_DELTA = 1.0`) |`±1.0Δ` (closed)
+|===
+
+=== 1.2 Loop Entry & Noise-Power Math
+
+In backward-adaptive ADPCM, quantized symbol `q_b[n]` drives reconstruction `s_hat_b[n]`, Jayant step size `Delta_b[n+1]`, and sign-LMS predictor updates `(a_1, a_2)`.
+For `tpdf_unit_span() = u_1 + u_2` with independent `u_1, u_2 ~ U(-0.5, +0.5)` (`Var(u_i) = 1/12`, `Var(u_1 + u_2) = 1/6`):
+
+* *Full-LSB (`scale = 1.0`, `±1.0Δ`):* dither variance is `Delta^2 / 6`. Combined open-loop quantization+dither variance is `Delta^2 / 6 + Delta^2 / 12 = Delta^2 / 4` (`+4.77 dB` vs. undithered).
+* *Half-LSB (`scale = 0.5`, `±0.5Δ`):* dither variance is `Delta^2 / 24` (`-6.02 dB` lower dither power than `±1.0Δ`). Combined open-loop variance is `Delta^2 / 24 + Delta^2 / 12 = Delta^2 / 8` (`+1.76 dB` vs. undithered, `-3.01 dB` vs. `±1.0Δ`).
+
+=== 1.3 Dead-Zone Linearization (`B >= 2` Mid-Tread vs. `B = 1` Mid-Rise)
+
+For `B >= 2`, `round(r' / Delta)` is a mid-tread quantizer with a `[-0.5Δ, +0.5Δ)` center dead zone (`q = 0`):
+
+* *`±1.0Δ` TPDF* satisfies Schuchman's condition (`Phi_d(2*pi*k/Delta) = Phi_d'(2*pi*k/Delta) = 0` for `k != 0`), yielding exact unit-gain linearization (`E[Q(r+d) | r] = r`) and signal-independent error variance (`Delta^2 / 4`). Quiet `6–24 kHz` decay tails degrade into steady white hiss rather than gating or pumping. At `Delta_min = 1.0`, `0.5 LSB` RMS idle hiss is `-144.5 dBFS` re `2^23` full-scale (inaudible below analog floors).
+* *`±0.5Δ` TPDF* violates Schuchman's condition (`Phi_d(2*pi/Delta) = (2/pi)^2 ≈ 0.405 != 0`), leaving dead-zone nonlinearity around `r = 0` (trapping idle/small residuals at `q = 0`) and signal-dependent noise modulation.
+* *`B = 1` (`±0.5Δ` mid-rise):* has no dead zone at `r = 0`, though 2-level overload occurs for `|r| > 0.5Δ`; both `0.5Δ` and `1.0Δ` break limit cycles and linearize small residuals near zero.
+
+== 2. Comparative Simulation Sweep (`python reference/m1_codec_sim.py --benchmark gap9`)
+
+Stimuli at `12 kHz` subband rate (`600` samples steady-state skipping `60`-sample startup; `1200` samples for `chirp_step`):
+
+* `fs_sine`: `1.5 kHz` sine, amplitude `2^22`
+* `low_40dbfs` / `low_60dbfs`: `1.5 kHz` sine at `-40 dBFS` / `-60 dBFS`
+* `chirp_step`: `200 → 5200 Hz` swept FM (`250,000` amp) + `400,000` step (`n in [400, 800)`)
+* `idle`: `x[n] = 0.0`
+
+=== 2.1 Mode 0 Bands (`B = 10` Mid B1, `B = 6` Side B1, `B = 3` Mid B2)
+
+[width="100%",cols="6%,12%,7%,9%,9%,10%,12%,9%,9%,9%,8%",options="header",]
+|===
+|*B* |*Stimulus* |*scale* |*SQNR (dB)* |*\|rho(e,x)\|* |*NMod (dB)* |*mean(Delta)* |*Infl.* |*max\|a2\|* |*Tri Margin* |*Flip %*
+|10 |`fs_sine` |0.0 |11.48 |0.311 |52.9 |28,460.9 |1.00x |0.0796 |0.8938 |0.0%
+|10 |`fs_sine` |0.5 |11.31 |0.315 |52.3 |28,404.4 |1.00x |0.0796 |0.8938 |0.0%
+|10 |`fs_sine` |1.0 |11.37 |0.314 |51.6 |28,475.7 |1.00x |0.0781 |0.8895 |0.0%
+|10 |`low_40dbfs` |0.0 |26.97 |0.032 |34.8 |3,792.0 |1.00x |0.0635 |0.8470 |0.0%
+|10 |`low_40dbfs` |0.5 |21.52 |0.003 |35.0 |5,748.0 |1.52x |0.0469 |0.7957 |0.0%
+|10 |`low_40dbfs` |1.0 |19.14 |0.041 |36.8 |5,533.3 |1.46x |0.0488 |0.8016 |0.5%
+|10 |`low_60dbfs` |0.0 |26.42 |0.004 |27.1 |415.7 |1.00x |0.0640 |0.8484 |0.0%
+|10 |`low_60dbfs` |0.5 |21.67 |0.018 |31.0 |583.0 |1.40x |0.0508 |0.8074 |0.0%
+|10 |`low_60dbfs` |1.0 |18.92 |0.001 |30.1 |607.8 |1.46x |0.0459 |0.7928 |0.5%
+|10 |`chirp_step` |0.0 |29.46 |0.016 |32.8 |29,990.7 |1.00x |0.1030 |0.4578 |0.0%
+|10 |`chirp_step` |0.5 |28.06 |0.039 |29.7 |30,051.3 |1.00x |0.1055 |0.4539 |0.0%
+|10 |`chirp_step` |1.0 |25.20 |0.003 |25.8 |30,051.1 |1.00x |0.1055 |0.4563 |0.0%
+|10 |`idle` |0.5 |N/A (`0.0` RMS) |0.000 |0.0 |1.0 |1.00x |0.0000 |0.9500 |0.0%
+|10 |`idle` |1.0 |N/A (`0.5` RMS) |0.000 |7.0 |1.0 |1.00x |0.0049 |0.9412 |12.0%
+|6 |`low_40dbfs` |0.5 |6.07 |0.549 |31.0 |3,097.5 |1.31x |0.0640 |0.8470 |0.0%
+|6 |`low_40dbfs` |1.0 |6.25 |0.538 |27.9 |3,928.0 |1.66x |0.0542 |0.8177 |0.7%
+|6 |`chirp_step` |0.5 |14.56 |0.167 |30.6 |59,587.2 |1.00x |0.1050 |0.4593 |0.0%
+|6 |`chirp_step` |1.0 |13.96 |0.171 |28.8 |57,851.0 |0.97x |0.1084 |0.4534 |0.1%
+|3 |`fs_sine` |0.0 |8.97 |0.288 |15.4 |1,566,199.6 |1.00x |0.0728 |0.8748 |0.0%
+|3 |`fs_sine` |0.5 |8.63 |0.314 |15.3 |1,521,236.9 |0.97x |0.0684 |0.8616 |0.0%
+|3 |`fs_sine` |1.0 |7.73 |0.262 |13.9 |1,544,498.9 |0.99x |0.0571 |0.8265 |2.3%
+|3 |`low_40dbfs` |0.5 |11.72 |0.138 |12.5 |16,686.7 |0.98x |0.0684 |0.8616 |0.0%
+|3 |`low_40dbfs` |1.0 |9.98 |0.091 |10.2 |16,888.9 |0.99x |0.0571 |0.8265 |2.3%
+|3 |`low_60dbfs` |0.5 |13.47 |0.047 |4.5 |1,724.2 |0.97x |0.0684 |0.8616 |0.0%
+|3 |`low_60dbfs` |1.0 |10.51 |0.007 |7.6 |1,761.3 |0.99x |0.0576 |0.8279 |2.2%
+|3 |`chirp_step` |0.5 |14.09 |0.018 |13.3 |150,977.4 |1.02x |0.1011 |0.4861 |0.0%
+|3 |`chirp_step` |1.0 |11.17 |0.015 |10.7 |154,674.8 |1.04x |0.1001 |0.4954 |0.7%
+|===
+
+=== 2.2 Coarse Edge Cases (`B = 2` Mode 0 Side B2, `B = 1` Mode 1 Side B2 Mid-Rise)
+
+[width="100%",cols="6%,12%,7%,9%,9%,10%,12%,9%,9%,9%,8%",options="header",]
+|===
+|*B* |*Stimulus* |*scale* |*SQNR (dB)* |*\|rho(e,x)\|* |*NMod (dB)* |*mean(Delta)* |*Infl.* |*max\|a2\|* |*Tri Margin* |*Flip %*
+|2 |`fs_sine` |0.0 |1.12 |0.925 |11.8 |450,044.2 |1.00x |0.0728 |0.8748 |0.0%
+|2 |`fs_sine` |0.5 |1.21 |0.926 |10.5 |474,232.9 |1.05x |0.0713 |0.8704 |0.0%
+|2 |`fs_sine` |1.0 |1.99 |0.832 |10.0 |888,265.0 |1.97x |0.0571 |0.8265 |2.3%
+|2 |`low_40dbfs` |0.5 |3.11 |0.796 |11.7 |11,178.8 |1.01x |0.0723 |0.8733 |0.0%
+|2 |`low_40dbfs` |1.0 |3.47 |0.707 |9.3 |14,109.5 |1.27x |0.0576 |0.8279 |2.7%
+|2 |`chirp_step` |0.5 |4.10 |0.851 |15.6 |127,514.8 |0.98x |0.1567 |0.3143 |0.0%
+|2 |`chirp_step` |1.0 |3.30 |0.862 |14.8 |120,750.5 |0.93x |0.1606 |0.3133 |0.2%
+|1 |`fs_sine` |0.0 |-4.03 |0.184 |13.0 |7,620,037.1 |1.00x |0.0010 |0.6683 |0.0%
+|1 |`fs_sine` |0.5 |-3.38 |0.202 |12.0 |6,399,074.8 |0.84x |0.0049 |0.7415 |17.0%
+|1 |`fs_sine` |1.0 |-2.94 |0.418 |11.9 |5,326,738.4 |0.70x |0.0054 |0.7532 |20.9%
+|1 |`low_40dbfs` |0.5 |-8.70 |0.016 |20.3 |126,612.9 |0.56x |0.0073 |0.7942 |22.0%
+|1 |`low_40dbfs` |1.0 |-6.11 |0.242 |15.1 |90,394.2 |0.40x |0.0049 |0.8040 |26.2%
+|1 |`low_60dbfs` |0.5 |-8.47 |0.017 |19.1 |13,804.8 |0.44x |0.0054 |0.8235 |24.4%
+|1 |`low_60dbfs` |1.0 |-7.91 |0.162 |19.2 |11,185.4 |0.36x |0.0054 |0.8255 |27.7%
+|1 |`chirp_step` |0.5 |-7.37 |0.022 |23.8 |977,618.8 |0.88x |0.0591 |0.7410 |13.2%
+|1 |`chirp_step` |1.0 |-5.85 |0.141 |24.3 |800,506.8 |0.72x |0.0669 |0.7459 |16.2%
+|1 |`idle` |0.0 |N/A (`0.6` RMS) |0.000 |0.0 |1.1 |1.00x |0.0005 |0.9490 |0.0%
+|1 |`idle` |0.5 |N/A (`2.3` RMS) |0.000 |19.3 |3.9 |3.51x |0.0229 |0.9114 |51.0%
+|1 |`idle` |1.0 |N/A (`2.3` RMS) |0.000 |19.3 |3.9 |3.52x |0.0229 |0.9114 |51.0%
+|===
+
+== 3. Decision Outcome
+
+Human sign-off (`2026-12-16`) selected **`±1.0 * Delta_b[n]`** (`ECO v6.3-rev1.5`): prioritizing Schuchman dead-zone linearization and steady white hiss on `6–24 kHz` decay tails over the `~2–3 dB` raw SQNR difference in `B=3`/`B=10` (with `0.5 LSB` idle floor at `-144.5 dBFS` re `2^23` well below analog floors).
