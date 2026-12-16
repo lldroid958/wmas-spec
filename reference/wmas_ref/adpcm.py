@@ -2,9 +2,9 @@
 
 Items marked ASSUMPTION are not yet fixed across spec and simulation:
   - GAP-1: rounding tie rule (half_away_from_zero chosen, matching band0_bfp.py).
-  - GAP-3: TPDF PRNG/seed unspecified; dither is an explicit input (0.0 default).
 
-Normative ADPCM dither amplitude (GAP-9 closed): +-1.0 * Delta_b[n] (DITHER_SCALE_DELTA = 1.0).
+Normative ADPCM dither (GAP-9 & GAP-3 closed): +-1.0 * Delta_b[n] (DITHER_SCALE_DELTA = 1.0)
+driven by `wmas_ref.tpdf_prng.TpdfPrng` (xorshift32, upper 16 bits Q16, seed 0x12345678).
 """
 from __future__ import annotations
 import math

@@ -1,5 +1,5 @@
 {
- "dither": "none (GAP-3)",
+ "dither": "none (zero-dither boundaries)",
  "model": "band0_bfp",
  "rounding": "half_away_from_zero",
  "vectors": [

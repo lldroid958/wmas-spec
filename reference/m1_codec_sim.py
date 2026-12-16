@@ -4,7 +4,7 @@ WMAS M1/M2 DSP Reference Codec Simulation (aligned with WMAS-SPEC-v6.3-REV1.4-C 
 
 Configurable options:
   - GAP-9 (CLOSED): normative Bands 1-3 ADPCM dither is 'full' (+-1.0*Delta); 'half'/'zero' retained for trade sweeps
-  - GAP-3: Band 0 TPDF dither ('zero' = zero-dither conformance, 'tpdf' = seeded PRNG TPDF)
+  - GAP-3 (CLOSED): normative TPDF PRNG is xorshift32 (13,17,5), upper 16 bits Q16, seed 0x12345678 (`wmas_ref.tpdf_prng.TpdfPrng`)
   - Subband filterbank: 'cmfb' (L=48 Kaiser beta=8.0, M=4 bands) or 'dct' (M1 block-DCT)
 
 Includes ECO v6.3-rev1.4 updates:
@@ -19,6 +19,8 @@ import math
 from dataclasses import dataclass
 from typing import Dict, List, Tuple
 import numpy as np
+
+from wmas_ref.tpdf_prng import TpdfPrng as DeterministicTPDF
 
 FS = 48000
 FRAME_SAMPLES_48K = 24       # 0.50 ms @ 48 kHz
@@ -55,34 +57,6 @@ class SimConfig:
     splitter: str = "cmfb"           # 'cmfb' (L=48 Kaiser beta=8.0) or 'dct' (M1 block-DCT)
     prng_seed: int = 0x12345678
     prng_bits: int = 16
-
-
-class DeterministicTPDF:
-    """Deterministic 32-bit xorshift32 generator producing TPDF variates."""
-
-    def __init__(self, seed: int = 0x12345678, width_bits: int = 16):
-        self.state = seed & 0xFFFFFFFF
-        if self.state == 0:
-            self.state = 0x9E3779B9
-        self.width_bits = max(4, min(31, width_bits))
-        self.scale = float(1 << self.width_bits)
-
-    def _next_u32(self) -> int:
-        x = self.state
-        x ^= (x << 13) & 0xFFFFFFFF
-        x ^= (x >> 17) & 0xFFFFFFFF
-        x ^= (x << 5) & 0xFFFFFFFF
-        self.state = x & 0xFFFFFFFF
-        return self.state
-
-    def uniform_unit(self) -> float:
-        """Return uniform variate in [-0.5, +0.5)."""
-        u = (self._next_u32() & ((1 << self.width_bits) - 1)) / self.scale
-        return u - 0.5
-
-    def tpdf_unit_span(self) -> float:
-        """Sum of two uniform [-0.5, +0.5) variates -> TPDF in [-1.0, +1.0)."""
-        return self.uniform_unit() + self.uniform_unit()
 
 
 def ms_forward_25bit(left_24: np.ndarray, right_24: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:

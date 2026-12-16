@@ -43,8 +43,8 @@ def select_exponent(peak: int) -> int:
 def encode(x: Sequence[int], dither: Sequence[Fraction] | None = None) -> tuple[int, list[int]]:
     """Encode 6 sub-band samples. `dither` is d1-d2 in output LSB per sample (|d| < 1).
 
-    GAP-3: the TPDF generator (PRNG, word width) is unspecified, so dither is an INPUT here.
-    With dither=None the model is the zero-dither datapath.
+    GAP-3 closed: normative dither uses `wmas_ref.tpdf_prng.TpdfPrng` (xorshift32,
+    upper 16 bits Q16, seed 0x12345678). With dither=None the zero-dither datapath runs.
     """
     if dither is None:
         dither = [Fraction(0)] * len(x)

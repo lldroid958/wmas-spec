@@ -75,6 +75,7 @@ checks:
   - {id: BFP-09, expr: "sqnr_m1_sine_peak_db >= sqnr_requirement_db", expect: true}
   - {id: BFP-10, expr: "2 ** (pcm_bits - 2)", expect: 16384, ref: bfp_input_min}
   - {id: BFP-11, expr: "2 ** (pcm_bits - 1) - 1", expect: 32767, ref: bfp_input_max}
+  - {id: BFP-12, expr: "2 ** tpdf_prng_width_bits == 65536 and tpdf_prng_seed == 0x12345678", expect: true}
   # ---- Bands 1-3 ADPCM ---------------------------------------------------
   - {id: ADPCM-01, expr: "adpcm_relock_partial_samples / adpcm_subband_rate_khz", expect: 5, ref: adpcm_relock_partial_ms}
   - {id: ADPCM-02, expr: "adpcm_relock_full_samples / adpcm_subband_rate_khz", expect: 43, ref: adpcm_relock_full_ms}

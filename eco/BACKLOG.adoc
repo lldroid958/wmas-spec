@@ -12,10 +12,9 @@ C §5.1 originally said "select e_b" without a rule.
 WMAS-SPEC-v6.3-REV1 §7.2 freezes `e_b = clamp(floor(9 + log2(32767 / max(P_b, 1))), 0, 15)`, which is mathematically identical to `reference/wmas_ref/band0_bfp.py` `select_exponent()`.
 Closed in `spec/sections/c-codec.adoc` §5.1 and `reference/wmas_ref/band0_bfp.py`.
 
-== GAP-3  TPDF dither generator
-C §5.1 and §5.2 specify `d_1 - d_2` (clarified in WMAS-SPEC-v6.3-REV1 §7.2 as post-scaling `u_1 + u_2`, `u_1, u_2 ~ U(-0.5, +0.5)` in 16-bit quantizer LSB units) but no PRNG algorithm, word width, or seed.
-Bit-exact vectors with dither are impossible until this is fixed.
-Until then dither is an input to the model, and vectors are zero-dither.
+== GAP-3  TPDF dither generator (CLOSED by ECO v6.3-rev1.6)
+C §5.1 and §5.2 specify `d_1 - d_2` (`u_1 + u_2`, `u_1, u_2 ~ U(-0.5, +0.5)`).
+Closed via `ECO v6.3-rev1.6`: free-running `32`-bit `xorshift32` (shifts `13, 17, 5`), upper `16`-bit slice `((state >> 16) & 0xFFFF) / 2^16 - 0.5` (`Q16`), default seed `0x12345678` (zero-guard `0x9E3779B9`). Implemented in `reference/wmas_ref/tpdf_prng.py` with companion `reference/vectors/band0_bfp_tpdf_vectors.json` alongside zero-dither `band0_bfp_boundaries.json`.
 
 == GAP-4  "Without saturation" at e_b = 0 (CLOSED by ECO v6.3-rev1)
 C §5.1 originally claimed 2^24 peaks map to 2^15 without saturation.

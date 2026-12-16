@@ -1,0 +1,48 @@
+= ECO v6.3-rev1.6: Close GAP-3 TPDF dither PRNG (xorshift32 upper-16 Q16, seed 0x12345678)
+:eco-id: v6.3-rev1.6
+:status: draft
+:base: v6.3-rev1.5
+:affects: spec/front.adoc, spec/sections/a-system.adoc, spec/sections/c-codec.adoc, spec/sections/e-verification.adoc, params/band0_bfp.yaml, params/reconciliation.yaml, reference/wmas_ref/tpdf_prng.py, reference/wmas_ref/band0_bfp.py, reference/wmas_ref/adpcm.py, reference/m1_codec_sim.py, reference/gen_vectors.py, reference/vectors/band0_bfp_tpdf_vectors.json, reference/tests/test_band0_bfp.py, reference/tests/test_adpcm.py, eco/BACKLOG.adoc
+:author: WMAS System Engineering
+:date: 2026-12-16
+
+////
+changes:
+  - {param: tpdf_prng_bits_total, new: 32}
+  - {param: tpdf_prng_width_bits, new: 16}
+  - {param: tpdf_prng_seed, new: 305419896}
+////
+
+== Intent
+This ECO closes `GAP-3` by fixing the normative encoder-side TPDF dither generator as a free-running `32`-bit `xorshift32` PRNG (`13, 17, 5` shifts) using the upper `16` bits (`Q16` dyadic rational in `[-0.5, +0.5)`) and default seed `0x12345678` (`305419896` decimal, zero-state guard `0x9E3779B9`), and adds companion dithered Band 0 golden vectors alongside the existing zero-dither boundary vectors. // numcheck:ignore
+
+== Rationale
+Without a fixed PRNG, word width, and seed, M2 FPGA RTL cannot be verified bit-for-bit against the Python reference model with dither enabled (`RK-11`).
+Using the upper `16` bits of `xorshift32` improves spectral whiteness over the low-bit slice while requiring only one `32`-bit register and three shift-XOR stages in FPGA RTL (`0` multipliers), and keeping `band0_bfp_boundaries.json` separate preserves zero-dither datapath coverage.
+
+== Rejected options
+- Using the lower `16` bits (`state & 0xFFFF`) of `xorshift32`: rejected in favor of the upper `16` bits (`(state >> 16) & 0xFFFF`) for cleaner LSB spectral properties at zero extra RTL cost.
+- Replacing `band0_bfp_boundaries.json` instead of adding `band0_bfp_tpdf_vectors.json`: rejected so both zero-dither boundary arithmetic and dithered RTL operation have dedicated bit-exact golden vectors.
+
+== Normative text changes
+- `spec/front.adoc`: appended `ECO v6.3-rev1.6` and updated `GAP-3` status to closed.
+- `spec/sections/c-codec.adoc`: updated header to `v6.3-REV1.6-C`, §5.1 (`Normative TPDF Generator & Conformance Vectors` specifying `xorshift32` upper-`16`-bit `Q16`, seed `0x12345678`), and §5.2 (`GAP-3` closed reference). // numcheck:ignore
+- `spec/sections/a-system.adoc`: updated header to `v6.3-REV1.6-A` and `RK-11` (`GAP-3` closed; `GAP-1` rounding tie rule remains open prior to M2 freeze).
+- `spec/sections/e-verification.adoc`: updated header to `v6.3-REV1.6-E` and `M1-COD-1`.
+- `eco/BACKLOG.adoc`: marked `GAP-3` as `CLOSED by ECO v6.3-rev1.6`.
+
+== Parameter changes
+- `params/band0_bfp.yaml`: added `tpdf_prng_bits_total` (`32`), `tpdf_prng_width_bits` (`16`), and `tpdf_prng_seed` (`305419896` = `0x12345678`).
+- `params/reconciliation.yaml`: added `BFP-12`.
+
+== Reference-model and vector impact
+- `reference/wmas_ref/tpdf_prng.py`: added normative `TpdfPrng` (`xorshift32`, upper-`16`-bit `Q16`, `Fraction`-exact).
+- `reference/wmas_ref/band0_bfp.py`, `reference/wmas_ref/adpcm.py`, `reference/m1_codec_sim.py`: linked to `TpdfPrng` (zero duplicated PRNG logic).
+- `reference/gen_vectors.py`: generates both zero-dither `reference/vectors/band0_bfp_boundaries.json` (`100` vectors unchanged) and `reference/vectors/band0_bfp_tpdf_vectors.json` (`16` dithered vectors across `e_b = 0..15`). // numcheck:ignore
+
+== Verification impact
+- `tools/derive_check.py`: `136` checks (`BFP-12` added), `0` failed, `1` pre-existing `LAT-16` warning. // numcheck:ignore
+- `python3 -m unittest discover -s reference/tests -v`: `29` tests pass (`test_tpdf_prng_and_dithered_golden_vectors` added). // numcheck:ignore
+
+== Freeze scope
+Closes `GAP-3` ahead of Milestone M2 FPGA RTL freeze; `GAP-1` (rounding tie rule) and `GAP-6` (sub-spec baseline stubs) remain open pre-freeze items before creating `freeze/manifest-<tag>.json` and a signed annotated tag.
