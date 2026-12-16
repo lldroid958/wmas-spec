@@ -1,10 +1,10 @@
 """Bands 1-3 leak-free 2nd-order backward-adaptive ADPCM (spec C §5.2-5.3 / v6.3 §7.3).
 
-Items marked ASSUMPTION are not yet fixed across spec and simulation:
-  - GAP-1: rounding tie rule (half_away_from_zero chosen, matching band0_bfp.py).
-  - GAP-3: TPDF PRNG/seed unspecified; dither is an explicit input (0.0 default).
-
-Normative ADPCM dither amplitude (GAP-9 closed): +-1.0 * Delta_b[n] (DITHER_SCALE_DELTA = 1.0).
+Normative rules closed in ECO v6.3-rev1.5 / v6.3-rev1.6:
+  - GAP-1 (CLOSED): round half-away-from-zero (matching band0_bfp.py).
+  - GAP-9 (CLOSED): +-1.0 * Delta_b[n] full-LSB TPDF dither (DITHER_SCALE_DELTA = 1.0).
+  - GAP-3 (CLOSED): `wmas_ref.tpdf_prng.TpdfPrng` (xorshift32, upper 16 bits Q16,
+    SplitMix32 per-stream seed from 0x12345678, 16-draw warm-up, never reseeded on C3 reset).
 """
 from __future__ import annotations
 import math
@@ -46,7 +46,7 @@ def _sign(x: float) -> int:
 
 
 def _round_half_away(x: float) -> int:
-    # ASSUMPTION GAP-1: half away from zero
+    # GAP-1 CLOSED (ECO v6.3-rev1.6): round half-away-from-zero
     return int(math.floor(x + 0.5)) if x >= 0 else -int(math.floor(-x + 0.5))
 
 

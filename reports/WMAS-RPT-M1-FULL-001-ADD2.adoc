@@ -1,20 +1,20 @@
-= WMAS Milestone M1 Verification Addendum — GAP-9 Full-LSB (±1.0Δ) ADPCM Dither Re-Baseline (Addendum 2)
+= WMAS Milestone M1 Verification Addendum — GAP-9 Full-LSB (±1.0Δ) ADPCM Dither & GAP-3/GAP-1 Re-Baseline (Addendum 2)
 
 Document ID: WMAS-RPT-M1-FULL-001-ADD2 +
 Companion To: `WMAS-RPT-M1-FULL-001-REV1`, `WMAS-RPT-M1-FULL-001-ADD1` +
-Specification Baseline: `WMAS-SPEC-v6.3-REV1` + `ECO v6.3-rev1.4` (`C1`–`C3`) + `ECO v6.3-rev1.5` (`GAP-9` closed at `±1.0 * Delta_b[n]`) +
-Reproducible Command: `python reference/m1_codec_sim.py --benchmark add2` (uses normative `reference/wmas_ref/adpcm.py` with full 5-entry `B=3` / 9-entry `B=4` Jayant tables, plus `reference/tests/test_adpcm.py`) +
-Status: PASS (`M1-COD-1` unaffected by `GAP-9`; `M1-COD-2` relock and `|a2| = ±0.75` stability-triangle boundary clamp re-verified under `±1.0 * Delta_b[n]`)
+Specification Baseline: `WMAS-SPEC-v6.3-REV1` + `ECO v6.3-rev1.4` (`C1`–`C3`) + `ECO v6.3-rev1.5` (`GAP-9` closed at `±1.0 * Delta_b[n]`) + `ECO v6.3-rev1.6` (`GAP-3` per-stream SplitMix32 `xorshift32` + 16-draw warm-up & `GAP-1` half-away-from-zero rounding closed) +
+Reproducible Command: `python reference/m1_codec_sim.py --benchmark add2` (uses normative `reference/wmas_ref/tpdf_prng.py` and `reference/wmas_ref/adpcm.py` with full 5-entry `B=3` / 9-entry `B=4` Jayant tables, plus `reference/tests/test_adpcm.py`) +
+Status: PASS (`M1-COD-1` unaffected by `GAP-9`; `M1-COD-2` relock and `|a2| = ±0.75` stability-triangle boundary clamp re-verified under `±1.0 * Delta_b[n]`, per-stream SplitMix32 `xorshift32` with 16-draw warm-up, and `GAP-1` half-away-from-zero rounding)
 
 == 1. Scope & Reconciliation with `WMAS-RPT-M1-FULL-001-REV1`
 
 Historical report `WMAS-RPT-M1-FULL-001-REV1` §5.3 measured `M1-COD-2` using `0.5 * Delta_b[n]` ADPCM dither (`±0.5Δ`) and a block 24-pt DCT / 6-pt IDCT prototype (`split_4_subbands_framewise`).
-Following `ECO v6.3-rev1.5` (closing `GAP-9` at normative `±1.0 * Delta_b[n]` full-LSB TPDF dither for Schuchman dead-zone linearization), this addendum re-runs `M1-COD-1` and `M1-COD-2` using the committed `--benchmark add2` harness in `reference/m1_codec_sim.py` and the normative `reference/wmas_ref/adpcm.py` model.
+Following `ECO v6.3-rev1.5` (closing `GAP-9` at normative `±1.0 * Delta_b[n]` full-LSB TPDF dither for Schuchman dead-zone linearization) and `ECO v6.3-rev1.6` (closing `GAP-3` with SplitMix32 per-stream `xorshift32` upper-16 `Q16` + 16-draw warm-up + never-reseed cadence and `GAP-1` with half-away-from-zero rounding), this addendum re-runs `M1-COD-1` and `M1-COD-2` using the committed `--benchmark add2` harness in `reference/m1_codec_sim.py` and the normative `reference/wmas_ref/adpcm.py` model.
 
 Reconciliation notes vs. `WMAS-RPT-M1-FULL-001-REV1`:
 
 * *Peak-to-noise convention (`C §4.5`):* All peak SQNR numbers below use `peak_pow = amp_24^2` (`+3.01 dB` above full-scale sine RMS), matching `C §4.5` and `REV1`.
-* *`M1-COD-1` Band 0 BFP (`params/sqnr_baseline.csv`):* Band 0 BFP does not use ADPCM and is unaffected by `GAP-9`. The `96.04 dB` peak (`93.03 dB` RMS) figure in `params/sqnr_baseline.csv` and `E §M1-COD-1` remains the archived `REV1` 14,400-sample 48 kHz sine baseline; the `96.33 dB` peak (`93.32 dB` RMS) figure below is from `m1_codec_sim.py`'s 2,400-sample (`50 ms`) `xorshift32` run (consistent with the `96.25–96.91 dB` `REV1` sweep; no `params/sqnr_baseline.csv` change is needed).
+* *`M1-COD-1` Band 0 BFP (`params/sqnr_baseline.csv`):* Band 0 BFP does not use ADPCM and is unaffected by `GAP-9`. The `96.04 dB` peak (`93.03 dB` RMS) figure in `params/sqnr_baseline.csv` and `E §M1-COD-1` remains the archived `REV1` 14,400-sample 48 kHz sine baseline; the `96.18 dB` peak (`93.17 dB` RMS) figure below is from `m1_codec_sim.py`'s 2,400-sample (`50 ms`) SplitMix32-seeded `xorshift32` (`stream_id=0`, 16-draw warm-up, half-away-from-zero rounding) run (consistent with the `>= 95 dB` RQ-10 gate; no `params/sqnr_baseline.csv` change is needed).
 * *`M1-COD-2` splitter baseline:* The `±0.5Δ` rows in §2.2 are paired `ADD2` harness references (`m1_codec_sim.py`'s `L=48` CMFB and 4-pt `dct4`), not `REV1`'s archived `0.0218` / `0.0042` (`split_4_subbands_framewise`) numbers.
 
 == 2. Executed Results (`python reference/m1_codec_sim.py --benchmark add2`)
@@ -24,9 +24,9 @@ Reconciliation notes vs. `WMAS-RPT-M1-FULL-001-REV1`:
 [width="100%",cols="36%,22%,24%,18%",options="header",]
 |===
 |*Configuration* |*End-to-End SQNR (Peak / RMS)* |*`M1-COD-1` Band 0 BFP (Peak / RMS)* |*Verdict*
-|`cmfb`, `bfp_dither=tpdf`, `adpcm_dither=half` (`±0.5Δ`) |`89.28 dB` / `86.26 dB` |`96.33 dB` / `93.32 dB` |ADD2 harness ref
-|`cmfb`, `bfp_dither=tpdf`, `adpcm_dither=full` (`±1.0Δ`) |`89.24 dB` / `86.22 dB` |`96.33 dB` / `93.32 dB` |PASS (`-0.04 dB` delta)
-|`cmfb`, `bfp_dither=zero`, `adpcm_dither=full` (`±1.0Δ`) |`90.40 dB` / `87.38 dB` |`100.79 dB` / `97.78 dB` |PASS
+|`cmfb`, `bfp_dither=tpdf`, `adpcm_dither=half` (`±0.5Δ`) |`89.22 dB` / `86.20 dB` |`96.18 dB` / `93.17 dB` |ADD2 harness ref
+|`cmfb`, `bfp_dither=tpdf`, `adpcm_dither=full` (`±1.0Δ`) |`89.15 dB` / `86.13 dB` |`96.18 dB` / `93.17 dB` |PASS (`-0.07 dB` delta)
+|`cmfb`, `bfp_dither=zero`, `adpcm_dither=full` (`±1.0Δ`) |`90.38 dB` / `87.36 dB` |`100.79 dB` / `97.78 dB` |PASS
 |===
 
 === 2.2 `M1-COD-2` Multi-Tone Relock (`1, 8.5, 14.5, 20.5 kHz`, Band 1 `B=10`, Frame 20 Reset)
@@ -34,10 +34,10 @@ Reconciliation notes vs. `WMAS-RPT-M1-FULL-001-REV1`:
 [width="100%",cols="30%,22%,22%,26%",options="header",]
 |===
 |*Splitter & Dither Scale* |*5 ms Partial-Lock NMSE* |*Steady-State NMSE (> 43 ms)* |*Verdict*
-|`cmfb`, `±0.5Δ` |`0.00101` |`0.00435` |ADD2 harness (`±0.5Δ` ref)
-|`cmfb`, `±1.0Δ` |`0.00240` |`0.00941` |PASS (`< 1%` NMSE)
-|`dct` (`dct4`), `±0.5Δ` |`0.00014` |`0.00031` |ADD2 harness (`±0.5Δ` ref)
-|`dct` (`dct4`), `±1.0Δ` |`0.00027` |`0.00064` |PASS
+|`cmfb`, `±0.5Δ` |`0.00144` |`0.00471` |ADD2 harness (`±0.5Δ` ref)
+|`cmfb`, `±1.0Δ` |`0.00268` |`0.00880` |PASS (`< 1%` NMSE)
+|`dct` (`dct4`), `±0.5Δ` |`0.00012` |`0.00028` |ADD2 harness (`±0.5Δ` ref)
+|`dct` (`dct4`), `±1.0Δ` |`0.00039` |`0.00040` |PASS
 |===
 
 === 2.3 `M1-COD-2` Stability-Triangle Boundary Stress (`4800` Samples: `3 kHz` Resonant + Swept FM Chirp & Step)
@@ -47,14 +47,14 @@ Because `LMS_A2_STEP = 1/2048` requires `> 1536` aligned samples to drive `a2` f
 [width="100%",cols="20%,14%,22%,16%,28%",options="header",]
 |===
 |*Band (`B`, `scale`)* |*SQNR (dB)* |*`max \|a1\|` / `max \|a2\|`* |*Min Triangle Margin* |*`|a2|` Clamps / Pole Escapes*
-|`B=10`, `±0.5Δ` |`17.17` |`0.7529` / `0.7500` |`0.6551` |`663` clamps / `0` escapes
-|`B=10`, `±1.0Δ` |`17.12` |`0.7568` / `0.7500` |`0.6482` |`666` clamps / `0` escapes (PASS)
-|`B=6`, `±0.5Δ` |`12.48` |`0.7656` / `0.7500` |`0.6526` |`681` clamps / `0` escapes
-|`B=6`, `±1.0Δ` |`12.17` |`0.8008` / `0.7500` |`0.6224` |`715` clamps / `0` escapes (PASS)
-|`B=3`, `±0.5Δ` |`13.86` |`0.7969` / `0.7500` |`0.6331` |`824` clamps / `0` escapes
-|`B=3`, `±1.0Δ` |`11.74` |`0.7549` / `0.7500` |`0.6834` |`710` clamps / `0` escapes (PASS)
+|`B=10`, `±0.5Δ` |`17.17` |`0.7539` / `0.7500` |`0.6507` |`663` clamps / `0` escapes
+|`B=10`, `±1.0Δ` |`17.12` |`0.7441` / `0.7500` |`0.6634` |`663` clamps / `0` escapes (PASS)
+|`B=6`, `±0.5Δ` |`12.49` |`0.7656` / `0.7500` |`0.6487` |`685` clamps / `0` escapes
+|`B=6`, `±1.0Δ` |`12.20` |`0.8154` / `0.7500` |`0.6033` |`717` clamps / `0` escapes (PASS)
+|`B=3`, `±0.5Δ` |`13.86` |`0.8105` / `0.7500` |`0.6204` |`806` clamps / `0` escapes
+|`B=3`, `±1.0Δ` |`11.92` |`0.7646` / `0.7500` |`0.6692` |`733` clamps / `0` escapes (PASS)
 |===
 
 == 3. Sign-Off
 
-Adopting `±1.0 * Delta_b[n]` (`GAP-9` closure) leaves `M1-COD-1` Band 0 BFP unaffected (`96.04 dB` archived `REV1` baseline; `96.33 dB` peak / `93.32 dB` RMS in `m1_codec_sim.py`), shifts end-to-end `L=48` CMFB SQNR by `-0.04 dB` (`89.24 dB` peak / `86.22 dB` RMS), keeps Band 1 relock steady-state NMSE below `1%` (`0.00941`), and actively exercises the `|a2| = 0.75` stability-triangle clamp (`666`–`715` activations across `B ∈ {10, 6, 3}`) with `0` pole escapes and exact encoder/decoder lock.
+Adopting `±1.0 * Delta_b[n]` (`GAP-9`), per-stream SplitMix32-seeded `xorshift32` with 16-draw warm-up (`GAP-3`), and half-away-from-zero rounding (`GAP-1`) leaves `M1-COD-1` Band 0 BFP well above the `95 dB` gate (`96.04 dB` archived `REV1` baseline; `96.18 dB` peak / `93.17 dB` RMS in `m1_codec_sim.py`), shifts end-to-end `L=48` CMFB SQNR by `-0.07 dB` (`89.15 dB` peak / `86.13 dB` RMS), keeps Band 1 relock steady-state NMSE below `1%` (`0.00880`), and actively exercises the `|a2| = 0.75` stability-triangle clamp (`663`–`733` activations across `B ∈ {10, 6, 3}`) with `0` pole escapes and exact encoder/decoder lock.

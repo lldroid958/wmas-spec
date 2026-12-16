@@ -1,0 +1,61 @@
+= ECO v6.3-rev1.6: Close GAP-3 (per-stream xorshift32 TPDF PRNG) and GAP-1 (half-away-from-zero rounding)
+:eco-id: v6.3-rev1.6
+:status: draft
+:base: v6.3-rev1.5
+:affects: spec/front.adoc, spec/sections/a-system.adoc, spec/sections/c-codec.adoc, spec/sections/e-verification.adoc, params/band0_bfp.yaml, params/reconciliation.yaml, reference/wmas_ref/tpdf_prng.py, reference/wmas_ref/band0_bfp.py, reference/wmas_ref/adpcm.py, reference/m1_codec_sim.py, reference/gen_vectors.py, reference/vectors/band0_bfp_tpdf_vectors.json, reference/tests/test_band0_bfp.py, reference/tests/test_adpcm.py, reports/WMAS-RPT-M1-FULL-001-ADD2.adoc, eco/BACKLOG.adoc
+:author: WMAS System Engineering
+:date: 2026-12-16
+
+////
+changes:
+  - {param: tpdf_prng_bits_total, new: 32}
+  - {param: tpdf_prng_shifts, new: [13, 17, 5]}
+  - {param: tpdf_prng_width_bits, new: 16}
+  - {param: tpdf_prng_seed, new: 305419896}
+  - {param: tpdf_prng_warmup_draws, new: 16}
+  - {param: tpdf_streams_per_pair, new: 8}
+////
+
+== Intent
+This ECO closes both `GAP-3` and `GAP-1` ahead of Milestone M2 FPGA RTL freeze:
+
+1. `GAP-3` (TPDF PRNG): fixes an independent `32`-bit `xorshift32` (`13, 17, 5` shifts) generator per quantizer stream (`8` streams/pair, `stream_id = 4*ch + band`), initialized non-linearly from `(base_seed = 0x12345678, stream_id)` via the SplitMix32 / MurmurHash3 32-bit finalizer (zero-state guard `0x9E3779B9`), discarding `16` warm-up draws at init, never reseeded in operation (free-running across frames and `C3` ADPCM sync-resets), using the upper `16` bits (`Q16` dyadic rational `u = slice/65536 - 0.5`) with frozen two-consecutive-draw consumption order (`tpdf = u_1 + u_2`, sample order `n = 0..5`). // numcheck:ignore
+2. `GAP-1` (rounding tie rule): freezes rounding across both Band 0 BFP and Bands 1–3 ADPCM as round half-away-from-zero (`sign(v) * floor(|v| + 0.5)`), aligning `reference/m1_codec_sim.py` (`round_half_away_*`) with `band0_bfp.py` and `adpcm.py` and preventing IEEE ties-to-even even-code bias under discrete `Q16` dither. // numcheck:ignore
+
+== Rationale
+- Starting all M/S and subband quantizers at an identical seed produces correlated dither across channels and bands; SplitMix32 non-linear per-stream seed derivation avoids both identical sequences and XOR-related-seed traps.
+- Discarding `16` warm-up draws eliminates early-state linear structure from low-Hamming-weight or even base seeds (`0x12345678`). // numcheck:ignore
+- Keeping the PRNG free-running across frames and `C3` ADPCM resets prevents periodic dither artifacts while maintaining deterministic RTL verification from stream init.
+- Discrete `Q16` TPDF variates land exactly on half-integer decision thresholds; freezing half-away-from-zero rounding (`GAP-1`) avoids the IEEE ties-to-even even-code bias (`15-bit-ism`) while matching the existing zero-dither boundary vectors.
+
+== Rejected options
+- Sharing a single `0x12345678` seed across all streams without per-stream mixing: rejected due to inter-stream dither correlation across Mid/Side and subbands.
+- Using IEEE ties-to-even (`np.rint` / Python `round()`): rejected because discrete `Q16` dither lands on decision boundaries and introduces even-code bias.
+- Replacing `band0_bfp_boundaries.json` instead of adding `band0_bfp_tpdf_vectors.json`: rejected so both zero-dither boundary arithmetic and dithered RTL operation have dedicated bit-exact golden vectors.
+
+== Normative text changes
+- `spec/front.adoc`: updated `GAP-3` and `GAP-1` status to closed by `ECO v6.3-rev1.6`.
+- `spec/sections/c-codec.adoc`: updated §5.1–5.2 to freeze half-away-from-zero rounding (`GAP-1`), SplitMix32 per-stream `xorshift32` seed derivation (`8` streams/pair), `16`-draw warm-up, never-reseed cadence, and `u_1 + u_2` consumption order (`GAP-3`). // numcheck:ignore
+- `spec/sections/a-system.adoc`: updated `RK-11` (`GAP-9`, `GAP-3`, and `GAP-1` closed).
+- `spec/sections/e-verification.adoc`: updated header and `M1-COD-1` for `GAP-3` and `GAP-1` closure.
+- `reports/WMAS-RPT-M1-FULL-001-ADD2.adoc`: refreshed from `python reference/m1_codec_sim.py --benchmark add2` under the finalized PRNG and `GAP-1` rounding.
+- `eco/BACKLOG.adoc`: marked `GAP-1` and `GAP-3` as `CLOSED by ECO v6.3-rev1.6`.
+
+== Parameter changes
+- `params/band0_bfp.yaml`: added `tpdf_prng_bits_total` (`32`), `tpdf_prng_shifts` (`[13, 17, 5]`), `tpdf_prng_width_bits` (`16`), `tpdf_prng_seed` (`305419896` = `0x12345678`), `tpdf_prng_warmup_draws` (`16`), and `tpdf_streams_per_pair` (`8`).
+- `params/reconciliation.yaml`: added `BFP-12`, `BFP-13`, and `BFP-14`.
+
+== Reference-model and vector impact
+- `reference/wmas_ref/tpdf_prng.py`: normative `derive_stream_seed()` (SplitMix32/fmix32) and `TpdfPrng` (`xorshift32`, `16`-draw warm-up, upper-`16`-bit `Q16`, `u_1 + u_2` consumption order). // numcheck:ignore
+- `reference/wmas_ref/band0_bfp.py` and `reference/wmas_ref/adpcm.py`: closed `GAP-1` (`half_away_from_zero`) and updated docstrings for `GAP-3`.
+- `reference/m1_codec_sim.py`: replaced `np.rint`/`round()` on quantizer paths with `round_half_away_array`/`round_half_away_scalar` and assigned independent per-stream `TpdfPrng(stream_id=...)` instances across all `8` M/S x band quantizers. // numcheck:ignore
+- `reference/gen_vectors.py`: regenerated `reference/vectors/band0_bfp_tpdf_vectors.json` (`16` dithered vectors across `e_b = 0..15`, zero-dither `band0_bfp_boundaries.json` unchanged). // numcheck:ignore
+
+== Verification impact
+- `tools/derive_check.py`: `138` checks (`BFP-12`, `BFP-13`, `BFP-14` added), `0` failed, `1` pre-existing `LAT-16` warning. // numcheck:ignore
+- `tools/numcheck.py prose`: `227` total un-sourced literals vs. `350` baseline (`c-codec.adoc` `21` vs. `44` baseline; `0` regressions). // numcheck:ignore
+- `tools/numcheck.py eco`: `ECO numbers OK` across all `7` ECOs. // numcheck:ignore
+- `python3 -m unittest discover -s reference/tests -v`: `29` tests pass (covering SplitMix32 per-stream independence, `16`-draw warm-up, `u_1 + u_2` consumption order, `GAP-1` half-away-from-zero ties, PRNG independence across `C3` resets, and bit-exact dithered golden vectors). // numcheck:ignore
+
+== Freeze scope
+Closes `GAP-3` and `GAP-1` ahead of Milestone M2 FPGA RTL freeze; only `GAP-6` (sub-spec baseline stubs) remains open before creating `freeze/manifest-<tag>.json` and a signed annotated tag.
