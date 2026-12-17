@@ -1,0 +1,86 @@
+= ECO v6.3-rev1.10: Close GAP-6 D §1–10 (two-plane control, DL Control SC framing, autonomous remap, mesh, coexistence, IMDA)
+:eco-id: v6.3-rev1.10
+:status: draft
+:base: v6.3-rev1.9
+:affects: spec/front.adoc, spec/sections/d-control-plane.adoc, params/ctrl_plane.yaml, params/reconciliation.yaml, reference/wmas_ref/ctrl_plane.py, reference/tests/test_ctrl_plane.py, eco/BACKLOG.adoc
+:author: WMAS System Engineering
+:date: 2026-12-17
+
+////
+changes:
+  - {param: ctrl_epoch_bits, new: 4}
+  - {param: ctrl_next_epoch_bits, new: 4}
+  - {param: ctrl_activation_delta_bits, new: 12}
+  - {param: ctrl_map_id_bits, new: 4}
+  - {param: ctrl_crc_bits, new: 16}
+  - {param: ctrl_reserved_bits, new: 34}
+  - {param: ctrl_payload_bits, new: 80}
+  - {param: ctrl_header_bits, new: 24}
+  - {param: ctrl_crc_cover_bits, new: 58}
+  - {param: ctrl_rate_r12, new: 0.5}
+  - {param: ctrl_crc_poly, new: 0x1021}
+  - {param: ctrl_crc_init, new: 0xFFFF}
+  - {param: ctrl_crc_xorout, new: 0x0000}
+  - {param: ctrl_crc_refin, new: false}
+  - {param: ctrl_crc_refout, new: false}
+  - {param: ctrl_crc_check, new: 0x29B1}
+  - {param: remap_ema_lambda, new: 0.98}
+  - {param: remap_swap_offset_db, new: -3.0}
+  - {param: remap_return_offset_db, new: 1.0}
+  - {param: remap_dwell_frames, new: 100}
+  - {param: remap_dwell_ms, new: 50}
+  - {param: remap_cooldown_frames, new: 100}
+  - {param: remap_cooldown_ms, new: 50}
+  - {param: remap_standby_min_sep_mhz, new: 16.0}
+  - {param: ifmap_bins, new: 8}
+  - {param: ifmap_bin_width_mhz, new: 1.0}
+  - {param: ctrl_default_map_id, new: 0}
+  - {param: d7_mesh_preload_lead_frames, new: 100}
+////
+
+== Intent
+
+This ECO closes the `D §1–10` portion of `GAP-6` by replacing the two stub paragraphs with ten normative sections for the two-plane control architecture, DL Control Subcarrier framing and CRC-16, autonomous frequency remapping, mesh epoch distribution, interference mapping, split-brain fallback and rendezvous, the D4 power-control interface, the D7 mic control-path decision, the RK-3 coexistence gating interface, and IMDA regulatory alignment.
+It freezes the DL Control SC field widths, the CRC-16-CCITT-FALSE polynomial/init/xorout/reflection, the remap EMA and trigger table, the interference-map geometry, and the default map in `params/ctrl_plane.yaml`, and adds the bit-exact reference module `reference/wmas_ref/ctrl_plane.py` with `reference/tests/test_ctrl_plane.py`.
+
+== Rationale
+
+`D §1–10` was the last control-plane sub-spec stub in `GAP-6`, so the DL Control SC bit allocation, CRC coverage, remap hysteresis/dwell/cooldown, and standby-slot separation were not machine-checkable.
+Freezing those parameters and providing a pure-Python reference model gives M2 RTL a bit-exact control-plane target and makes the RK-1/RK-2 remap rule and the RK-3 gating contract executable.
+
+== Rejected options
+
+- Covering only the {p_ctrl_header_bits}-bit header with the CRC-16: rejected because the {p_ctrl_reserved_bits} reserved bits would be unprotected; this ECO covers the full {p_ctrl_crc_cover_bits}-bit pre-CRC payload (header + reserved).
+- Using a reflected CRC-16 variant (CRC-16-IBM/Kermit): rejected because the codec CRC engine `crc_bits` is MSB-first non-reflected; CRC-16-CCITT-FALSE keeps a single CRC engine across codec and control.
+- Putting the mesh in the frame-level swap loop: rejected because mesh latency cannot meet the {p_superframe_us} us frame deadline (A §8 commitment).
+- A standby separation of only one TV channel ({p_tv_channel_mhz} MHz): rejected because adjacent-channel interference could then degrade both primary and standby; the >= {p_remap_standby_min_sep_mhz} MHz spacing spans at least two TV channels.
+
+== Normative text changes
+
+`spec/sections/d-control-plane.adoc` SHALL replace `== 1–3` and `== 4–10` with `== 1` through `== 10`, SHALL preserve the `§9.3` heading/anchor, and SHALL update the document header to `v6.3-REV1.10-D`.
+The new sections SHALL use the parameter attributes in `params/ctrl_plane.yaml` for every field width, CRC constant, remap threshold, dwell/cooldown count, interference-map bin, and standby separation.
+`spec/front.adoc` SHALL list `v6.3-REV1.10-D` and `ECO v6.3-rev1.10`.
+`eco/BACKLOG.adoc` SHALL mark `D §1–10` closed under `GAP-6` while leaving `E` open.
+
+== Parameter changes
+
+`params/ctrl_plane.yaml` is new and contains the DL Control SC field widths, the CRC-16-CCITT-FALSE polynomial/init/xorout/refin/refout/check, the remap EMA lambda and swap/return offsets, the dwell/cooldown frame and millisecond counts, the standby minimum separation, the interference-map bin count/width, the default map id, and the mesh preload lead in frames.
+`params/reconciliation.yaml` SHALL add `CTRL-01` through `CTRL-16` to bind the new values to `control_sc`, `n_sym_dl_data`, `bits_per_sym_qpsk`, `tail_bits`, `frames_per_s`, `tv_channel_mhz`, `d7_mesh_preload_lead_ms`, `ctrl_band_ghz`, and `uhf_high_mhz`.
+The `ctrl_rate_r12` change is listed as `0.5` because the parameter is stored as the ratio `1/2` and `tools/numcheck.py` compares numerically.
+
+== Reference-model and vector impact
+
+`reference/wmas_ref/ctrl_plane.py` is new and SHALL provide `pack_dl_control`, `unpack_dl_control`, `dl_control_crc`, `RemapStateMachine`, and `select_standby_slot`, reusing `crc_bits` from `wmas_ref.codec_decode`.
+`reference/tests/test_ctrl_plane.py` is new and SHALL verify parameter agreement, the {p_ctrl_payload_bits}-bit pack/unpack round trip, CRC-16 single-bit error detection, the swap/dwell/return/cooldown boundaries, and the >= {p_remap_standby_min_sep_mhz} MHz standby separation.
+No golden vectors are regenerated because this ECO freezes control-plane framing and remap behavior rather than an encoder golden-vector path.
+
+== Verification impact
+
+`params/reconciliation.yaml` gains the `CTRL-*` checks; `tools/derive_check.py` SHALL pass with those checks.
+`reference/tests/test_ctrl_plane.py` SHALL run under the existing `unittest` discovery and SHALL pass on the pure-Python reference environment.
+The existing `M2-COEX-1` tests in `reference/tests/test_coex_gating.py` and the `tdd_phase` tests in `reference/tests/test_phy_ctrl_ta.py` SHALL remain unchanged.
+
+== Freeze scope
+
+This ECO leaves `v6.3-REV1.9-B` and earlier frozen history untouched and advances the control-plane document to `v6.3-REV1.10-D`.
+It closes the `D §1–10` portion of `GAP-6` and does not close `E`.

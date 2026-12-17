@@ -1,0 +1,42 @@
+# Two-plane control: DL Control SC framing, CRC-16, autonomous remap, interference map, mesh preload.
+# Normative text: D §1-10. Closed by ECO v6.3-rev1.10.
+
+# ---- DL Control Subcarrier payload field widths (D §2) ----
+ctrl_epoch_bits:            {value: 4,  unit: bits, spec: "D §2 (rolling epoch counter)"}
+ctrl_next_epoch_bits:       {value: 4,  unit: bits, spec: "D §2 (next-epoch preview)"}
+ctrl_activation_delta_bits: {value: 12, unit: bits, spec: "D §2 (frame offset to activation)"}
+ctrl_map_id_bits:           {value: 4,  unit: bits, spec: "D §2 (frequency-map selector)"}
+ctrl_crc_bits:              {value: 16, unit: bits, spec: "D §2 (CRC-16-CCITT-FALSE)"}
+ctrl_reserved_bits:         {value: 34, unit: bits, spec: "D §2 (reserved, transmitted zero)"}
+ctrl_payload_bits:          {value: 80, unit: bits, spec: "D §2 (10 SC x 8 sym x 2 bits x R=1/2)"}
+ctrl_header_bits:           {value: 24, unit: bits, spec: "D §2 (epoch+next_epoch+activation_delta+map_id)"}
+ctrl_crc_cover_bits:        {value: 58, unit: bits, spec: "D §2 (24 header + 34 reserved; CRC field and tail excluded)"}
+ctrl_rate_r12:              {value: "1/2", unit: ratio, spec: "D §2 (control SC QPSK FEC rate)"}
+
+# ---- CRC-16-CCITT-FALSE (D §2) ----
+ctrl_crc_poly:   {value: 0x1021, unit: poly, spec: "D §2 (x^16+x^12+x^5+1)"}
+ctrl_crc_init:   {value: 0xFFFF, unit: bits, spec: "D §2 (CRC-16 initial value)"}
+ctrl_crc_xorout: {value: 0x0000, unit: bits, spec: "D §2 (CRC-16 XOR-out)"}
+ctrl_crc_refin:  {value: false, unit: bool, spec: "D §2 (false = MSB-first, no input reflection)"}
+ctrl_crc_refout: {value: false, unit: bool, spec: "D §2 (false = no output reflection)"}
+ctrl_crc_check:  {value: 0x29B1, unit: bits, spec: "D §2 (check value over ASCII 123456789)"}
+
+# ---- Autonomous remap (D §3, RK-1/RK-2) ----
+remap_ema_lambda:          {value: 0.98, unit: ratio, spec: "D §3.2 (EMA over reported DL SNR aggregate)"}
+remap_swap_offset_db:      {value: -3.0, unit: dB, spec: "D §3.3 (T_swap = SNR_primary - 3.0 dB)"}
+remap_return_offset_db:    {value: 1.0,  unit: dB, spec: "D §3.3 (T_return = SNR_primary + 1.0 dB)"}
+remap_dwell_frames:        {value: 100,  unit: frames, spec: "D §3.3 (T_dwell minimum on standby)"}
+remap_dwell_ms:            {value: 50,   unit: ms, spec: "D §3.3 (100 frames / 2000 frames/s)"}
+remap_cooldown_frames:     {value: 100,  unit: frames, spec: "D §3.3 (T_cooldown after return)"}
+remap_cooldown_ms:         {value: 50,   unit: ms, spec: "D §3.3 (100 frames / 2000 frames/s)"}
+remap_standby_min_sep_mhz: {value: 16.0, unit: MHz, spec: "D §3.3, §5 (standby slot spacing from primary)"}
+
+# ---- Interference map (D §5) ----
+ifmap_bins:          {value: 8,   unit: bins, spec: "D §5 (SNR bins per poll)"}
+ifmap_bin_width_mhz: {value: 1.0, unit: MHz, spec: "D §5 (bin width)"}
+
+# ---- Split-brain default (D §6) ----
+ctrl_default_map_id: {value: 0, unit: index, spec: "D §6 (Map 0, never changes)"}
+
+# ---- Mesh preload lead in frames (D §4) ----
+d7_mesh_preload_lead_frames: {value: 100, unit: frames, spec: "D §4 (50 ms lead at 2000 frames/s)"}

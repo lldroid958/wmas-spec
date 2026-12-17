@@ -189,3 +189,20 @@ checks:
   - {id: PHYCTRL-12, expr: "tdd_phase_code_guard < tdd_phase_code_ul_sync", expect: true}
   - {id: PHYCTRL-13, expr: "tdd_phase_code_dl_data_last < tdd_phase_code_guard", expect: true}
   - {id: PHYCTRL-14, expr: "frame_counter_bits == 24", expect: true}
+  # ---- Two-plane control / DL Control SC / remap (D §1-10, ECO v6.3-rev1.10) ----
+  - {id: CTRL-01, expr: "ctrl_epoch_bits + ctrl_next_epoch_bits + ctrl_activation_delta_bits + ctrl_map_id_bits", expect: 24, ref: ctrl_header_bits}
+  - {id: CTRL-02, expr: "ctrl_header_bits + ctrl_crc_bits + ctrl_reserved_bits + tail_bits", expect: 80, ref: ctrl_payload_bits}
+  - {id: CTRL-03, expr: "control_sc * n_sym_dl_data * bits_per_sym_qpsk * ctrl_rate_r12", expect: 80, ref: ctrl_payload_bits}
+  - {id: CTRL-04, expr: "ctrl_header_bits + ctrl_reserved_bits", expect: 58, ref: ctrl_crc_cover_bits}
+  - {id: CTRL-05, expr: "ctrl_crc_cover_bits + ctrl_crc_bits + tail_bits", expect: 80, ref: ctrl_payload_bits}
+  - {id: CTRL-06, expr: "ctrl_crc_bits == 16 and ctrl_crc_poly == 0x1021 and ctrl_crc_init == 0xFFFF and ctrl_crc_xorout == 0 and ctrl_crc_refin == False and ctrl_crc_refout == False", expect: true}
+  - {id: CTRL-07, expr: "remap_dwell_frames / (frames_per_s / 1000)", expect: 50, ref: remap_dwell_ms}
+  - {id: CTRL-08, expr: "remap_cooldown_frames / (frames_per_s / 1000)", expect: 50, ref: remap_cooldown_ms}
+  - {id: CTRL-09, expr: "d7_mesh_preload_lead_ms * frames_per_s / 1000", expect: 100, ref: d7_mesh_preload_lead_frames}
+  - {id: CTRL-10, expr: "remap_return_offset_db > remap_swap_offset_db and remap_dwell_frames > 0 and remap_cooldown_frames > 0", expect: true}
+  - {id: CTRL-11, expr: "ifmap_bins * ifmap_bin_width_mhz", expect: 8.0, ref: tv_channel_mhz}
+  - {id: CTRL-12, expr: "remap_standby_min_sep_mhz >= 2 * tv_channel_mhz", expect: true}
+  - {id: CTRL-13, expr: "2 ** ctrl_activation_delta_bits / frames_per_s * 1000 >= d7_mesh_preload_lead_ms", expect: true}
+  - {id: CTRL-14, expr: "ctrl_default_map_id == 0 and ctrl_default_map_id < 2 ** ctrl_map_id_bits", expect: true}
+  - {id: CTRL-15, expr: "remap_ema_lambda > 0 and remap_ema_lambda < 1", expect: true}
+  - {id: CTRL-16, expr: "ctrl_band_ghz * 1000 > uhf_high_mhz", expect: true}

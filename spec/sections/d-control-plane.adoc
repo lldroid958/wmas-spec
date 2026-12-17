@@ -1,23 +1,82 @@
-= v6.3-REV1.4-D — Control Plane Specification
+= v6.3-REV1.10-D — Control Plane Specification
 
-Document: v6.3-REV1.4-D Control Plane Specification (updated from v6.2.2-D by ECO v6.3-rev1.3 and ECO v6.3-rev1.4, 2026-12-16) | Status: Committed; D4 (power-control rate & slew >= 20 dB/s), D7 (mic control path), and RK-3 (gating interface) implementation/M3-gated | Parent: WMAS-SPEC-v6.3-REV1 | Supersedes: v6.2.2-D, v6.2.1-D
+Document: v6.3-REV1.10-D Control Plane Specification (updated from v6.2.2-D by ECO v6.3-rev1.3, ECO v6.3-rev1.4, and ECO v6.3-rev1.10, 2026-12-17) | Status: Committed; D4 (power-control rate & slew >= {p_ul_pc_slew_db_per_s} dB/s), D7 (mic control path), and RK-3 (gating interface) implementation/M3-gated | Parent: WMAS-SPEC-v6.3-REV1 | Supersedes: v6.2.2-D, v6.2.1-D
 
-== 1–3. Two-plane control architecture and sub-GHz frame-level plane
+== 1. Two-plane control architecture
 
-Sub-GHz frame-level autonomous remapping uses reported Downlink SNR aggregate (RK-1 resolved), EMA lambda = 0.98, T_swap = SNR_primary - 3 dB, T_dwell = 100 frames (50 ms), T_return = SNR_primary + 1 dB, T_cooldown = 100 frames (50 ms), and >= 16 MHz standby slot spacing (RK-2 resolved).
+The control plane SHALL split into a sub-GHz frame-level plane and a {p_ctrl_band_ghz} GHz mesh plane.
+The sub-GHz frame-level plane SHALL execute autonomous frame-level actions on the deterministic {p_superframe_us} us TDD cadence using the DL Control Subcarriers.
+The {p_ctrl_band_ghz} GHz mesh plane SHALL carry session and epoch distribution, interference mapping, rendezvous, D7 preload, telemetry, and power-control commands.
+The mesh SHALL NOT be in the frame-level swap loop, because mesh latency cannot meet the {p_superframe_us} us frame deadline.
 
-The 80-bit DL Control Subcarrier payload (10 control SCs x QPSK R=1/2) allocates: epoch(4) + next_epoch(4) + activation_delta(12) + map_id(4) + CRC-16(16) + reserved(34) + tail(6) = 80 bits.
+== 2. Sub-GHz DL Control Subcarrier framing ({p_ctrl_payload_bits}-bit payload & CRC-16)
 
-== 4–10. 2.4 GHz mesh, power control slew, D7 preload contract, coexistence gating, and IMDA items
+The DL Control Subcarrier payload SHALL allocate epoch({p_ctrl_epoch_bits}) + next_epoch({p_ctrl_next_epoch_bits}) + activation_delta({p_ctrl_activation_delta_bits}) + map_id({p_ctrl_map_id_bits}) + CRC-16({p_ctrl_crc_bits}) + reserved({p_ctrl_reserved_bits}) + tail({p_tail_bits}) = {p_ctrl_payload_bits} bits.
+The {p_ctrl_payload_bits} info bits SHALL equal {p_control_sc} control SCs x {p_n_sym_dl_data} DL Data symbols x {p_bits_per_sym_qpsk} QPSK bits x R={p_ctrl_rate_r12}.
+Fields SHALL be transmitted MSB-first in the listed order.
+The CRC SHALL be CRC-16-CCITT-FALSE with polynomial {p_ctrl_crc_poly}, initial value {p_ctrl_crc_init}, final XOR {p_ctrl_crc_xorout}, and no input or output reflection (refin = refout = false, MSB-first).
+The CRC-16-CCITT-FALSE check value over the standard ASCII check string SHALL be {p_ctrl_crc_check}.
+The CRC SHALL cover the {p_ctrl_crc_cover_bits}-bit pre-CRC payload, namely the {p_ctrl_header_bits}-bit header (epoch + next_epoch + activation_delta + map_id) followed by the {p_ctrl_reserved_bits} reserved bits, computed in transmission order with the CRC field and the tail excluded.
+The reserved bits SHALL be transmitted zero and SHALL be ignored by the receiver except for CRC coverage.
+The tail SHALL be {p_tail_bits} zero bits terminating the K=7 convolutional code.
+A receiver SHALL discard any payload whose CRC fails and SHALL hold the last valid map/epoch.
+The {p_frame_counter_bits}-bit DL-sync frame counter (B §14) SHALL be the activation timebase, and activation_delta SHALL be a frame offset relative to that counter.
 
-Closed-loop UL power control operates over a 30 dB range in 1 dB steps with a slew rate >= 20 dB/s (D4) to track body fades.
+== 3. Sub-GHz autonomous frequency remapping (RK-1 & RK-2)
 
-=== D7 Mic Control-Path & Mesh-Preload Contract
+=== 3.1 Autonomy and measurement source
+
+Autonomous remapping SHALL be a frame-level decision using the reported Downlink SNR aggregate (RK-1 resolved), not an uplink-reciprocity assumption.
+The mesh SHALL NOT participate in the swap instant.
+
+=== 3.2 Reported DL SNR aggregate and EMA filter (RK-1)
+
+The receiver SHALL filter the reported DL SNR aggregate with the exact EMA snr_ema = {p_remap_ema_lambda} * snr_ema + (1 - {p_remap_ema_lambda}) * snr_inst.
+The EMA SHALL be seeded to the latched primary-slot reference SNR_primary at map activation.
+
+=== 3.3 Swap/return state machine (RK-2)
+
+The trigger table SHALL be T_swap = SNR_primary {p_remap_swap_offset_db} dB, T_return = SNR_primary {plus}{p_remap_return_offset_db} dB, T_dwell = {p_remap_dwell_frames} frames ({p_remap_dwell_ms} ms), T_cooldown = {p_remap_cooldown_frames} frames ({p_remap_cooldown_ms} ms), and standby-slot spacing >= {p_remap_standby_min_sep_mhz} MHz (RK-2 resolved).
+The state machine SHALL swap PRIMARY to STANDBY when snr_ema < T_swap and the cooldown has expired.
+The state machine SHALL return STANDBY to PRIMARY when at least T_dwell frames have elapsed on standby and snr_ema >= T_return.
+After a return, swaps SHALL be inhibited for T_cooldown frames.
+The bit-exact behavior SHALL match reference/wmas_ref/ctrl_plane.py RemapStateMachine.
+
+== 4. {p_ctrl_band_ghz} GHz mesh network and epoch distribution
+
+The coordinator SHALL push map_id, epoch, and activation_delta over the {p_ctrl_band_ghz} GHz mesh at least {p_d7_mesh_preload_lead_ms} ms ({p_d7_mesh_preload_lead_frames} frames) before target_frame.
+The mesh SHALL use a star/bounded-hop policy (M5).
+Each device SHALL execute the preloaded map/epoch at target_frame using its DL-sync frame counter, so mesh delivery jitter SHALL NOT move the activation instant.
+
+== 5. Interference mapping and standby-slot selection
+
+Each portable SHALL measure {p_ifmap_bins} x {p_ifmap_bin_width_mhz} MHz SNR bins per poll and report them to the coordinator.
+The coordinator SHALL select a primary slot and a standby slot with >= {p_remap_standby_min_sep_mhz} MHz separation from the primary.
+Standby selection SHALL match reference/wmas_ref/ctrl_plane.py select_standby_slot.
+
+== 6. Split-brain fallback and rendezvous
+
+The deterministic default Map {p_ctrl_default_map_id} (map_id = {p_ctrl_default_map_id}) SHALL never change.
+A device that loses the mesh SHALL fall back to Map {p_ctrl_default_map_id} deterministically.
+After total loss, devices SHALL re-acquire epoch, map_id, and activation_delta via a mesh STATE_REQ / STATE_RESP rendezvous exchange.
+
+== 7. Closed-loop UL power control interface (D4)
+
+Closed-loop UL power control SHALL follow B §12 and reference/wmas_ref/phy_ctrl_ta.py ul_power_control_step over a {p_ul_pc_range_db} dB range in {p_ul_pc_step_db} dB steps with a slew rate >= {p_ul_pc_slew_db_per_s} dB/s (D4) to track body fades.
+Power-control commands SHALL be carried over the {p_ctrl_band_ghz} GHz mesh.
+
+== 8. D7 mic control-path decision
+
+=== 8.1 D7 Mic Control-Path & Mesh-Preload Contract
 
 Under the D7 baseline ({p_coex_mic_duty_pct}% DL Sync symbol {p_coex_mic_rx_sym_start} RX duty), a handheld mic does not receive DL control SCs (symbols 1–8).
 The coordinator SHALL push `map`, `epoch`, and `activation_delta` to each mic over the 2.4 GHz mesh at least {p_d7_mesh_preload_lead_ms} ms before the target frame.
 The mic SHALL execute the preloaded map/epoch at the target frame using its DL-sync frame counter.
 Decision D7 remains OPEN (M3-gated) between this {p_coex_mic_duty_pct}%-duty mesh-preloaded baseline and the {p_coex_mic_ext_duty_pct}% DL RX window alternative (DL symbols {p_coex_mic_ext_rx_sym_start}–{p_coex_mic_ext_rx_sym_end}) pending M3 power-budget and desense measurements.
+
+== 9. Coexistence gating interface (RK-3 / M2-COEX-1)
+
+The gating contract SHALL be implemented by reference/wmas_ref/coex_gating.py mesh_tx_enable and reference/wmas_ref/phy_ctrl_ta.py tdd_phase_code.
 
 === 9.3 Coexistence gating interface (`RK-3` / `M2-COEX-1`)
 
@@ -27,4 +86,7 @@ RTL-side `mesh_tx_enable` derived from `tdd_phase[3:0]` SHALL disable 2.4 GHz TX
 * Mic (D7 baseline {p_coex_mic_duty_pct}% mode): blank 2.4 GHz TX across DL Sync symbol {p_coex_mic_rx_sym_start} only (samples `{p_dl_sync_start_sample}`–`{p_dl_sync_end_sample}`, plus `{p_coex_setup_samples}` setup samples before symbol 0); if D7 selects extended RX, blank across DL symbols {p_coex_mic_ext_rx_sym_start}–{p_coex_mic_ext_rx_sym_end}.
 * Base station: blank 2.4 GHz TX across UL symbols {p_coex_base_rx_sym_start}–{p_coex_base_rx_sym_end} (samples `{p_ul_sync_start_sample}`–`{p_ul_data_end_sample}`, plus `{p_coex_setup_samples}` setup samples at the end of Guard 1).
 
-IMDA regulatory item 1 (UHF ERP/EIRP) aligns with IMDA TS SRD (Issue 1 Rev 3, Sep 2023) Table 1 sub-band 27d ({p_uhf_low_mhz}–{p_uhf_high_mhz} MHz, <= {p_uhf_erp_mw} mW / {plus}{p_uhf_erp_dbm} dBm ERP, {plus}{p_uhf_eirp_dbm} dBm EIRP); items 2–4 (TDD density convention, ETSI EN 300 422-1 mask / D6, and 2.4 GHz EIRP) remain open/gated per v6.3-REV1.4-A/B.
+== 10. IMDA regulatory alignment
+
+IMDA regulatory item 1 (UHF ERP/EIRP) aligns with IMDA TS SRD (Issue 1 Rev 3, Sep 2023) Table 1 sub-band 27d ({p_uhf_low_mhz}–{p_uhf_high_mhz} MHz, <= {p_uhf_erp_mw} mW / {plus}{p_uhf_erp_dbm} dBm ERP, {plus}{p_uhf_eirp_dbm} dBm EIRP).
+IMDA items 2–4 (TDD density convention, ETSI EN 300 422-1 mask / D6, and 2.4 GHz EIRP) remain open/gated per v6.3-REV1.4-A/B.
