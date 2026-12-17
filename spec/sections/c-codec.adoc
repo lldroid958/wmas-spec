@@ -1,6 +1,6 @@
-= v6.3-REV1.7-C — Codec Specification
+= v6.3-REV1.8-C — Codec Specification
 
-Document: v6.3-REV1.7-C Codec Specification (updated from v6.2.2-C by ECO v6.3-rev1, ECO v6.3-rev1.4, ECO v6.3-rev1.5, ECO v6.3-rev1.6, and ECO v6.3-rev1.7) | Status: Freeze candidate for Milestone M2 FPGA RTL (C §1–4, GAP-1, GAP-3, GAP-7, GAP-9, and C1–C4 closed; GAP-6 remaining stubs C §8–12 pending before signed freeze tag); D5 threshold logic closed (subjective listening deferred to M2/M3) | Parent: WMAS-SPEC-v6.3-REV1 | Supersedes: v6.2.2-C, v6.2.1-C
+Document: v6.3-REV1.8-C Codec Specification (updated from v6.2.2-C by ECO v6.3-rev1, ECO v6.3-rev1.4, ECO v6.3-rev1.5, ECO v6.3-rev1.6, ECO v6.3-rev1.7, and ECO v6.3-rev1.8) | Status: Freeze candidate for Milestone M2 FPGA RTL (C §1–4 and C §8–12 closed; GAP-1, GAP-3, GAP-6 C §8–12, GAP-7, GAP-9, and C1–C4 closed; GAP-6 remaining stubs B §12–15, D §1–10, and E pending before signed freeze tag); D5 threshold logic closed (subjective listening deferred to M2/M3) | Parent: WMAS-SPEC-v6.3-REV1 | Supersedes: v6.2.2-C, v6.2.1-C
 
 == 1. Codec signal flow and framing
 
@@ -134,6 +134,63 @@ Uplink Mono Allocation: Fixed (14, 7, 3, 0) = 24 bits/sample (144 audio bits/fra
 |Available at QPSK R=3/4 |187 |125 SC x 2 bits x 3/4 -> +13 spare bits/mic/frame (known zeros per `SR-2`, +{p_ul_pad_credit_db} dB Viterbi pruning credit)
 |===
 
-== 8–12. Normal decode, partial decode, PLC, LBRR, and safety limiter
+== 8. Normal decode and CRC verification
 
-Normal decode checks Header CRC-12, Band 0 CRC-{p_band0_crc_bits}, and the three 4-bit CRCs for Bands 1–3; Band 0 decodes via inverse BFP scaling with zero inter-frame state, while Bands 1–3 decode with stability-triangle-clamped ADPCM synchronized every {p_adpcm_sync_reset_frames} frames ({p_adpcm_sync_reset_ms} ms). Per-band partial decode evaluates Band 0 strictly by its {p_band0_crc_bits}-bit CRC and header CRC (no soft-LLR trust metric; concealed via 1.0–1.5 ms micro-fade PLC on failure) and gates Bands 1–3 on Band 0 CRC pass plus soft-LLR quality thresholds `q_1 >= {p_d5_q1_threshold}` (Band 1), `q_2 >= {p_d5_q2_threshold}` (Band 2), and `q_3 >= {p_d5_q3_threshold}` (Band 3), muting any failing upper band for that frame. Tiered PLC covers lost Band 0 frames (1–2 frames extrapolate; 3–10 fade; >10 silence), while relock resumes Band 0 immediately on frame N+1 and zeroes Bands 1–3 coefficients (~{p_adpcm_relock_partial_ms} ms partial restoration / ~{p_adpcm_relock_full_ms} ms full convergence, re-aligned with encoder on the next {p_adpcm_sync_reset_ms} ms reset boundary). Decision D3 remains Option A (no LBRR; 0 spare bits at 10-pair `R=3/4` after Band 0 CRC-{p_band0_crc_bits}). For hearing safety (`C4`), the IEM output SHALL pair the -6 dBFS feedback limiter with an immediate sample-by-sample hard clipper to prevent zero-lookahead transient overshoot, and system commissioning SHALL calibrate the hard-clip ceiling against the beltpack headphone/IEM transducer SPL sensitivity.
+A normal decode SHALL verify the Header CRC-{p_hdr_crc_bits} over the {p_hdr_mode_bits}-bit Mode ID and the {p_hdr_anchor_bits}-bit Bands 1–3 log-Delta anchor.
+The decoder SHALL then verify the Band 0 CRC-{p_band0_crc_bits} over the concatenated Band 0 Mid and Side codewords.
+The decoder SHALL then verify each upper-band CRC-{p_band_crc_bits} over the corresponding Band 1, Band 2, and Band 3 Mid-plus-Side codewords.
+Finally the decoder SHALL reconstruct Band 0 by inverse BFP scaling (§5.1) and Bands 1–3 by the inverse of the stability-triangle-clamped ADPCM (§5.2), with the `C3` synchronized periodic reset applied at every frame index that is a multiple of {p_adpcm_sync_reset_frames}.
+
+The Header CRC-{p_hdr_crc_bits} SHALL use polynomial `{p_crc_hdr_poly}`, initial value `{p_crc_hdr_init}`, reflection flag `{p_crc_hdr_refin}`, and XOR-out value `{p_crc_hdr_xorout}`.
+The Band 0 CRC-{p_band0_crc_bits} SHALL use polynomial `{p_crc_band0_poly}`, initial value `{p_crc_band0_init}`, reflection flag `{p_crc_band0_refin}`, and XOR-out value `{p_crc_band0_xorout}`.
+Each upper-band CRC-{p_band_crc_bits} SHALL use polynomial `{p_crc_band4_poly}`, initial value `{p_crc_band4_init}`, reflection flag `{p_crc_band4_refin}`, and XOR-out value `{p_crc_band4_xorout}`.
+The uplink CRC-{p_ul_crc_bits} SHALL use polynomial `{p_crc_ul_poly}`, initial value `{p_crc_ul_init}`, reflection flag `{p_crc_ul_refin}`, and XOR-out value `{p_crc_ul_xorout}`.
+
+All CRC calculations SHALL be computed MSB-first in transmitted bit order.
+The Band 0 CRC-{p_band0_crc_bits} coverage for the baseline Mode 0 SHALL be the {p_crc_band0_payload_bits}-bit Band 0 payload, consisting of {p_crc_band0_mid_bits} Mid bits and {p_crc_band0_side_bits} Side bits.
+For other Mode IDs, the Band 0 CRC-{p_band0_crc_bits} SHALL cover the Mode-ID-allocated Band 0 Mid and Side codewords including both {p_bfp_exp_bits}-bit exponents.
+The uplink CRC-{p_ul_crc_bits} SHALL cover the {p_ul_exp_anchor_bits}-bit exponent and anchor field followed by the {p_ul_audio_bits_total}-bit audio payload.
+
+== 9. Per-band partial decode (D5 gating)
+
+A Header CRC-{p_hdr_crc_bits} failure SHALL invalidate the entire frame, SHALL invoke Band 0 PLC (§10), and SHALL mute all upper bands for that frame.
+
+Band 0 SHALL be evaluated strictly by the Band 0 CRC-{p_band0_crc_bits}; no soft-LLR trust metric SHALL be applied to Band 0.
+If the Band 0 CRC-{p_band0_crc_bits} fails, the decoder SHALL conceal Band 0 using the {p_microfade_min_ms}–{p_microfade_max_ms} ms micro-fade PLC of §10 and SHALL mute all upper bands for that frame.
+
+For each upper band b, the decoder SHALL decode band b only if the Header CRC-{p_hdr_crc_bits} passed, the Band 0 CRC-{p_band0_crc_bits} passed, the band-b CRC-{p_band_crc_bits} passed, and the normalized soft-LLR confidence `q_b` is greater than or equal to `{p_d5_q1_threshold}` for Band 1, `{p_d5_q2_threshold}` for Band 2, and `{p_d5_q3_threshold}` for Band 3.
+If any of those conditions fails, the decoder SHALL mute band b to zero for that frame and SHALL keep the ADPCM state synchronized at the next `C3` reset boundary of §5.3.
+
+The normalized soft-LLR confidence `q_b` SHALL be a real number in the closed interval from zero to one, where zero represents no confidence and one represents full confidence.
+The mapping from demapper LLRs to `q_b` SHALL be the D5 metric frozen in the PHY-to-codec interface; this section freezes only the gating thresholds and the mute rule.
+
+== 10. Tiered packet loss concealment (PLC) and relock transient
+
+Band 0 PLC SHALL maintain a consecutive-lost-frame counter `lost_frames` and SHALL classify each lost frame into one of three tiers.
+The PLC frame duration is {p_cmfb_frame_samples_subband} subband samples at {p_adpcm_subband_rate_khz} kHz, equivalent to {p_cmfb_frame_samples_48k} audio samples at {p_audio_fs_hz} Hz.
+
+Tier 1 SHALL apply when `lost_frames` is at least one and at most {p_plc_tier1_max_frames}; the decoder SHALL generate the concealed Band 0 waveform by linear extrapolation from the two most recent valid Band 0 frames.
+Tier 2 SHALL apply when `lost_frames` is greater than {p_plc_tier1_max_frames} and at most {p_plc_tier2_max_frames}; the decoder SHALL apply a linear gain fade-down from the last valid Band 0 frame toward silence across the tier.
+Tier 3 SHALL apply when `lost_frames` is greater than {p_plc_tier2_max_frames}; the decoder SHALL output hard silence for Band 0 until a valid frame is received.
+
+On a valid frame after one or more lost frames, Band 0 SHALL resume immediately with a crossfade of at least {p_microfade_min_ms} ms and at most {p_microfade_max_ms} ms from the PLC buffer to the new valid Band 0 frame.
+On that same valid frame, each upper band SHALL execute `relock_reset` by setting `a_1 = 0`, `a_2 = 0`, and `s_hat = 0`, and by anchoring `Delta_b` from the header log-Delta anchor. // numcheck:ignore
+Partial upper-band prediction gain SHALL be restored within approximately {p_adpcm_relock_partial_ms} ms, and full coefficient convergence SHALL occur within approximately {p_adpcm_relock_full_ms} ms, with bit-exact encoder alignment restored at the next frame index that is a multiple of {p_adpcm_sync_reset_frames}.
+
+== 11. Low bit-rate redundancy (LBRR — Decision D3 Option A)
+
+LBRR SHALL be disabled in the baseline; `lbrr_enabled` SHALL be `{p_lbrr_enabled}`.
+At the 10-pair 16-QAM `R={p_rate_r34}` operating point, `{p_dl_spare_10pair_r34}` spare bits remain after the Header CRC-{p_hdr_crc_bits}, Band 0 CRC-{p_band0_crc_bits}, and upper-band CRC-{p_band_crc_bits} overhead.
+Reliability SHALL therefore rely on stateless Band 0 BFP (§5.1), tiered Band 0 PLC (§10), and D5 per-band partial decode (§9); no LBRR frame SHALL be transmitted.
+
+== 12. Hearing-safety output limiter and hard clipper (C4)
+
+The IEM output SHALL pass through a feedback limiter followed immediately by a sample-by-sample hard clipper.
+The feedback limiter threshold SHALL be {p_limiter_threshold_dbfs} dBFS, corresponding to {p_limiter_threshold_lsb} LSB in the signed {p_ms_input_bits}-bit PCM domain.
+The limiter SHALL use an attack time constant of {p_limiter_attack_ms} ms and a release time constant of {p_limiter_release_ms} ms at {p_audio_fs_hz} Hz.
+
+Immediately after the limiter, the hard clipper SHALL clamp every output sample to the interval `[-{p_clip_ceiling_lsb}, +{p_clip_ceiling_lsb}]` LSB.
+The hard clipper SHALL have zero-sample lookahead so that no transient SHALL exceed the ceiling regardless of limiter attack behavior.
+
+System commissioning SHALL calibrate the hard-clip ceiling `{p_clip_ceiling_lsb}` against the beltpack headphone/IEM transducer SPL sensitivity and SHALL record the calibrated ceiling in the commissioning report.
+The default `{p_clip_ceiling_lsb}` LSB value is the bench baseline and MAY be reduced by commissioning but SHALL NOT be increased above the value that yields the transducer's rated maximum SPL.

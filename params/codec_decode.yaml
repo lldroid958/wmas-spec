@@ -1,0 +1,43 @@
+# Decoder-side CRC, D5 partial decode, tiered PLC, LBRR policy, and C4 safety limiter.
+# Normative text: C §8-12 / v6.3 §7.5. Closed by ECO v6.3-rev1.8.
+
+# ---- Header CRC-12 (over 4-bit Mode + 14-bit anchor) ----
+crc_hdr_poly: {value: 0x80F, unit: poly, spec: "C §8 (Header CRC-12; x^12+x^11+x^3+x^2+x+1)"}
+crc_hdr_init: {value: 0, unit: bits, spec: "C §8 (Header CRC-12 initial value)"}
+crc_hdr_xorout: {value: 0, unit: bits, spec: "C §8 (Header CRC-12 XOR-out)"}
+crc_hdr_refin: {value: false, unit: bool, spec: "C §8 (Header CRC-12 reflection; false = MSB-first)"}
+
+# ---- Band 0 CRC-10 (C4 hearing-safety fix) ----
+crc_band0_poly: {value: 0x233, unit: poly, spec: "C §8 (Band 0 CRC-10; x^10+x^9+x^5+x^4+x+1)"}
+crc_band0_init: {value: 0, unit: bits, spec: "C §8 (Band 0 CRC-10 initial value)"}
+crc_band0_xorout: {value: 0, unit: bits, spec: "C §8 (Band 0 CRC-10 XOR-out)"}
+crc_band0_refin: {value: false, unit: bool, spec: "C §8 (Band 0 CRC-10 reflection; false = MSB-first)"}
+crc_band0_payload_bits: {value: 200, unit: bits, spec: "C §8 (Mode 0 baseline Band 0 payload: 100 Mid + 100 Side)"}
+crc_band0_mid_bits: {value: 100, unit: bits, spec: "C §8 (Mode 0 Band 0 Mid codeword: 6*16 + 4-bit exponent)"}
+crc_band0_side_bits: {value: 100, unit: bits, spec: "C §8 (Mode 0 Band 0 Side codeword: 6*16 + 4-bit exponent)"}
+
+# ---- Bands 1-3 CRC-4 (three independent words) ----
+crc_band4_poly: {value: 0x3, unit: poly, spec: "C §8 (Bands 1-3 CRC-4; x^4+x+1)"}
+crc_band4_init: {value: 0, unit: bits, spec: "C §8 (Bands 1-3 CRC-4 initial value)"}
+crc_band4_xorout: {value: 0, unit: bits, spec: "C §8 (Bands 1-3 CRC-4 XOR-out)"}
+crc_band4_refin: {value: false, unit: bool, spec: "C §8 (Bands 1-3 CRC-4 reflection; false = MSB-first)"}
+
+# ---- Uplink CRC-12 ----
+crc_ul_poly: {value: 0x80F, unit: poly, spec: "C §8 (UL CRC-12; x^12+x^11+x^3+x^2+x+1)"}
+crc_ul_init: {value: 0, unit: bits, spec: "C §8 (UL CRC-12 initial value)"}
+crc_ul_xorout: {value: 0, unit: bits, spec: "C §8 (UL CRC-12 XOR-out)"}
+crc_ul_refin: {value: false, unit: bool, spec: "C §8 (UL CRC-12 reflection; false = MSB-first)"}
+
+# ---- Tiered Band 0 PLC ----
+plc_tier1_max_frames: {value: 2, unit: frames, spec: "C §10 (Tier 1: 1-2 lost frames, extrapolate)"}
+plc_tier2_max_frames: {value: 10, unit: frames, spec: "C §10 (Tier 2: 3-10 lost frames, fade to silence)"}
+
+# ---- LBRR policy (Decision D3 Option A) ----
+lbrr_enabled: {value: false, unit: bool, spec: "C §11 (LBRR disabled in baseline)"}
+
+# ---- C4 hearing-safety limiter and hard clipper ----
+limiter_threshold_dbfs: {value: -6.0, unit: dBFS, spec: "C §12 (feedback limiter threshold)"}
+limiter_threshold_lsb: {value: 4194304, unit: LSB, spec: "C §12 (-6.02 dBFS = 0.5*2^23 in 24-bit PCM)"}
+limiter_attack_ms: {value: 0.5, unit: ms, spec: "C §12 (limiter attack time constant)"}
+limiter_release_ms: {value: 50.0, unit: ms, spec: "C §12 (limiter release time constant)"}
+clip_ceiling_lsb: {value: 4194304, unit: LSB, spec: "C §12 (hard-clip ceiling; commissioning-calibrated)"}

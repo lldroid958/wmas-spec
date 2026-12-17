@@ -27,6 +27,7 @@ from wmas_ref.cmfb import (
     ms_forward_25bit as _ref_ms_fwd,
     ms_inverse_25bit as _ref_ms_inv,
 )
+from wmas_ref.codec_decode import partial_decode_gate
 from wmas_ref.tpdf_prng import TpdfPrng as DeterministicTPDF
 
 FS = 48000
@@ -249,15 +250,6 @@ class LeakFreeADPCMChannel:
             self.s_hat_m1 = s_hat
 
         return out
-
-
-def partial_decode_gate(band0_crc_ok: bool, band_qual: Tuple[float, float, float]) -> Tuple[bool, List[bool]]:
-    """D5 per-band partial decode gating per v6.3-REV1.4-C §8 & §11 (thresholds 0.90 / 0.80 / 0.60)."""
-    thresholds = (0.90, 0.80, 0.60)
-    if not band0_crc_ok:
-        return False, [False, False, False]
-    upper_ok = [q >= thr for q, thr in zip(band_qual, thresholds)]
-    return True, upper_ok
 
 
 def run_simulation(cfg: SimConfig, duration_sec: float = 0.05) -> Dict[str, float]:

@@ -1,5 +1,5 @@
-Status: Freeze candidate for Milestone M2 FPGA RTL (WMAS-SPEC-v6.3-REV1; M1 gates verified per WMAS-RPT-M1-FULL-001-REV1; GAP-9 closed by ECO v6.3-rev1.5; GAP-3 and GAP-1 closed by ECO v6.3-rev1.6; GAP-6 C §1–4 closed by ECO v6.3-rev1.7; formal freeze requires closing remaining GAP-6 stubs and creating freeze/manifest-<tag>.json + signed annotated tag)
+Status: Freeze candidate for Milestone M2 FPGA RTL (WMAS-SPEC-v6.3-REV1; M1 gates verified per WMAS-RPT-M1-FULL-001-REV1; GAP-9 closed by ECO v6.3-rev1.5; GAP-3 and GAP-1 closed by ECO v6.3-rev1.6; GAP-6 C §1–4 closed by ECO v6.3-rev1.7; GAP-6 C §8–12 closed by ECO v6.3-rev1.8; formal freeze requires closing remaining GAP-6 stubs and creating freeze/manifest-<tag>.json + signed annotated tag)
 
 Supersedes: v6.2.2, patch v6.2.3, initial v6.3 draft, v6.2.1, v6.2, and v6.1-A through v6.1-E
 
-Sub-Specifications Included: v6.3-REV1.6-A (System), v6.3-REV1.4-B (PHY), v6.3-REV1.7-C (Codec), v6.3-REV1.4-D (Control Plane), and v6.3-REV1.6-E (Verification Plan Summary), updated by ECO v6.3-rev1, ECO v6.3-rev1.1, ECO v6.3-rev1.2, ECO v6.3-rev1.3, ECO v6.3-rev1.4, ECO v6.3-rev1.5, ECO v6.3-rev1.6, and ECO v6.3-rev1.7
+Sub-Specifications Included: v6.3-REV1.6-A (System), v6.3-REV1.4-B (PHY), v6.3-REV1.8-C (Codec), v6.3-REV1.4-D (Control Plane), and v6.3-REV1.6-E (Verification Plan Summary), updated by ECO v6.3-rev1, ECO v6.3-rev1.1, ECO v6.3-rev1.2, ECO v6.3-rev1.3, ECO v6.3-rev1.4, ECO v6.3-rev1.5, ECO v6.3-rev1.6, ECO v6.3-rev1.7, and ECO v6.3-rev1.8
