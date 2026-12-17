@@ -1,0 +1,58 @@
+= WMAS Architecture Note — Synchronous 96 kHz / 48 kHz Zynq FPGA Bridge & Three-Tier Hybrid DSP
+
+Document ID: WMAS-NOTE-96K-BRIDGE +
+Status: FUTURE / POST-M2 ARCHITECTURE NOTE (does not alter the frozen M2 48 kHz RF/codec baseline) +
+Source Whitepaper: *Hybrid Deterministic FPGA and Floating-Point Host Architecture for Ultra-Low-Latency Wireless Multichannel Audio Systems (WMAS)* (WMAS Hybrid DSP Architecture Whitepaper, Rev 2) +
+Date: 2026-12-18 +
+
+== 1. Purpose & Architectural Summary
+
+This note preserves the design rationale and latency/RF math for adding a **synchronous 96 kHz / 48 kHz half-band bridge** on the Zynq-7020 WMAS base-station FPGA, enabling a three-tier hybrid audio architecture while keeping the wireless RF physical layer and hybrid sub-band codec strictly at **48.000 kHz**:
+
+1. **Tier 1 — Stage & Monitor DSP Core (Xilinx Artix-7 FPGA):** Fixed-point `DSP48E1` sample-by-sample RTL (`96.000 MHz` or `192.000 MHz` fabric clock = `1,000–2,000` cycles per `96 kHz` sample) handling preamp trim, HPF, 4-band minimum-phase PEQ (`< 1 us` group delay), zero-lookahead dynamics, PWL/cubic BRAM nonlinear analog modeling (`2x/4x` polyphase oversampling), and `116x116` dry-path monitor matrix summing (`10–30 us` = `1–3` samples @ `96 kHz`), routed directly to the Zynq-7020 over a synchronous `96 kHz` LVDS TDM link (`10.4 us` framing) bypassing macOS Core Audio.
+2. **Tier 2 — WMAS Base Station & Bridge (Xilinx Zynq-7020 SoC + AD9361 RF):** Fixed-point RTL hosting the synchronous `96 kHz <-> 48 kHz` `47`-tap half-band bridge, `L=48` CMFB sub-band coding (`wmas_subband_codec`), and `500 us` TDD OFDM PHY (`2.07–2.73 ms` glass-to-ear, `RQ-11`).
+3. **Tier 3 — Floating-Point Host Engine (Apple M4 Mac mini + Merging VAD Premium + LiveProfessor):** `32/64`-bit IEEE floating-point parallel `100%` wet time-based effects (reverbs, delays, pitch/harmony) and FOH stems (`0.85–1.35 ms` AoIP + host round-trip over standard `1GbE` / Thunderbolt-GbE with Safe Mode disabled).
+
+All three tiers lock to the **Single Clock Master** (`40.000 MHz` / `9.600 MSPS` baseband clock disciplined to IEEE 1588 PTPv2).
+
+== 2. Synchronous 47-Tap Half-Band Bridge Math & Zero Clock-Slip Alignment
+
+Because the WMAS RF physical layer operates natively at `48.000 kHz` (`24` samples per `500.00 us` TDD superframe), interfacing with a `96.000 kHz` Merging RAVENNA/AES67 VAD Premium + LiveProfessor loop uses a synchronous `2:1` decimator on downlink and `1:2` interpolator on uplink inside the Zynq-7020 FPGA:
+
+* **Filter structure:** Symmetric `47`-tap linear-phase half-band FIR filter (`> 80 dB` stopband attenuation; zero-valued odd coefficients -> `12` symmetric `DSP48E1` MAC operations per output sample).
+* **Deterministic group delay:**
+  * One-way: `(47 - 1) / (2 * 96,000 Hz) = 23 / 96,000 = 239.58 us` (`0.240 ms`)
+  * Round-trip: `2 * 239.58 us = 479.17 us` (`0.479 ms`)
+* **Zero clock-slip alignment:** `9.600 MSPS / 96 kHz = 100` exact clocks per audio sample, and `48` samples @ `96 kHz = 500.00 us` exact, so VAD Premium packet boundaries align phase-locked to `tdd_phase[3:0] == 0` with zero ASRC.
+
+== 3. Net Latency Gain & DSP Benefits of 96 kHz Host Operation
+
+Even after paying the full `0.479 ms` round-trip bridge delay, running Merging VAD Premium + LiveProfessor at `96 kHz` beats a `48 kHz` AES67 + LiveProfessor pipeline across every practical buffer configuration:
+
+[width="100%",cols="28%,18%,18%,16%,20%",options="header",]
+|===
+|*Pipeline Comparison (M4 Mac mini)* |*Network Frame (RT)* |*LiveProfessor Buffer (RT)* |*Zynq Bridge (RT)* |*Total Loop & Net Gain vs. 48k AES67*
+|Baseline: `48 kHz` Standard AES67 + LiveProfessor (`48`-smp AES67 + `32`-smp Host) |`2.000 ms` (`2 x 1.00 ms`) |`1.333 ms` (`2 x 0.667 ms`) |`0.000 ms` (Bypassed) |`3.333 ms` (Reference Baseline)
+|`48 kHz` VAD Premium + LiveProfessor (`16`-smp RAVENNA + `32`-smp Host) |`0.667 ms` (`2 x 0.333 ms`) |`1.333 ms` (`2 x 0.667 ms`) |`0.000 ms` (Bypassed) |`2.000 ms` (`-1.333 ms` vs. AES67)
+|`96 kHz` VAD Premium + LiveProfessor + Zynq Bridge (`32`-smp RAVENNA + `32`-smp Host) |`0.667 ms` (`2 x 0.333 ms`) |`0.667 ms` (`2 x 0.333 ms`) |`0.479 ms` (`2 x 0.240 ms`) |`1.813 ms` (`-1.520 ms` vs. 48k AES67; `-0.188 ms` vs. 48k VAD)
+|`96 kHz` VAD Premium (Min) + LiveProfessor + Bridge (`16`-smp RAVENNA + `32`-smp Host) |`0.333 ms` (`2 x 0.167 ms`) |`0.667 ms` (`2 x 0.333 ms`) |`0.479 ms` (`2 x 0.240 ms`) |`1.479 ms` (`-1.854 ms` vs. 48k AES67; `-0.521 ms` vs. 48k VAD)
+|===
+
+Additional structural benefits of `96 kHz` host operation:
+
+1. **Elimination of internal plugin oversampling lookahead:** Nonlinear VST/AU plugins (saturators, bus compressors, dynamic EQs, limiters) internally upsample `48 kHz` audio to `96/192 kHz`, adding `0.20–0.50 ms` of hidden lookahead latency; running natively at `96 kHz` allows bypassing internal upsampling.
+2. **Halved hardware converter & anti-aliasing filter delay:** `96 kHz` stageboxes/DACs use gentle `20–48 kHz` transition bands (`~0.10–0.16 ms` vs. `~0.30–0.50 ms`).
+3. **Stable OS interrupt cadence:** `32` samples @ `96 kHz` yields the same `3,000 Hz` OS interrupt rate as an unstable `16`-sample buffer @ `48 kHz`, keeping LiveProfessor inside its stable `32`-sample sweet spot.
+
+=== WMAS Latency Budget Reconciliation (`RQ-11` & `RQ-12`)
+
+* **Fast hardware pipeline (`0.05 ms` disciplined buffer):** Inserting the `0.2396 ms` (`239.6 us`) one-way bridge shifts IEM downlink from `2.16 ms` to `2.40 ms` (`0.60 ms` margin under `3.00 ms`) and Mic uplink from `2.01 ms` to `2.25 ms`.
+* **Conservative spec allowance (`0.26 ms` buffer):** Shifts IEM downlink from `2.82 ms` to `3.06 ms`; applying the spec's `L=32` CMFB prototype lever (`-0.33 ms`, `0.979 ms -> 0.646 ms`) brings total IEM latency back to `2.73 ms` (`0.27 ms` margin under `3.00 ms`).
+
+== 4. Why the RF Physical Layer Must Remain at 48 kHz
+
+Extending `96 kHz` over the wireless WMAS RF link is explicitly rejected for three reasons:
+
+1. **Perceptual bit-starvation at fixed RF payload (`326` audio bits/pair/frame DL, `144` bits/mic/frame UL):** At `48 kHz`, the hybrid sub-band codec (`6.8` bits/sample avg) devotes `200` bits/frame (`> 61%`) to stateless 16-bit BFP Band 0 (`0–6 kHz`, `~96.04 dB` peak SQNR per `RQ-10`) and isolates Bands 1–3 (`6–24 kHz`) via ADPCM. Doubling to `96 kHz` cuts capacity to `3.4` bits/sample avg while wasting `40–50%` of bits on `24–48 kHz` ultrasonics and starving `0–20 kHz`.
+2. **Preserving `+5.9 dB` SINR margin & `>= 3 ch/MHz` regulatory density:** Doubling the `96 kHz` payload to `~652` audio bits/pair/frame would force either halving capacity (`10 -> 5` IEM pairs, violating the `>= 3.0 ch/MHz` FCC/ETSI/IMDA density rule that `48 kHz` clears at `3.77 ch/MHz` / `3.19 ch/MHz` fallback) or jumping `16-QAM R=3/4 -> 64-QAM` (losing `~5–6 dB` `Es/N0` and collapsing `50 m` / `15 dB` body-shadow reliability).
+3. **Stateless Band 0 error resilience:** `48 kHz` Band 0 is stateless per `0.50 ms` frame (`0`-sample relock transient), whereas heavily compressed `96 kHz` predictive streams suffer prolonged predictor divergence across RF fades.
