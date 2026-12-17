@@ -1,0 +1,8 @@
+# Verification gates across M1-M6.  Normative text: E §1-6.  Closed by ECO v6.3-rev1.11.
+m1_sweep_frames:           {value: 100,  unit: frames,  spec: "E §1 (M1-PHY-1 100-frame sweep)"}
+m1_band0_boundary_vectors: {value: 100,  unit: vectors, spec: "E §1 (band0_bfp_boundaries.json count)"}
+m1_band0_tpdf_vectors:     {value: 16,   unit: vectors, spec: "E §1 (band0_bfp_tpdf_vectors.json count)"}
+m2_encode_max_us:          {value: 20,   unit: us,      spec: "E §2-3 (M2-LAT-1 fast encode ceiling)"}
+m2_decode_max_us:          {value: 35,   unit: us,      spec: "E §2-3 (M2-LAT-1 fast decode ceiling)"}
+m3_desense_max_db:         {value: 1.0,  unit: dB,      spec: "E §2, §4 (M3-RF-1 2.4 GHz desense gate)"}
+m5_hop_delivery_pct:       {value: 99.9, unit: pct,     spec: "E §6 / A §13 (M5 99.9th-percentile hop delivery)"}

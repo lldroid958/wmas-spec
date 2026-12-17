@@ -1,0 +1,59 @@
+= ECO v6.3-rev1.11: Close GAP-6 E (M1–M6 verification procedures and gate thresholds)
+:eco-id: v6.3-rev1.11
+:status: draft
+:base: v6.3-rev1.10
+:affects: spec/front.adoc, spec/sections/e-verification.adoc, params/verif_gates.yaml, params/reconciliation.yaml, reference/tests/test_verif_gates.py, eco/BACKLOG.adoc
+:author: WMAS System Engineering
+:date: 2026-12-17
+
+////
+changes:
+  - {param: m1_sweep_frames, new: 100}
+  - {param: m1_band0_boundary_vectors, new: 100}
+  - {param: m1_band0_tpdf_vectors, new: 16}
+  - {param: m2_encode_max_us, new: 20}
+  - {param: m2_decode_max_us, new: 35}
+  - {param: m3_desense_max_db, new: 1.0}
+  - {param: m5_hop_delivery_pct, new: 99.9}
+////
+
+== Intent
+
+This ECO closes the final `E` portion of `GAP-6` by expanding `spec/sections/e-verification.adoc` from a two-section summary into normative `M1`–`M6` verification procedures and gate thresholds, backed by `params/verif_gates.yaml`, `params/reconciliation.yaml` (`VERIF-01`..`VERIF-05`), and `reference/tests/test_verif_gates.py`.
+
+== Rationale
+
+`spec/sections/a-system.adoc` §13 deferred detailed `M2`–`M6` verification procedures to external `v6.2.2-E` documents not in this repository (`GAP-6`).
+Restating the `M2` self-checking RTL testbench contracts (including `M2-CTRL-1`), `M3` bench RF/clock/PCB-release gates, `M4` driver bring-up gates, and `M5`/`M6` mesh/workbench gates directly in `e-verification.adoc` completes `GAP-6` closure ahead of the signed M2 freeze tag.
+
+== Rejected options
+
+- Leaving `E` as a 2-section summary deferring to external `v6.2.2-E`: rejected because `GAP-6` requires all normative content to live in this repository prior to the first freeze.
+- Duplicating `enc_fast` / `dec_fast` in `e-verification.adoc` as bare literals instead of reconciling `m2_encode_max_us` and `m2_decode_max_us` in `params/`: rejected per `AGENTS.md` parameter-single-source rules.
+
+== Normative text changes
+
+- `spec/sections/e-verification.adoc`: updated header to `v6.3-REV1.11-E`, preserved §1 (`M1`) and §2 (`M2`/`M3` summary + `M2-CTRL-1`), and added §3 (`M2` RTL self-checking testbenches), §4 (`M3` bench RF/clock & PCB release), §5 (`M4` Zynq driver bring-up), and §6 (`M5` mesh & `M6` Workbench).
+- `spec/front.adoc`: updated status to `GAP-6` closed and added `v6.3-REV1.11-E` / `ECO v6.3-rev1.11`.
+- `eco/BACKLOG.adoc`: marked `GAP-6` as `CLOSED by ECO v6.3-rev1.7..v6.3-rev1.11`.
+
+== Parameter changes
+
+- `params/verif_gates.yaml` (new): added `m1_sweep_frames`, `m1_band0_boundary_vectors`, `m1_band0_tpdf_vectors`, `m2_encode_max_us`, `m2_decode_max_us`, `m3_desense_max_db`, and `m5_hop_delivery_pct`.
+- `params/reconciliation.yaml`: added `VERIF-01`..`VERIF-05`.
+
+== Reference-model and vector impact
+
+- `reference/tests/test_verif_gates.py` (new): verifies `params/verif_gates.yaml` against `latency_budget.yaml`, `band0_bfp_boundaries.json` ({p_m1_band0_boundary_vectors} vectors), `band0_bfp_tpdf_vectors.json` ({p_m1_band0_tpdf_vectors} vectors), and clean importability of all `10` `wmas_ref` modules. // numcheck:ignore
+- No golden vectors were modified.
+
+== Verification impact
+
+- `tools/derive_check.py`: `189` checks (`VERIF-01`..`VERIF-05` added), `0` failed, `1` pre-existing `LAT-16` warning. // numcheck:ignore
+- `tools/numcheck.py prose`: `0` regressions (`e-verification.adoc` <= `22` baseline). // numcheck:ignore
+- `tools/numcheck.py eco`: `ECO numbers OK` across all `12` ECOs. // numcheck:ignore
+- `python3 -m unittest discover -s reference/tests -v`: `63` tests pass (`2` new in `test_verif_gates.py`). // numcheck:ignore
+
+== Freeze scope
+
+Closes the final `GAP-6` stub (`E`). Repository is ready for signed M2 freeze manifest/tag creation (`freeze/manifest-<tag>.json`) once human review and merge complete.
