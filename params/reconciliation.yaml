@@ -174,3 +174,18 @@ checks:
   - {id: DEC-10, expr: "abs(20 * log10(limiter_threshold_lsb / 2**23) - limiter_threshold_dbfs) <= 0.05", expect: true}
   - {id: DEC-11, expr: "limiter_attack_ms > 0 and limiter_release_ms > limiter_attack_ms", expect: true}
   - {id: DEC-12, expr: "clip_ceiling_lsb >= limiter_threshold_lsb", expect: true}
+  # ---- UL power control, timing advance, tdd_phase (B §12-15, ECO v6.3-rev1.9) ----
+  - {id: PHYCTRL-01, expr: "ul_erp_dbm - ul_pc_range_db", expect: -19.0, tol: 1e-9, ref: ul_pc_min_erp_dbm}
+  - {id: PHYCTRL-02, expr: "ul_pc_step_db / (superframe_us / 1e6) >= ul_pc_slew_db_per_s", expect: true}
+  - {id: PHYCTRL-03, expr: "ul_pc_max_steps_per_cmd == 1 and ul_pc_cmd_bits >= 2", expect: true}
+  - {id: PHYCTRL-04, expr: "abs(ta_sample_ns - 1e9 / f_s) < 1e-6", expect: true}
+  - {id: PHYCTRL-05, expr: "abs(ta_max_range_m - (ta_max_samples / f_s * speed_of_light_m_per_s / 2)) < 0.1", expect: true}
+  - {id: PHYCTRL-06, expr: "ta_max_range_m >= d1_nominal_radius_m", expect: true}
+  - {id: PHYCTRL-07, expr: "tdd_phase_code_dl_sync == 0 and tdd_phase_code_ul_data_last == 2 ** tdd_phase_bits - 1", expect: true}
+  - {id: PHYCTRL-08, expr: "tdd_phase_code_dl_data_last - tdd_phase_code_dl_data_first + 1 == n_sym_dl_data", expect: true}
+  - {id: PHYCTRL-09, expr: "tdd_phase_code_ul_data_last - tdd_phase_code_ul_data_first + 1 == n_sym_ul_data", expect: true}
+  - {id: PHYCTRL-10, expr: "tdd_phase_states == 2 ** tdd_phase_bits", expect: true}
+  - {id: PHYCTRL-11, expr: "ul_rotation_syms == n_mics", expect: true}
+  - {id: PHYCTRL-12, expr: "tdd_phase_code_guard < tdd_phase_code_ul_sync", expect: true}
+  - {id: PHYCTRL-13, expr: "tdd_phase_code_dl_data_last < tdd_phase_code_guard", expect: true}
+  - {id: PHYCTRL-14, expr: "frame_counter_bits == 24", expect: true}

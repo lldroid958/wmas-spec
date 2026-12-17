@@ -1,6 +1,6 @@
-= v6.3-REV1-B — PHY Specification
+= v6.3-REV1.9-B — PHY Specification
 
-Document: v6.3-REV1.4-B PHY Specification (updated from v6.2.2-B by ECO v6.3-rev1, ECO v6.3-rev1.2, ECO v6.3-rev1.3, and ECO v6.3-rev1.4) | Status: Freeze candidate for Milestone M2 FPGA RTL (pending signed freeze tag); D1 (10 pairs R=3/4 vs. 8 pairs R=2/3 fallback / stage radius) and D2 (cluster size / venue B_c) M3-gated | Parent: WMAS-SPEC-v6.3-REV1 | Supersedes: v6.2.2-B, v6.2.1-B
+Document: v6.3-REV1.9-B PHY Specification (updated from v6.2.2-B by ECO v6.3-rev1, ECO v6.3-rev1.2, ECO v6.3-rev1.3, ECO v6.3-rev1.4, and ECO v6.3-rev1.9) | Status: Freeze candidate for Milestone M2 FPGA RTL (pending signed freeze tag); D1 (10 pairs R=3/4 vs. 8 pairs R=2/3 fallback / stage radius) and D2 (cluster size / venue B_c) M3-gated | Parent: WMAS-SPEC-v6.3-REV1 | Supersedes: v6.2.2-B, v6.2.1-B
 
 == 1. Purpose and scope
 
@@ -209,13 +209,52 @@ On DL, IMDA TS SRD (Issue 1 Rev 3, Sep 2023) Table 1 sub-band 27d ({p_uhf_low_mh
 Because practical link quality obeys `1/SINR ≈ 1/SNR_thermal + EVM^2 + NMSE_est`, hardware EVM ({p_dl_evm_floor_db} dB combined) and channel-estimation NMSE set a distance-independent SINR ceiling regardless of TX power.
 When body shadow attenuates the direct LOS path by {p_dl_body_loss_db} dB while wall/ceiling reflections remain unattenuated, Rician K collapses toward 0 dB even on short stages; legacy 14-pilot linear interpolation breaks `SR-1` ({p_dl_nmse_gate_db} dB) above ~50–100 ns delay spread, whereas full-band ZC-{p_zc_len} Symbol 0 + {p_dl_pilot_stagger_step}-bin staggered pilots + DFT CP-windowed smoothing holds NMSE at {p_dl_est_nmse_200ns_k0_db} dB and SINR at {p_dl_sinr_dft_ceiling_db} dB ({plus}{p_dl_sinr_margin_dft_deff5_db} dB SINR margin) up to {p_dl_est_tau_rms_max_ns} ns at K = 0 dB.
 
-== 12–15. Power control, timing advance, rotation, and coexistence
+== 12. Uplink closed-loop power control (D4)
 
-UL closed-loop power control (1 dB step, 30 dB range, -55 dBm target, slew >= 20 dB/s per D4) and timing advance (1-sample = 104 ns resolution, 2*t_prop advance in FPGA TX buffer) operate per v6.2.2-B/D; AD9361 dual-synth TDD mode at the mains-powered base is registered as an M2/M3 trade option to avoid RX/TX VCO relock delay.
-Coexistence gating (`mesh_tx_enable` derived from `tdd_phase[3:0]`) SHALL restrict 2.4 GHz TX strictly to UHF-idle intervals by blanking during each device's UHF RX window with `{p_coex_setup_samples}`-sample (`{p_coex_setup_ns}` ns) setup margin:
-beltpack DL symbols `{p_coex_beltpack_rx_sym_start}`–`{p_coex_beltpack_rx_sym_end}` (samples `{p_dl_sync_start_sample}`–`{p_dl_data_end_sample}`);
-mic DL Sync symbol `{p_coex_mic_rx_sym_start}` only (samples `{p_dl_sync_start_sample}`–`{p_dl_sync_end_sample}`) in D7 baseline mesh-preloaded mode (or DL symbols `{p_coex_mic_ext_rx_sym_start}`–`{p_coex_mic_ext_rx_sym_end}` if D7 selects extended RX);
-and base station UL symbols `{p_coex_base_rx_sym_start}`–`{p_coex_base_rx_sym_end}` (samples `{p_ul_sync_start_sample}`–`{p_ul_data_end_sample}`).
+The base SHALL measure each mic's uplink received power on the UL Sync symbol comb-{p_ul_comb} pilots and the UL data symbols, and SHALL compute a transmit-power-control step once per {p_ul_pc_update_interval_frames} frame.
+The per-mic closed-loop target SHALL be {p_ul_pc_target_dbm} dBm at the base receiver port.
+The controller SHALL apply a deadband of {p_ul_pc_deadband_db} dB around the target and SHALL quantize the correction to {p_ul_pc_step_db} dB steps.
+The mic transmit ERP SHALL be clamped to the interval from {p_ul_pc_min_erp_dbm} dBm to {p_ul_erp_dbm} dBm, a range of {p_ul_pc_range_db} dB.
+The control loop SHALL support a minimum slew rate of {p_ul_pc_slew_db_per_s} dB/s for body-fade tracking.
+
+The base SHALL encode the transmit-power-control command in a {p_ul_pc_cmd_bits}-bit field on the downlink control subcarriers, or on the control-band mesh fallback when the mic is in the D7 baseline control path.
+The field SHALL encode the correction as an integer number of {p_ul_pc_step_db} dB steps in the range from -{p_ul_pc_max_steps_per_cmd} to +{p_ul_pc_max_steps_per_cmd}, with zero meaning no change.
+The mic SHALL apply the command on the next valid uplink slot and SHALL retain the previous transmit power if the command is not decoded.
+
+The base station SHALL use the AD9361 dual-synthesizer TDD mode, or an equivalent fast transmit/receive switch, as an M2/M3 trade option to eliminate the up-to-{p_turnaround_relock_us} us receive/transmit VCO relock delay.
+
+== 13. Uplink timing advance (TA)
+
+The timing-advance resolution SHALL be {p_ta_resolution_samples} sample at {p_f_s} Hz, corresponding to {p_ta_sample_ns} ns.
+The timing advance SHALL compensate twice the one-way propagation delay between the base and the mic.
+The base SHALL estimate the mic time of arrival from the UL Sync symbol comb-{p_ul_comb} ZC-{p_ul_zc_len} correlator and SHALL command an initial timing advance in sample units.
+The decoder SHALL track residual timing error within plus or minus {p_ta_tracking_error_samples} sample, which is less than the {p_cp_samples}-sample cyclic prefix.
+
+The timing-advance command SHALL be clamped to the interval from zero through {p_ta_max_samples} samples, covering a one-way range of {p_ta_max_range_m} m.
+This range SHALL exceed the D1 nominal stage radius of {p_d1_nominal_radius_m} m and the fallback radius of {p_d1_fallback_radius_m} m.
+The base SHALL update the timing-advance command once per {p_ta_update_interval_frames} frame.
+
+== 14. Subcarrier rotation and frame-boundary synchronization
+
+The downlink ten-pair rotation period SHALL be {p_dl_rotation_syms_10pair} symbols.
+The downlink eight-pair rotation SHALL be complete within each frame of {p_dl_rotation_syms_8pair} symbols, and the cross-frame owner rotation SHALL have a period of {p_dl_cross_frame_rot_8pair} frames.
+The uplink mic rotation period SHALL be {p_ul_rotation_syms} symbols, equal to the number of mics {p_n_mics}.
+
+The base SHALL broadcast a {p_frame_counter_bits}-bit frame counter in the downlink control subcarriers.
+All portables SHALL lock their downlink and uplink slot mappers and their codec periodic reset to that frame counter, so that every device applies the synchronized reset when the frame index is a multiple of {p_adpcm_sync_reset_frames}.
+
+== 15. UHF and control-band coexistence gating (`tdd_phase[3:0]` / `mesh_tx_enable`)
+
+The baseband SHALL expose a {p_tdd_phase_bits}-bit `tdd_phase` bus encoding the superframe state for the RF front end and the control-band coexistence controller.
+The encoding SHALL use {p_tdd_phase_states} states: code {p_tdd_phase_code_dl_sync} for the DL Sync symbol, codes {p_tdd_phase_code_dl_data_first} through {p_tdd_phase_code_dl_data_last} for the {p_n_sym_dl_data} DL Data symbols, code {p_tdd_phase_code_guard} for both guard intervals, code {p_tdd_phase_code_ul_sync} for the UL Sync symbol, and codes {p_tdd_phase_code_ul_data_first} through {p_tdd_phase_code_ul_data_last} for the {p_n_sym_ul_data} UL data symbols.
+
+The `mesh_tx_enable` signal SHALL be derived from `tdd_phase` and SHALL disable control-band transmit during each device's UHF receive window with a {p_coex_setup_samples}-sample ({p_coex_setup_ns} ns) setup margin ahead of UHF receive start.
+The beltpack UHF receive window SHALL cover DL symbols {p_coex_beltpack_rx_sym_start} through {p_coex_beltpack_rx_sym_end}, corresponding to samples {p_dl_sync_start_sample} through {p_dl_data_end_sample}.
+The mic UHF receive window SHALL cover DL Sync symbol {p_coex_mic_rx_sym_start}, corresponding to samples {p_dl_sync_start_sample} through {p_dl_sync_end_sample}, in the D7 baseline mesh-preloaded mode; if the D7 extended-receive alternative is selected, the window SHALL cover DL symbols {p_coex_mic_ext_rx_sym_start} through {p_coex_mic_ext_rx_sym_end}.
+The base-station UHF receive window SHALL cover UL symbols {p_coex_base_rx_sym_start} through {p_coex_base_rx_sym_end}, corresponding to samples {p_ul_sync_start_sample} through {p_ul_data_end_sample}.
+
+The coexistence gating behavior SHALL be verified against `reference/wmas_ref/coex_gating.py` and `reference/tests/test_coex_gating.py` (`M2-COEX-1`).
+The `tdd_phase` encoding SHALL be verified against `reference/wmas_ref/phy_ctrl_ta.py` and `reference/tests/test_phy_ctrl_ta.py`.
 
 == 16–17. Open decisions and M1/M2/M3 pass criteria
 

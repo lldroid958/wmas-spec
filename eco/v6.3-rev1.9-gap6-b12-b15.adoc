@@ -1,0 +1,83 @@
+= ECO v6.3-rev1.9: Close GAP-6 B §12–15 (power control, timing advance, rotation, coexistence gating)
+:eco-id: v6.3-rev1.9
+:status: draft
+:base: v6.3-rev1.8
+:affects: spec/front.adoc, spec/sections/b-phy.adoc, params/phy_ctrl_ta.yaml, params/reconciliation.yaml, reference/wmas_ref/phy_ctrl_ta.py, reference/tests/test_phy_ctrl_ta.py, eco/BACKLOG.adoc
+:author: WMAS System Engineering
+:date: 2026-12-17
+
+////
+changes:
+  - {param: ul_pc_target_dbm, new: -55.0}
+  - {param: ul_pc_deadband_db, new: 1.0}
+  - {param: ul_pc_step_db, new: 1.0}
+  - {param: ul_pc_range_db, new: 30.0}
+  - {param: ul_pc_min_erp_dbm, new: -19.0}
+  - {param: ul_pc_slew_db_per_s, new: 20.0}
+  - {param: ul_pc_max_steps_per_cmd, new: 1}
+  - {param: ul_pc_cmd_bits, new: 2}
+  - {param: ul_pc_update_interval_frames, new: 1}
+  - {param: ta_resolution_samples, new: 1}
+  - {param: ta_sample_ns, new: 104.1666667}
+  - {param: ta_max_samples, new: 7}
+  - {param: ta_max_range_m, new: 109.3}
+  - {param: ta_tracking_error_samples, new: 1}
+  - {param: ta_update_interval_frames, new: 1}
+  - {param: speed_of_light_m_per_s, new: 299792458.0}
+  - {param: tdd_phase_bits, new: 4}
+  - {param: tdd_phase_states, new: 16}
+  - {param: tdd_phase_code_dl_sync, new: 0}
+  - {param: tdd_phase_code_dl_data_first, new: 1}
+  - {param: tdd_phase_code_dl_data_last, new: 8}
+  - {param: tdd_phase_code_guard, new: 9}
+  - {param: tdd_phase_code_ul_sync, new: 10}
+  - {param: tdd_phase_code_ul_data_first, new: 11}
+  - {param: tdd_phase_code_ul_data_last, new: 15}
+  - {param: ul_rotation_syms, new: 6}
+  - {param: frame_counter_bits, new: 24}
+////
+
+== Intent
+
+This ECO closes the `B §12–15` portion of `GAP-6` by replacing the single stub paragraph with normative sections for uplink closed-loop power control, uplink timing advance, subcarrier rotation and frame-boundary synchronization, and UHF/control-band coexistence gating.
+It freezes the power-control target, step, range, slew, and command encoding; the timing-advance resolution and clamp; the `tdd_phase[3:0]` state encoding; and the `mesh_tx_enable` contract in `params/phy_ctrl_ta.yaml` and `reference/wmas_ref/phy_ctrl_ta.py`.
+
+== Rationale
+
+`B §12–15` was the remaining PHY sub-spec stub in `GAP-6`, so the power-control loop constants, TA clamp, rotation periods, and `tdd_phase[3:0]` encoding were not machine-checkable.
+Freezing those parameters and providing a pure-Python reference module gives M2 RTL a bit-exact control interface and makes the existing `coex_gating.py` windows checkable against the hardware state bus.
+
+== Rejected options
+
+- Encoding all `15` symbols and `2` guard intervals into `17` separate `tdd_phase` states: rejected because the `4`-bit bus has only `16` states; this ECO merges both guard intervals into one guard code (`9`) and keeps every symbol-level distinction. // numcheck:ignore
+- Using an illustrative `0..7` TA sample clamp as `360` m round-trip coverage: rejected because `7` samples at `104.2` ns is `109.3` m one-way, not `360` m round-trip; `7` samples already exceeds the `50` m D1 nominal radius. // numcheck:ignore
+- Relying on the existing `coex_gating.py` sample windows without a hardware state encoding: rejected because M2 RTL needs a deterministic `tdd_phase[3:0]` bus; this ECO freezes the encoding and verifies it against `coex_gating.py`.
+
+== Normative text changes
+
+`spec/sections/b-phy.adoc` SHALL replace `== 12–15` with `== 12` through `== 15` and SHALL update the document header to `v6.3-REV1.9-B`.
+The new sections SHALL use the parameter attributes in `params/phy_ctrl_ta.yaml` for every power-control, TA, rotation, and `tdd_phase` number.
+`spec/front.adoc` SHALL list `v6.3-REV1.9-B` and `ECO v6.3-rev1.9`.
+`eco/BACKLOG.adoc` SHALL mark `B §12–15` closed under `GAP-6` while leaving `D §1–10` and `E` open.
+
+== Parameter changes
+
+`params/phy_ctrl_ta.yaml` is new and contains the UL power-control target, deadband, step, range, minimum ERP, slew, command width, and update cadence; the TA resolution, sample period, clamp, one-way range, tracking error, and update cadence; the speed of light used by the TA derivation; the `tdd_phase[3:0]` bit width, state count, and state codes; the uplink rotation period; and the frame-counter width.
+`params/reconciliation.yaml` SHALL add `PHYCTRL-01` through `PHYCTRL-14` to bind the new values to `ul_erp_dbm`, `superframe_us`, `f_s`, `d1_nominal_radius_m`, `n_sym_dl_data`, `n_sym_ul_data`, `n_mics`, and the `tdd_phase` code range.
+
+== Reference-model and vector impact
+
+`reference/wmas_ref/phy_ctrl_ta.py` is new and SHALL provide `ul_power_control_step`, `timing_advance_samples`, and `tdd_phase_code`.
+`reference/tests/test_phy_ctrl_ta.py` is new and SHALL verify parameter agreement, TPC step/deadband/clamp and the `>= 20` dB/s slew capability, TA rounding and clamp, and full `4,800`-sample `tdd_phase` coverage consistent with `reference/wmas_ref/coex_gating.py`.
+No golden vectors are regenerated because this ECO freezes control and gating behavior rather than an encoder golden-vector path.
+
+== Verification impact
+
+`params/reconciliation.yaml` gains the `PHYCTRL-*` checks; `tools/derive_check.py` SHALL pass with those checks.
+`reference/tests/test_phy_ctrl_ta.py` SHALL run under the existing `unittest` discovery and SHALL pass on the pure-Python reference environment.
+The existing `M2-COEX-1` tests in `reference/tests/test_coex_gating.py` SHALL remain unchanged and are cross-checked by the new `tdd_phase` coverage test.
+
+== Freeze scope
+
+This ECO leaves `v6.3-REV1.8-C` and earlier frozen history untouched and advances the PHY document to `v6.3-REV1.9-B`.
+It closes the `B §12–15` portion of `GAP-6` and does not close `D §1–10` or `E`.

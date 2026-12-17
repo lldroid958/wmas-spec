@@ -1,0 +1,39 @@
+# UL closed-loop power control (D4), timing advance, and tdd_phase[3:0] encoding.
+# Normative text: B §12-15 / v6.3 §12-15. Closed by ECO v6.3-rev1.9.
+
+# ---- UL closed-loop power control (D4) ----
+ul_pc_target_dbm: {value: -55.0, unit: dBm, spec: "B §12 (per-mic UL RX target)"}
+ul_pc_deadband_db: {value: 1.0, unit: dB, spec: "B §12 (TPC deadband/hysteresis)"}
+ul_pc_step_db: {value: 1.0, unit: dB, spec: "B §12 (TPC step)"}
+ul_pc_range_db: {value: 30.0, unit: dB, spec: "B §12 (UL TX ERP range)"}
+ul_pc_min_erp_dbm: {value: -19.0, unit: dBm, spec: "B §12 (ul_erp_dbm - ul_pc_range_db)"}
+ul_pc_slew_db_per_s: {value: 20.0, unit: dB/s, spec: "B §12 (D4 minimum slew)"}
+ul_pc_max_steps_per_cmd: {value: 1, unit: steps, spec: "B §12 (bounded multi-step)"}
+ul_pc_cmd_bits: {value: 2, unit: bits, spec: "B §12 (TPC command field)"}
+ul_pc_update_interval_frames: {value: 1, unit: frames, spec: "B §12 (per-frame update)"}
+
+# ---- Timing advance ----
+ta_resolution_samples: {value: 1, unit: samples, spec: "B §13"}
+ta_sample_ns: {value: 104.1666667, unit: ns, spec: "B §13 (1 / f_s)"}
+ta_max_samples: {value: 7, unit: samples, spec: "B §13 (TA clamp)"}
+ta_max_range_m: {value: 109.3, unit: m, spec: "B §13 (derived one-way range)"}
+ta_tracking_error_samples: {value: 1, unit: samples, spec: "B §13"}
+ta_update_interval_frames: {value: 1, unit: frames, spec: "B §13"}
+
+# ---- Physical constant used by the TA derivation ----
+speed_of_light_m_per_s: {value: 299792458.0, unit: m/s, spec: "B §13 (TA range derivation)"}
+
+# ---- tdd_phase[3:0] encoding (B §15) ----
+tdd_phase_bits: {value: 4, unit: bits, spec: "B §15 / B §2"}
+tdd_phase_states: {value: 16, unit: states, spec: "B §15"}
+tdd_phase_code_dl_sync: {value: 0, unit: code, spec: "B §15"}
+tdd_phase_code_dl_data_first: {value: 1, unit: code, spec: "B §15"}
+tdd_phase_code_dl_data_last: {value: 8, unit: code, spec: "B §15"}
+tdd_phase_code_guard: {value: 9, unit: code, spec: "B §15 (Guard 1 and Guard 2)"}
+tdd_phase_code_ul_sync: {value: 10, unit: code, spec: "B §15"}
+tdd_phase_code_ul_data_first: {value: 11, unit: code, spec: "B §15"}
+tdd_phase_code_ul_data_last: {value: 15, unit: code, spec: "B §15"}
+
+# ---- Rotation and frame-counter alignment (B §14) ----
+ul_rotation_syms: {value: 6, unit: symbols, spec: "B §14 (6-mic rotation period)"}
+frame_counter_bits: {value: 24, unit: bits, spec: "B §14 (DL Control SC epoch/frame counter)"}
