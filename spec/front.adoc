@@ -1,4 +1,4 @@
-Status: Freeze candidate for Milestone M2 FPGA RTL (WMAS-SPEC-v6.3-REV1; M1 gates verified per WMAS-RPT-M1-FULL-001-REV1; GAP-9 closed by ECO v6.3-rev1.5; GAP-3 and GAP-1 closed by ECO v6.3-rev1.6; GAP-6 closed across C §1–4, C §8–12, B §12–15, D §1–10, and E by ECO v6.3-rev1.7..v6.3-rev1.11; formal freeze requires creating freeze/manifest-<tag>.json + signed annotated tag)
+Status: Frozen for Milestone M2 FPGA RTL (WMAS-SPEC-v6.3-REV1; M1 gates verified per WMAS-RPT-M1-FULL-001-REV1; GAP-9 closed by ECO v6.3-rev1.5; GAP-3 and GAP-1 closed by ECO v6.3-rev1.6; GAP-6 closed across C §1–4, C §8–12, B §12–15, D §1–10, and E by ECO v6.3-rev1.7..v6.3-rev1.11)
 
 Supersedes: v6.2.2, patch v6.2.3, initial v6.3 draft, v6.2.1, v6.2, and v6.1-A through v6.1-E
 
