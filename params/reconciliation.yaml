@@ -161,3 +161,16 @@ checks:
   - {id: COEX-02, expr: "coex_mic_rx_samples / superframe_samples * 100", expect: 5.75, tol: 1e-9, ref: coex_mic_duty_pct}
   - {id: COEX-03, expr: "ul_data_end_sample - ul_sync_start_sample + 1", expect: 1656, ref: coex_base_rx_samples}
   - {id: COEX-04, expr: "abs(coex_beltpack_rx_samples / superframe_samples * 100 - coex_mic_ext_duty_pct) < 1e-9 and (guard1_end_sample - guard1_start_sample + 1) == guard_samples and (guard2_end_sample - guard2_start_sample + 1) == guard_samples and guard_samples > coex_setup_samples", expect: true}
+  # ---- Codec decode (ECO v6.3-rev1.8) -------------------------------------
+  - {id: DEC-01, expr: "crc_band0_mid_bits == samples_per_frame * mode0_mid_bits[0] + bfp_exp_bits", expect: true}
+  - {id: DEC-02, expr: "crc_band0_side_bits == samples_per_frame * mode0_side_bits[0] + bfp_exp_bits", expect: true}
+  - {id: DEC-03, expr: "crc_band0_payload_bits == crc_band0_mid_bits + crc_band0_side_bits", expect: true}
+  - {id: DEC-04, expr: "crc_band0_payload_bits == samples_per_frame * (mode0_mid_bits[0] + mode0_side_bits[0]) + 2 * bfp_exp_bits", expect: true}
+  - {id: DEC-05, expr: "plc_tier1_max_frames * cmfb_frame_samples_48k", expect: 48}
+  - {id: DEC-06, expr: "plc_tier2_max_frames * cmfb_frame_samples_48k", expect: 240}
+  - {id: DEC-07, expr: "plc_tier2_max_frames > plc_tier1_max_frames", expect: true}
+  - {id: DEC-08, expr: "lbrr_enabled == False", expect: true}
+  - {id: DEC-09, expr: "clip_ceiling_lsb <= 2**23", expect: true}
+  - {id: DEC-10, expr: "abs(20 * log10(limiter_threshold_lsb / 2**23) - limiter_threshold_dbfs) <= 0.05", expect: true}
+  - {id: DEC-11, expr: "limiter_attack_ms > 0 and limiter_release_ms > limiter_attack_ms", expect: true}
+  - {id: DEC-12, expr: "clip_ceiling_lsb >= limiter_threshold_lsb", expect: true}
