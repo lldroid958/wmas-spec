@@ -206,3 +206,9 @@ checks:
   - {id: CTRL-14, expr: "ctrl_default_map_id == 0 and ctrl_default_map_id < 2 ** ctrl_map_id_bits", expect: true}
   - {id: CTRL-15, expr: "remap_ema_lambda > 0 and remap_ema_lambda < 1", expect: true}
   - {id: CTRL-16, expr: "ctrl_band_ghz * 1000 > uhf_high_mhz", expect: true}
+  # ---- Verification gates (E §1-6, ECO v6.3-rev1.11) ------------------------
+  - {id: VERIF-01, expr: "m2_encode_max_us == enc_fast * 1000", expect: true}
+  - {id: VERIF-02, expr: "m2_decode_max_us == dec_fast * 1000", expect: true}
+  - {id: VERIF-03, expr: "m1_sweep_frames == adpcm_sync_reset_frames", expect: true}
+  - {id: VERIF-04, expr: "m3_desense_max_db > 0 and m5_hop_delivery_pct > 99.0 and m5_hop_delivery_pct < 100.0", expect: true}
+  - {id: VERIF-05, expr: "m1_band0_boundary_vectors > 0 and m1_band0_tpdf_vectors == e_b_max - e_b_min + 1", expect: true}
