@@ -21,7 +21,7 @@ def write_all(d):
         for q in range(256):
             f.write(hx(q15(math.cos(-2*math.pi*q/256)),16)+
                     hx(q15(math.sin(-2*math.pi*q/256)),16)+"\n")
-    P=zs.zc90_sequence(7)
+    P=zs.zc90_sequence(7)[:30]
     with open(os.path.join(d,"ul_pilot.mem"),"w") as f:
         for z in P: f.write(hx(q11(z.real),12)+hx(q11(z.imag),12)+"\n")
 if __name__=="__main__":

@@ -161,6 +161,9 @@ module dl_sync_corr #(
             energy<=33'd0; vpipe<=5'd0;
             for (j=0;j<NLANES;j=j+1) begin k1[j]<=48'sd0;k2[j]<=48'sd0;k3[j]<=48'sd0;
                 stA_re[j]<=32'sd0; stA_im[j]<=32'sd0; end
+            for (j=0;j<TAPS;j=j+1) begin
+                mem_i[j]<=12'sd0; mem_q[j]<=12'sd0; pwr_line[j]<=24'd0;
+            end
             for (j=0;j<6;j=j+1) begin stB_re[j]<=32'sd0; stB_im[j]<=32'sd0; end
             stC_re<=32'sd0; stC_im<=32'sd0; stC_idx<=32'd0; stC_energy<=33'd0;
             stD_mag2<=33'd0; stD_idx<=32'd0; stD_energy<=33'd0;
@@ -236,24 +239,29 @@ module dl_sync_corr #(
             stD_mag2   <= m2c;
             stD_idx    <= idx_d2;
             stD_energy <= energy_d2;
-            // ---- stage E (T4): detect / peak ----
+            // ---- stage E (T4): detect / peak (aligned with vpipe[3]) ----
             fill_ok = (idx_d3 >= WIN);
-            d_abs = (m2c_d3 > thresh_mag2);
-            d_rel = (m2c_d3 > (energy_d3 >> rel_shift));
+            d_abs = (stD_mag2 > thresh_mag2);
+            d_rel = (stD_mag2 > (energy_d3 >> rel_shift));
             df    = d_abs && d_rel && fill_ok;
-            if (vpipe[4]) begin
+            if (vpipe[3]) begin
                 metric_valid <= 1'b1;
                 corr_i   <= corr_d3; corr_q <= corrq_d3;
-                mag2     <= m2c_d3;  sample_idx <= idx_d3;
+                mag2     <= stD_mag2;  sample_idx <= idx_d3;
                 det_flag <= df;      det_pulse  <= df;
-                if (fill_ok && (m2c_d3 > peak_mag2)) begin
-                    peak_mag2 <= m2c_d3;
+                if (fill_ok && (stD_mag2 > peak_mag2)) begin
+                    peak_mag2 <= stD_mag2;
                     peak_idx  <= idx_d3 - WIN;
                 end
                 if (df) peak_valid <= 1'b1;
             end
             if (search_restart) begin
                 peak_mag2<=33'd0; peak_idx<=32'd0; peak_valid<=1'b0;
+                ecount<=32'd0; acc_end_idx<=32'd0; have_prev<=1'b0;
+                wp<=8'd0; ph<=4'd0; energy<=33'd0; vpipe<=5'd0;
+                for (j=0;j<TAPS;j=j+1) begin
+                    mem_i[j]<=12'sd0; mem_q[j]<=12'sd0; pwr_line[j]<=24'd0;
+                end
             end
             toff = $signed({peak_idx[31],peak_idx}) - $signed({nominal_start[31],nominal_start});
             if (toff > 32'sd32767)  timing_off <= 16'sh7FFF;

@@ -198,7 +198,7 @@ module ul_sync_est #(
             S_IDLE: begin
                 busy<=1'b0;
                 if (sym_start && sample_en) begin
-                    st<=S_CAP; idx<=9'd0; ph<=4'd0; busy<=1'b1; est_valid<=1'b0;
+                    st<=S_CAP; idx<=9'd1; ph<=4'd1; busy<=1'b1; est_valid<=1'b0;
                     Pall<=32'd0; m_r<=mic_sel;
                     for (kk2=0;kk2<30;kk2=kk2+1) begin acc_i[kk2]<=40'sd0;acc_q[kk2]<=40'sd0; end
                     // capture first CP sample
