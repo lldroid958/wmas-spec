@@ -503,6 +503,9 @@ async def test_t5_d5_crc_gating(dut):
               int(u["crc_ok"]["hdr"])
         assert fl["crc"] == exp, f"flip {i} ({region(i)}): crc_ok {fl['crc']} != {exp}"
         Lr, Rr, _ = rd.frame(bad)
+        if Ld != Lr or Rd != Rr:
+            LOG.error("T5 flip %d mismatch: Ld[:8]=%s Lr[:8]=%s Rd[:8]=%s Rr[:8]=%s",
+                      i, Ld[:8], Lr[:8], Rd[:8], Rr[:8])
         assert Ld == Lr and Rd == Rr, f"flip {i}: gated decode != golden chain"
     LOG.info("T5 PASS: D5 sweep + %d single-bit flips mapped exactly, mute/PLC exact", N_CORE)
 
