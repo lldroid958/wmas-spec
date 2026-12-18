@@ -65,12 +65,25 @@ module tb_adpcm_top (
     output wire [31:0]  o_int_s2
 );
 
-    localparam int BL[0:6] = '{1, 2, 3, 4, 6, 7, 10};
+    function automatic integer bl_val(input integer idx);
+        begin
+            case (idx)
+                0: bl_val = 1;
+                1: bl_val = 2;
+                2: bl_val = 3;
+                3: bl_val = 4;
+                4: bl_val = 6;
+                5: bl_val = 7;
+                default: bl_val = 10;
+            endcase
+        end
+    endfunction
 
     genvar g;
     generate
         for (g = 0; g < 7; g = g + 1) begin : g_lane
-            localparam int QW = BL[g] + 1;
+            localparam integer BL_G = bl_val(g);
+            localparam integer QW   = BL_G + 1;
 
             wire signed [QW-1:0] enc_q_w, enc_pq_w, dec_pq_w;
             wire signed [31:0]   enc_sh_w, enc_s1_w, enc_s2_w;
@@ -78,7 +91,7 @@ module tb_adpcm_top (
             wire signed [12:0]   enc_a1_w, enc_a2_w, dec_a1_w, dec_a2_w;
             wire        [34:0]   enc_d_w, dec_d_w;
 
-            adpcm_enc #(.BITS(BL[g]), .EXT_TPDF(1), .X_BITS(25)) u_enc (
+            adpcm_enc #(.BITS(BL_G), .EXT_TPDF(1), .X_BITS(25)) u_enc (
                 .clk(clk), .rst_n(rst_n),
                 .init_start(1'b0), .init_stream_id(32'd0),
                 .prng_ready(), .prng_state_o(),
@@ -95,7 +108,7 @@ module tb_adpcm_top (
                 .o_s1(enc_s1_w), .o_s2(enc_s2_w), .o_prev_q(enc_pq_w)
             );
 
-            adpcm_dec #(.BITS(BL[g])) u_dec (
+            adpcm_dec #(.BITS(BL_G)) u_dec (
                 .clk(clk), .rst_n(rst_n),
                 .i_valid(i_dec_valid[g]),
                 .i_q(i_dec_q[g*11 +: QW]),
