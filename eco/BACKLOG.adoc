@@ -19,10 +19,13 @@ Closed via `ECO v6.3-rev1.6`: independent per-quantizer-stream `32`-bit `xorshif
 C §5.1 originally claimed 2^24 peaks map to 2^15 without saturation.
 WMAS-SPEC-v6.3-REV1 §7.2 replaces that phrasing with mapping into `[16,384, 32,767]`, and `spec/sections/c-codec.adoc` §5.1 now notes that a positive full-scale `2^24` M/S peak clamps at `+32767` by 1 LSB (the negative peak `-2^24` fits at `-32768`).
 
-== GAP-5  Mic spec-allowance latency total
+== GAP-5  Mic spec-allowance latency total (OPEN — deferred post-M2 freeze)
 A §6.0 lists IEM stage values only.
-Under the stage-equality assumption that reconciles the fast mic total (2.01 ms), the 2.67 ms spec-allowance mic total implies a mic output stage of -0.028 ms.
-See tools/derive_check.py check LAT-16.
+Under the stage-equality assumption that reconciles the fast mic total (`2.01 ms`), the `2.67 ms` spec-allowance mic total implies a mic output stage of `-0.028 ms` (`tools/derive_check.py` check `LAT-16`, `known_issue` warning).
+*Root cause:* Cross-column derivation artifact in `v6.2.2-A` §6.0 — `total_mic_spec` (`2.67 ms`) equals `total_iem_spec (2.82) - stage_out_iem_fast (0.162) + stage_out_mic_fast (0.012) = 2.670 ms`.
+The fast-column output-stage delta (`-0.150 ms`) was copied into the spec column without re-deriving a mic spec output allowance, yielding `0.122 - 0.150 = -0.028 ms` (not a rounding artifact and not a physical asymmetric mic breakdown).
+*Proposed resolution (post-M2 freeze / M3-LAT-2):* Define `stage_out_mic_spec` (conservative `0.120 ms` upper bound of the `0.01–0.12 ms` Dante TX packetization range, or measured `M3-LAT-2` value), re-derive `total_mic_spec` (`2.818 ms` at `0.120 ms`) and `free_mic_spec_026` (`3.318 ms`), update `LAT-15` in lockstep, remove `known_issue` from `LAT-16`, and add `LAT-17`.
+Kept as `known_issue` during `v6.3-rev1-m2-freeze` so `spec/` and `params/` remain untouched for M2 FPGA RTL.
 
 == GAP-6  Sub-spec stubs (CLOSED by ECO v6.3-rev1.7..v6.3-rev1.11)
 All five previously stubbed sub-spec areas (`C §1–4`, `C §8–12`, `B §12–15`, `D §1–10`, and `E`) are now restated normatively in this repository:
