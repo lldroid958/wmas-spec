@@ -194,7 +194,7 @@ async def test_align_and_frame_count_load(dut):
     await FallingEdge(clk)
     wr(dut, "frame_cnt_load", 0)
     assert rd(dut, "frame_count") == 0x00ABCDE0
-    for _ in range(SF):                      # run to natural wrap
+    for _ in range(SF - 1):                  # run from idx=1 to natural wrap at 0
         await RisingEdge(clk)
     await FallingEdge(clk)
     assert rd(dut, "sample_idx") == 0
