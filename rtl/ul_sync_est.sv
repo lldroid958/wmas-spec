@@ -159,15 +159,19 @@ module ul_sync_est #(
             endcase
         end
     endfunction
-    function automatic signed [31:0] log2q12(input [31:0] x);
-        integer e, sh; reg [31:0] xs; integer kk, ff;
+    function automatic signed [31:0] log2q12(input [63:0] x);
+        integer e, sh; reg [63:0] xs; integer kk, ff;
         reg signed [31:0] l0, l1;
         begin
-            e=0; while ((x>>e)!=0 && e<31) e=e+1; e=e-1;
-            sh=31-e; xs=x<<sh;
-            kk=(xs>>26)&31; ff=(xs>>18)&255;
-            l0=log2_lut(kk); l1=log2_lut(kk+1);
-            log2q12=(e<<<12)+l0+(((l1-l0)*ff)>>>8);
+            if (x == 64'd0) begin
+                log2q12 = 32'sd0;
+            end else begin
+                e=0; while ((x>>e)!=64'd0 && e<64) e=e+1; e=e-1;
+                sh=63-e; xs=x<<sh;
+                kk=(xs>>58)&31; ff=(xs>>50)&255;
+                l0=log2_lut(kk); l1=log2_lut(kk+1);
+                log2q12=(e<<<12)+l0+(((l1-l0)*ff)>>>8);
+            end
         end
     endfunction
     function automatic signed [15:0] rha_sh(input signed [47:0] v, input integer s);
@@ -178,7 +182,7 @@ module ul_sync_est #(
     // ---- main FSM ----
     localparam S_IDLE=0,S_CAP=1,S_H=2,S_PAIR=3,S_CP=4,S_CVP=5,S_CVC=6,S_LOG=7,S_DONE=8;
     reg [3:0] st; reg [5:0] cnt; reg signed [31:0] Pt_r, Pt_i;
-    reg [31:0] num, den; reg signed [31:0] diff; reg [31:0] D;
+    reg [63:0] num, den; reg signed [31:0] diff; reg [63:0] D;
     integer kk2; reg signed [8:0] bb; reg [7:0] paddr;
     reg signed [15:0] phc, phs; reg signed [39:0] xr, xi;
     reg signed [23:0] pc_re, pc_im; reg signed [47:0] hf_r, hf_i;
@@ -306,12 +310,15 @@ module ul_sync_est #(
                 if (cv_done) begin
                     cfo_df_q15 <= rha_sh(cv_z*5215,12);
                     begin : snr
-                        reg [31:0] absC, DD;
-                        absC = (cv_mag*19898)>>15;
-                        DD = (Aen+Ben > 2*absC) ? (Aen+Ben-2*absC) : 32'd1;
+                        reg [63:0] absC, DD, np64, ae64, be64, pa64, npair64;
+                        absC = ({32'd0, cv_mag} * 64'd19898) >> 15;
+                        ae64 = {32'd0, Aen}; be64 = {32'd0, Ben};
+                        pa64 = {32'd0, Pall}; npair64 = {56'd0, Npair};
+                        DD = (ae64+be64 > 64'd2*absC) ? (ae64+be64-64'd2*absC) : 64'd1;
                         D <= DD;
-                        num <= ((2*Npair*Pall) > 256*DD) ? (2*Npair*Pall-256*DD) : 32'd1;
-                        den <= 256*DD;
+                        np64 = 64'd2 * npair64 * pa64;
+                        num <= (np64 > (64'd256*DD)) ? (np64 - 64'd256*DD) : 64'd1;
+                        den <= 64'd256 * DD;
                     end
                     st<=S_LOG;
                 end
