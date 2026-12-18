@@ -329,9 +329,9 @@ async def test_t4_d5_threshold_sweep(dut):
         for k in range(256):
             q = [255, 255, 255]
             q[band] = k
+            await FallingEdge(sig(dut, "clk"))
             for name, kk in zip(("rx_q1", "rx_q2", "rx_q3"), q):
                 wr(dut, name, kk, 8)
-            await FallingEdge(sig(dut, "clk"))
             await ReadOnly()
             _, exp_crc, exp_ens = rx_expected(base, q)
             assert rd_u(dut, "rx_crc_ok") == exp_crc == 0b11111
@@ -342,9 +342,9 @@ async def test_t4_d5_threshold_sweep(dut):
         for k, want in ((lo, 0), (hi, 1)):
             q = [255, 255, 255]
             q[band - 1] = k
+            await FallingEdge(sig(dut, "clk"))
             for name, kk in zip(("rx_q1", "rx_q2", "rx_q3"), q):
                 wr(dut, name, kk, 8)
-            await FallingEdge(sig(dut, "clk"))
             await ReadOnly()
             assert rd_u(dut, f"rx_b{band}_en") == want, f"T4 boundary b{band} q={k}"
     # A b1 CRC failure keeps b1 muted even at full confidence; b2/b3 still decode.
