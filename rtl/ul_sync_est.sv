@@ -57,7 +57,7 @@ module ul_sync_est #(
     reg [8:0]  idx;                 // 0..275
     reg [3:0]  ph;
     reg [31:0] Pall;
-    reg signed [47:0] Pr, Pi;
+    reg signed [51:0] Pr, Pi;
     reg signed [47:0] Cr, Ci;
     reg [31:0] Aen, Ben;
     reg [7:0]  dhat; reg [7:0] Npair;
@@ -182,12 +182,12 @@ module ul_sync_est #(
     integer kk2; reg signed [8:0] bb; reg [7:0] paddr;
     reg signed [15:0] phc, phs; reg signed [39:0] xr, xi;
     reg signed [23:0] pc_re, pc_im; reg signed [47:0] hf_r, hf_i;
-    reg signed [47:0] h1r,h1i,h2r,h2i;
+    reg signed [51:0] h1r,h1i,h2r,h2i;
 
     always @(posedge clk) begin
         if (!rst_n) begin
             st<=S_IDLE; ph<=4'd0; idx<=9'd0; busy<=1'b0; done<=1'b0; est_valid<=1'b0;
-            Pall<=32'd0; Pr<=48'sd0; Pi<=48'sd0; Cr<=48'sd0; Ci<=48'sd0;
+            Pall<=32'd0; Pr<=52'sd0; Pi<=52'sd0; Cr<=48'sd0; Ci<=48'sd0;
             Aen<=32'd0; Ben<=32'd0; cnt<=6'd0; cv_start<=1'b0; m_r<=3'd0;
             tau_q106<=16'sd0; ta_samples<=4'd0; cfo_df_q15<=16'sd0; snr_q88<=16'sd0;
             u_r_i<=12'sd0; u_r_q<=12'sd0;
@@ -255,7 +255,7 @@ module ul_sync_est #(
                 hf_i = xi*pc_re - xr*pc_im;
                 H_i[cnt] <= sat24f(hf_r>>>3);
                 H_q[cnt] <= sat24f(hf_i>>>3);
-                if (cnt==29) begin st<=S_PAIR; cnt<=6'd0; Pr<=48'sd0; Pi<=48'sd0; end
+                if (cnt==29) begin st<=S_PAIR; cnt<=6'd0; Pr<=52'sd0; Pi<=52'sd0; end
                 else cnt<=cnt+6'd1;
             end
             S_PAIR: begin // P += H[k+1]*conj(H[k]), skip m0 gap pair k==14
