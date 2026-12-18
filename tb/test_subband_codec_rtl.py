@@ -286,12 +286,14 @@ async def enc_frame(dut, L24, R24, pad42=0, ovr=None):
     wr(dut, "enc_anchor_val", ovr if ovr is not None else 0, 14)
     for i in range(24):
         # wait until ready
-        while True:
+        for _ in range(4000):
             await FallingEdge(dut.clk)
             if rd_u(dut, "enc_in_ready"):
                 break
             await RisingEdge(dut.clk)
             await ReadOnly()
+        else:
+            raise AssertionError(f"enc_in_ready timeout at sample {i}")
         wr(dut, "enc_l", L24[i], 24)
         wr(dut, "enc_r", R24[i], 24)
         wr(dut, "enc_valid", 1)

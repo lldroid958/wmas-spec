@@ -180,24 +180,26 @@ module wmas_subband_enc (
         .i_x_flat(s_frame), .o_valid(ana_s_ov), .o_busy(ana_s_busy), .o_sb_flat(ana_s_sb));
 
     // ---- Band 0 BFP encoders (M id=0, S id=4) --------------------------------
-    reg         b0_iv, b0_init;
-    wire        b0m_rdy, b0s_rdy, b0m_ov, b0s_ov, b0m_last, b0s_last;
+    reg         b0_init;
+    wire        b0m_prng_rdy, b0s_prng_rdy, b0m_in_rdy, b0s_in_rdy;
+    wire        b0m_ov, b0s_ov, b0m_last, b0s_last;
     wire [3:0]  b0m_eb, b0s_eb;
     wire signed [15:0] b0m_q, b0s_q;
     reg  [95:0] b0m_qr, b0s_qr;
     reg  [3:0]  b0m_er, b0s_er;
     reg  [2:0]  b0j, b0mc, b0sc;
     reg         b0m_done, b0s_done;
+    wire        b0_iv_w = (st == E_B0) && (b0j < 3'd6) && b0m_in_rdy && b0s_in_rdy;
     wire signed [24:0] b0_in_m = sbm[25*b0j +: 25];
     wire signed [24:0] b0_in_s = sbs[25*b0j +: 25];
     band0_bfp_enc #(.DITHER_EN(1), .INPUT_BITS(25), .PCM_BITS(16)) u_b0m (
         .clk(clk), .rst_n(rst_n), .init_start(b0_init), .init_stream_id(32'd0),
-        .prng_ready(b0m_rdy), .in_valid(b0_iv), .in_ready(b0m_rdy), .in_data(b0_in_m),
+        .prng_ready(b0m_prng_rdy), .in_valid(b0_iv_w), .in_ready(b0m_in_rdy), .in_data(b0_in_m),
         .eb_valid(), .eb_o(b0m_eb), .out_valid(b0m_ov), .out_data(b0m_q),
         .out_last(b0m_last), .prng_state_o());
     band0_bfp_enc #(.DITHER_EN(1), .INPUT_BITS(25), .PCM_BITS(16)) u_b0s (
         .clk(clk), .rst_n(rst_n), .init_start(b0_init), .init_stream_id(32'd4),
-        .prng_ready(b0s_rdy), .in_valid(b0_iv), .in_ready(b0s_rdy), .in_data(b0_in_s),
+        .prng_ready(b0s_prng_rdy), .in_valid(b0_iv_w), .in_ready(b0s_in_rdy), .in_data(b0_in_s),
         .eb_valid(), .eb_o(b0s_eb), .out_valid(b0s_ov), .out_data(b0s_q),
         .out_last(b0s_last), .prng_state_o());
 
@@ -205,6 +207,7 @@ module wmas_subband_enc (
     reg         ad_iv, ad_init, ad_relock, ad_aval;
     wire [34:0] ad_delta_m1, ad_delta_s1, ad_delta_m2, ad_delta_s2;
     wire        am1_busy, as1_busy, am2_busy, as2_busy;
+    wire        am1_prng_rdy, as1_prng_rdy, am2_prng_rdy, as2_prng_rdy;
     wire        am1_ov, as1_ov, am2_ov, as2_ov;
     wire signed [10:0] am1_q; wire signed [6:0] as1_q;
     wire signed [3:0]  am2_q; wire signed [2:0] as2_q;
@@ -220,28 +223,28 @@ module wmas_subband_enc (
     wire [34:0] anc_s2 = lut_val(2'd3, {1'b0, anchor_r[2:0]});
     adpcm_enc #(.BITS(10), .EXT_TPDF(0), .X_BITS(25)) u_am1 (
         .clk(clk), .rst_n(rst_n), .init_start(ad_init), .init_stream_id(32'd1),
-        .prng_ready(), .prng_state_o(), .i_tpdf_q16(17'sd0),
+        .prng_ready(am1_prng_rdy), .prng_state_o(), .i_tpdf_q16(17'sd0),
         .i_valid(ad_iv), .i_x(ad_x_m1), .o_busy(am1_busy),
         .relock_reset(ad_relock), .anchor_valid(ad_aval), .anchor_delta_q10(anc_m1),
         .o_valid(am1_ov), .o_q(am1_q), .o_shat(), .o_a1(), .o_a2(),
         .o_delta(ad_delta_m1), .o_s1(), .o_s2(), .o_prev_q());
     adpcm_enc #(.BITS(6), .EXT_TPDF(0), .X_BITS(25)) u_as1 (
         .clk(clk), .rst_n(rst_n), .init_start(ad_init), .init_stream_id(32'd5),
-        .prng_ready(), .prng_state_o(), .i_tpdf_q16(17'sd0),
+        .prng_ready(as1_prng_rdy), .prng_state_o(), .i_tpdf_q16(17'sd0),
         .i_valid(ad_iv), .i_x(ad_x_s1), .o_busy(as1_busy),
         .relock_reset(ad_relock), .anchor_valid(ad_aval), .anchor_delta_q10(anc_s1),
         .o_valid(as1_ov), .o_q(as1_q), .o_shat(), .o_a1(), .o_a2(),
         .o_delta(ad_delta_s1), .o_s1(), .o_s2(), .o_prev_q());
     adpcm_enc #(.BITS(3), .EXT_TPDF(0), .X_BITS(25)) u_am2 (
         .clk(clk), .rst_n(rst_n), .init_start(ad_init), .init_stream_id(32'd2),
-        .prng_ready(), .prng_state_o(), .i_tpdf_q16(17'sd0),
+        .prng_ready(am2_prng_rdy), .prng_state_o(), .i_tpdf_q16(17'sd0),
         .i_valid(ad_iv), .i_x(ad_x_m2), .o_busy(am2_busy),
         .relock_reset(ad_relock), .anchor_valid(ad_aval), .anchor_delta_q10(anc_m2),
         .o_valid(am2_ov), .o_q(am2_q), .o_shat(), .o_a1(), .o_a2(),
         .o_delta(ad_delta_m2), .o_s1(), .o_s2(), .o_prev_q());
     adpcm_enc #(.BITS(2), .EXT_TPDF(0), .X_BITS(25)) u_as2 (
         .clk(clk), .rst_n(rst_n), .init_start(ad_init), .init_stream_id(32'd6),
-        .prng_ready(), .prng_state_o(), .i_tpdf_q16(17'sd0),
+        .prng_ready(as2_prng_rdy), .prng_state_o(), .i_tpdf_q16(17'sd0),
         .i_valid(ad_iv), .i_x(ad_x_s2), .o_busy(as2_busy),
         .relock_reset(ad_relock), .anchor_valid(ad_aval), .anchor_delta_q10(anc_s2),
         .o_valid(as2_ov), .o_q(as2_q), .o_shat(), .o_a1(), .o_a2(),
@@ -296,12 +299,12 @@ module wmas_subband_enc (
             st<=E_INITP; busy_r<=1'b0; fidx<=7'd0; pad_r<=1'b0; ovr_r<=1'b0;
             anchor_ovr_r<=14'd0; anchor_r<=14'd0; acnt<=5'd0; wcnt<=5'd0;
             m_frame<=600'd0; s_frame<=600'd0; sbm<=600'd0; sbs<=600'd0;
-            ana_iv<=1'b0; b0_iv<=1'b0; b0_init<=1'b0; b0j<=3'd0;
+            ana_iv<=1'b0; b0_init<=1'b0; b0j<=3'd0;
             ad_iv<=1'b0; ad_init<=1'b0; ad_relock<=1'b0; ad_aval<=1'b0; adj<=3'd0;
             pack_iv<=1'b0; o_frame_done<=1'b0;
         end else begin
             o_frame_done <= 1'b0;
-            ana_iv<=1'b0; b0_iv<=1'b0; b0_init<=1'b0; ad_iv<=1'b0; ad_init<=1'b0;
+            ana_iv<=1'b0; b0_init<=1'b0; ad_iv<=1'b0; ad_init<=1'b0;
             ad_relock<=1'b0; ad_aval<=1'b0; pack_iv<=1'b0;
             // M/S frame accumulation writes (ms_forward 1-clk pipeline)
             if (ms_ov) begin
@@ -311,7 +314,7 @@ module wmas_subband_enc (
             end
             case (st)
                 E_INITP: begin b0_init<=1'b1; ad_init<=1'b1; st<=E_INITW; end
-                E_INITW: if (b0m_rdy && b0s_rdy && ad_all_idle) st<=E_LOAD;
+                E_INITW: if (b0m_prng_rdy && b0s_prng_rdy && am1_prng_rdy && as1_prng_rdy && am2_prng_rdy && as2_prng_rdy && ad_all_idle) st<=E_LOAD;
                 E_LOAD: begin
                     if (ms_iv) begin
                         if (acnt==5'd0) begin
@@ -337,8 +340,8 @@ module wmas_subband_enc (
                     b0j<=3'd0; adj<=3'd0; st<=E_B0;
                 end
                 E_B0: begin
-                    if (b0j<3'd6 && b0m_rdy && b0s_rdy) begin
-                        b0_iv<=1'b1; b0j<=b0j+3'd1;
+                    if (b0j<3'd6 && b0m_in_rdy && b0s_in_rdy) begin
+                        b0j<=b0j+3'd1;
                     end
                     if (b0m_done && b0s_done) st<=E_ADP;
                 end
