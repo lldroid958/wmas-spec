@@ -91,11 +91,11 @@ async def reset(dut):
 
 
 async def prng_init(dut, start_sig, sid_sig, ready_sig, sid):
-    dut[start_sig].value = 1
-    dut[sid_sig].value = sid
+    getattr(dut, start_sig).value = 1
+    getattr(dut, sid_sig).value = sid
     await FallingEdge(dut.clk)
-    dut[start_sig].value = 0
-    while int(dut[ready_sig].value) != 1:
+    getattr(dut, start_sig).value = 0
+    while int(getattr(dut, ready_sig).value) != 1:
         await FallingEdge(dut.clk)
 
 
@@ -104,9 +104,14 @@ async def send_frame(dut, suf, x, exp_e, exp_q, tag):
     Sampling/driving at FallingEdge: values are stable mid-cycle; a sample is
     accepted at the next posedge when in_valid && in_ready. Latency contract:
     eb_valid +3, first out_valid +5, out_last +10 cycles after last accept."""
-    iv, idat, ir = dut["in_valid_" + suf], dut["in_data_" + suf], dut["in_ready_" + suf]
-    ebv, ebo = dut["eb_valid_" + suf], dut["eb_o_" + suf]
-    ov, od, ol = dut["out_valid_" + suf], dut["out_data_" + suf], dut["out_last_" + suf]
+    iv = getattr(dut, "in_valid_" + suf)
+    idat = getattr(dut, "in_data_" + suf)
+    ir = getattr(dut, "in_ready_" + suf)
+    ebv = getattr(dut, "eb_valid_" + suf)
+    ebo = getattr(dut, "eb_o_" + suf)
+    ov = getattr(dut, "out_valid_" + suf)
+    od = getattr(dut, "out_data_" + suf)
+    ol = getattr(dut, "out_last_" + suf)
     k, nq, tick = 0, 0, 0
     got_q, got_e = [], -1
     t_last = t_eb = t_first = t_outlast = None
@@ -162,10 +167,8 @@ async def test_prng_seed_warmup_and_variates(dut):
     for vi, v in enumerate(tp["vectors"]):
         for kk in range(6):
             dut.pair_stb_p.value = 1
-            await FallingEdge(dut.clk)
+            await FallingEdge(dut.clk)           # posedge sampled pair_stb_p=1 -> tpdf_valid_p=1
             dut.pair_stb_p.value = 0
-            await FallingEdge(dut.clk)
-            await FallingEdge(dut.clk)           # tpdf_q16/valid registered at posedge
             assert int(dut.tpdf_valid_p.value) == 1
             got = int(dut.tpdf_q16_p.value)
             got -= (1 << 17) if got & (1 << 16) else 0
