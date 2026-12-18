@@ -1,6 +1,6 @@
-.PHONY: all band0_enc band0_dec_ms phy_timing clean
+.PHONY: all band0_enc band0_dec_ms phy_timing remap_limiter clean
 
-all: band0_enc band0_dec_ms phy_timing
+all: band0_enc band0_dec_ms phy_timing remap_limiter
 
 band0_enc:
 	$(MAKE) -f $(CURDIR)/band0_enc.mk
@@ -10,6 +10,9 @@ band0_dec_ms:
 
 phy_timing:
 	$(MAKE) -f $(CURDIR)/phy_timing.mk
+
+remap_limiter:
+	$(MAKE) -f $(CURDIR)/remap_limiter.mk
 
 clean:
 	rm -rf $(CURDIR)/sim_build_* $(CURDIR)/results.xml
