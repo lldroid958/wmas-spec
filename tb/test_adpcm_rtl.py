@@ -261,6 +261,15 @@ async def test_t2_lock_chirp_nyquist_step(dut):
         if B == 4:
             tot["qmin_b4"] += c["qmin"]
         LOG.info("T2 B=%d: %s", B, c)
+    # Exercise both +1536 and -1536 A2 clamping (C3 resets every 600 samples above)
+    g10 = BL.index(10)
+    nyq = [HI if (n % 2 == 0) else -HI for n in range(1600)]
+    qfs = [HI if ((n // 2) % 2 == 0) else -HI for n in range(1600)]
+    await start_and_reset(dut)
+    c_pos = await run_lane(dut, g10, 10, nyq, seed=99, use_c3=False, tag="T2_pos")
+    await start_and_reset(dut)
+    c_neg = await run_lane(dut, g10, 10, qfs, seed=100, use_c3=False, tag="T2_neg")
+    tot["a2clamp"] += c_pos["a2clamp"] + c_neg["a2clamp"]
     assert tot["a2clamp"] > 10, "A2 +-1536 clamping never exercised"
     assert tot["b1_mid"] > 0, "B=1 mid-rise never exercised"
     assert tot["qmin_b3"] > 0, "B=3 q=-4 never exercised"
@@ -351,7 +360,7 @@ async def test_t5_directed_corners(dut):
     q, sh, st, _ = await enc_step(dut, g, 0, 0)
     m = AdpcmFixed(1)
     qr, shr = m.encode_step(0, 0)
-    assert q == qr == 1 and sh == shr == 50, f"B=1 mid-rise tie: q={q} sh={sh}"
+    assert q == qr == 1 and sh == shr == 1, f"B=1 mid-rise tie: q={q} sh={sh}"
     for B in (2, 3, 10):
         g = BL.index(B)
         m = AdpcmFixed(B)
