@@ -200,7 +200,7 @@ class RefDec:
         b0_en = hdr and b0ok
         q = [c / 256.0 for c in qcodes]
         _, ben = partial_decode_gate(b0ok, q, header_crc_ok=hdr)
-        b1_en, b2_en = ben[0], ben[1]
+        b1_en, b2_en = (ben[0] and crc["b1"]), (ben[1] and crc["b2"])
         asrc = u["anchor_val"] if hdr else self.anchor_hold
         if hdr:
             self.anchor_hold = u["anchor_val"]
@@ -503,9 +503,6 @@ async def test_t5_d5_crc_gating(dut):
               int(u["crc_ok"]["hdr"])
         assert fl["crc"] == exp, f"flip {i} ({region(i)}): crc_ok {fl['crc']} != {exp}"
         Lr, Rr, _ = rd.frame(bad)
-        if Ld != Lr or Rd != Rr:
-            LOG.error("T5 flip %d mismatch: Ld[:8]=%s Lr[:8]=%s Rd[:8]=%s Rr[:8]=%s",
-                      i, Ld[:8], Lr[:8], Rd[:8], Rr[:8])
         assert Ld == Lr and Rd == Rr, f"flip {i}: gated decode != golden chain"
     LOG.info("T5 PASS: D5 sweep + %d single-bit flips mapped exactly, mute/PLC exact", N_CORE)
 
