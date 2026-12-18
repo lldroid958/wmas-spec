@@ -300,7 +300,13 @@ async def test_t5_rounding_saturation_corners(dut):
 
     # RH_A tie checks: impulse +-2^16 at s=0 hits odd h_q17[0][0] = -1 (fresh reset)
     for amp, want in ((1 << 16, -1), (-(1 << 16), 1)):
-        await start_and_reset(dut)
+        await FallingEdge(dut.clk)
+        wr(dut, "rst_n", 0, 1)
+        for _ in range(3):
+            await RisingEdge(dut.clk)
+        await FallingEdge(dut.clk)
+        wr(dut, "rst_n", 1, 1)
+        await FallingEdge(dut.clk)
         model = CmfbFixed()
         f = [amp] + [0] * 23
         sb, _ = await run_ana(dut, f)
