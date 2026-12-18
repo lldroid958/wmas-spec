@@ -182,7 +182,7 @@ module ul_sync_est #(
     integer kk2; reg signed [8:0] bb; reg [7:0] paddr;
     reg signed [15:0] phc, phs; reg signed [39:0] xr, xi;
     reg signed [23:0] pc_re, pc_im; reg signed [47:0] hf_r, hf_i;
-    reg signed [23:0] h1r,h1i,h2r,h2i;
+    reg signed [47:0] h1r,h1i,h2r,h2i;
 
     always @(posedge clk) begin
         if (!rst_n) begin
@@ -259,15 +259,17 @@ module ul_sync_est #(
                 else cnt<=cnt+6'd1;
             end
             S_PAIR: begin // P += H[k+1]*conj(H[k]), skip m0 gap pair k==14
-                if (!(m_r==3'd0 && cnt==6'd14)) begin
-                    h1r=H_i[cnt+1]; h1i=H_q[cnt+1]; h2r=H_i[cnt]; h2i=H_q[cnt];
-                    Pr <= Pr + (h1r*h2r + h1i*h2i);
-                    Pi <= Pi + (h1i*h2r - h1r*h2i);
-                end
-                if (cnt==28) begin
+                if (cnt < 29) begin
+                    if (!(m_r==3'd0 && cnt==6'd14)) begin
+                        h1r=H_i[cnt+1]; h1i=H_q[cnt+1]; h2r=H_i[cnt]; h2i=H_q[cnt];
+                        Pr <= Pr + (h1r*h2r + h1i*h2i);
+                        Pi <= Pi + (h1i*h2r - h1r*h2i);
+                    end
+                    cnt<=cnt+6'd1;
+                end else begin
                     Pt_r = Pr>>>24; Pt_i = Pi>>>24;
                     cv_x<=Pt_r; cv_y<=Pt_i; cv_start<=1'b1; st<=S_CVP;
-                end else cnt<=cnt+6'd1;
+                end
             end
             S_CVP: begin
                 if (cv_done) begin
@@ -288,7 +290,7 @@ module ul_sync_est #(
             S_CP: begin // pairs n=dhat..19
                 Npair <= 8'd20 - dhat;
                 if (cnt < (8'd20-dhat)) begin : cpblk
-                    integer n; reg signed [11:0] ar,ai,br,bi;
+                    integer n; reg signed [31:0] ar,ai,br,bi;
                     n = dhat + cnt;
                     ar=cp_i[n]; ai=cp_q[n]; br=tl_i[n]; bi=tl_q[n];
                     Cr <= Cr + (ar*br + ai*bi);   // conj(a)*b
