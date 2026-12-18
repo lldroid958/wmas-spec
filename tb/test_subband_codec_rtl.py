@@ -213,8 +213,8 @@ class RefDec:
         sbM = [[0] * 6 for _ in range(4)]
         sbS = [[0] * 6 for _ in range(4)]
         if b0_en:
-            for ch, e, qq in (("M", u["b0_mid_e"], u["b0_mid_q"]),
-                              ("S", u["b0_side_e"], u["b0_side_q"])):
+            for ch, (e, qq) in (("M", u["b0_mid"]),
+                                ("S", u["b0_side"])):
                 xh = band0_bfp.decode(e, qq)
                 ints = [bfp_int_frac(v) for v in xh]
                 (sbM if ch == "M" else sbS)[0] = ints
@@ -482,6 +482,7 @@ async def test_t5_d5_crc_gating(dut):
     assert tx == bits
     for code in (0, 153, 154, 204, 205, 230, 231, 255):
         Ld, Rd, fl, _ = await dec_frame(dut, tx, qcodes=(code, code, code))
+        rd.frame(tx, qcodes=(code, code, code))
         exp_b1 = code >= 231
         exp_b2 = code >= 205
         assert fl["b1_en"] == exp_b1 and fl["b2_en"] == exp_b2, \
