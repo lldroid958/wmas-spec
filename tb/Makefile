@@ -1,6 +1,6 @@
-.PHONY: all band0_enc band0_dec_ms phy_timing cmfb clean
+.PHONY: all band0_enc band0_dec_ms phy_timing remap_limiter cmfb clean
 
-all: band0_enc band0_dec_ms phy_timing cmfb
+all: band0_enc band0_dec_ms phy_timing remap_limiter cmfb
 
 band0_enc:
 	$(MAKE) -f $(CURDIR)/band0_enc.mk
@@ -10,6 +10,9 @@ band0_dec_ms:
 
 phy_timing:
 	$(MAKE) -f $(CURDIR)/phy_timing.mk
+
+remap_limiter:
+	$(MAKE) -f $(CURDIR)/remap_limiter.mk
 
 cmfb:
 	$(MAKE) -f $(CURDIR)/cmfb.mk
