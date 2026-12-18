@@ -298,8 +298,10 @@ async def test_t5_rounding_saturation_corners(dut):
         assert y == yref, f"T5 syn #{k} mismatch"
         n_sat += sum(v in (LO, HI) for v in y)
 
-    # RH_A tie checks: impulse +-2^16 at s=0 hits odd h_q17[0][0] = -1
+    # RH_A tie checks: impulse +-2^16 at s=0 hits odd h_q17[0][0] = -1 (fresh reset)
     for amp, want in ((1 << 16, -1), (-(1 << 16), 1)):
+        await start_and_reset(dut)
+        model = CmfbFixed()
         f = [amp] + [0] * 23
         sb, _ = await run_ana(dut, f)
         ref = model.analyze_frame(f)
