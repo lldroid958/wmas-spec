@@ -10,6 +10,15 @@ jobs:
       - run: pip install pyyaml
       - run: make check
       - run: make export
+  rtl:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - run: sudo apt-get update && sudo apt-get install -y iverilog
+      - run: pip install cocotb
+      - run: make -C tb STRESS=500
   pdf:
     runs-on: ubuntu-latest
     needs: check
