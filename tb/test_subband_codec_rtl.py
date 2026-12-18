@@ -482,7 +482,8 @@ async def test_t5_d5_crc_gating(dut):
     assert tx == bits
     for code in (0, 153, 154, 204, 205, 230, 231, 255):
         Ld, Rd, fl, _ = await dec_frame(dut, tx, qcodes=(code, code, code))
-        rd.frame(tx, qcodes=(code, code, code))
+        Lr, Rr, _ = rd.frame(tx, qcodes=(code, code, code))
+        assert Ld == Lr and Rd == Rr, f"D5 code {code}: decoded mismatch"
         exp_b1 = code >= 231
         exp_b2 = code >= 205
         assert fl["b1_en"] == exp_b1 and fl["b2_en"] == exp_b2, \
