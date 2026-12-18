@@ -313,8 +313,8 @@ async def test_t5_rounding_saturation_corners(dut):
         ref = model.analyze_frame(f)
         assert sb == ref and sb[0][0] == want, f"T5 RH_A tie {amp}: {sb[0][0]}"
 
-    # sign-aligned saturation stimuli (both rails, both banks)
-    for a in (HI, LO):
+    # sign-aligned saturation stimuli (both rails, both banks; use +-HI so -a fits 25s)
+    for a in (HI, -HI):
         for k, f in enumerate(_ana_sat_frames(a)):
             sb, _ = await run_ana(dut, f)
             ref = model.analyze_frame(f)
