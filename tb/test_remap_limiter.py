@@ -57,6 +57,7 @@ async def init(dut):
 
 async def remap_seed(dut, primary_q8):
     await FallingEdge(sig(dut, "clk"))
+    wr(sig(dut, "remap_in_valid"), 0, 1)
     wr(sig(dut, "primary_snr_q88"), primary_q8, 16)
     wr(sig(dut, "remap_init_start"), 1, 1)
     await RisingEdge(sig(dut, "clk"))
