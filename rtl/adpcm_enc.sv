@@ -161,7 +161,9 @@ module adpcm_enc #(
     wire        [59:0] rem_sub = rem_r - div_r;
     wire [QMW-1:0] qm_final = ge ? (qm_r | {{(QMW-1){1'b0}},1'b1}) : qm_r;
 
-    wire signed [QW-1:0] q_sel = (BITS == 1) ? (n_sign_r ? -1'sd1 : 1'sd1) :
+    wire signed [QW-1:0] q_b1_neg = -{{(QW-1){1'b0}}, 1'b1};
+    wire signed [QW-1:0] q_b1_pos =  {{(QW-1){1'b0}}, 1'b1};
+    wire signed [QW-1:0] q_sel = (BITS == 1) ? (n_sign_r ? q_b1_neg : q_b1_pos) :
                                  psat_r      ? Q_MAX :
                                  nsat_r      ? Q_MIN : q_r;
 
