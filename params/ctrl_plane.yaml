@@ -40,3 +40,10 @@ ctrl_default_map_id: {value: 0, unit: index, spec: "D §6 (Map 0, never changes)
 
 # ---- Mesh preload lead in frames (D §4) ----
 d7_mesh_preload_lead_frames: {value: 100, unit: frames, spec: "D §4 (50 ms lead at 2000 frames/s)"}
+
+# ---- M2 fixed-point Remap EMA pins (ECO v6.3-rev1.14) ----
+remap_ema_lambda_num:      {value: 49, unit: ratio, spec: "D §3.2 (0.98 = 49/50 exact numerator)"}
+remap_ema_lambda_den:      {value: 50, unit: ratio, spec: "D §3.2 (0.98 = 49/50 exact denominator)"}
+remap_snr_frac_bits:       {value: 16, unit: bits,  spec: "D §3.2 (EMA state Q8.16 fractional bits)"}
+remap_snr_input_frac_bits: {value: 8,  unit: bits,  spec: "D §3.2 (reported SNR input Q8.8 fractional bits)"}
+remap_snr_state_bits:      {value: 24, unit: bits,  spec: "D §3.2 (signed Q8.16 state width)"}

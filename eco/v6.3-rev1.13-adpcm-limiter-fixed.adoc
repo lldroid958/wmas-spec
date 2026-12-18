@@ -1,0 +1,70 @@
+= ECO v6.3-rev1.13: Pin M2 fixed-point ADPCM state and C4 limiter
+:eco-id: v6.3-rev1.13
+:status: draft
+:base: v6.3-rev1-m2-freeze
+:affects: spec/sections/c-codec.adoc, params/codec_adpcm.yaml, params/codec_quant.yaml, params/codec_decode.yaml, params/reconciliation.yaml, reference/wmas_ref/adpcm.py, reference/wmas_ref/codec_decode.py, reference/tests/test_adpcm_fixed.py, reference/tests/test_limiter_fixed.py
+:author: WMAS System Engineering
+:date: 2026-12-18
+
+////
+changes:
+  - {param: adpcm_delta_frac_bits, new: 10}
+  - {param: adpcm_coeff_frac_bits, new: 11}
+  - {param: adpcm_coeff_bits, new: 13}
+  - {param: adpcm_shat_bits, new: 32}
+  - {param: adpcm_a2_max_q11, new: 1536}
+  - {param: adpcm_a1_lim_base_q11, new: 1945}
+  - {param: adpcm_a1_margin_num, new: 1}
+  - {param: adpcm_a1_margin_den, new: 20}
+  - {param: adpcm_jayant_den, new: 100}
+  - {param: adpcm_jayant_b1_num, new: [90, 110]}
+  - {param: adpcm_jayant_b2_num, new: [85, 100, 120]}
+  - {param: adpcm_jayant_b3_num, new: [90, 95, 105, 115, 125]}
+  - {param: adpcm_jayant_b4_num, new: [92, 94, 96, 98, 102, 104, 106, 108, 112]}
+  - {param: adpcm_jayant_gt4_by_ell_num, new: [[0, 0, 95], [1, 1, 98], [2, 3, 102], [4, 7, 105], [8, 15, 110], [16, 63, 115]]}
+  - {param: limiter_gain_frac_bits, new: 23}
+  - {param: limiter_coeff_frac_bits, new: 31}
+  - {param: limiter_attack_coeff_q31, new: 2059843674}
+  - {param: limiter_release_coeff_q31, new: 2146589050}
+  - {param: limiter_domain_scale, new: 2}
+////
+
+== Intent
+
+This ECO pins exact integer/fixed-point arithmetic for Bands 1–3 ADPCM (`Delta` `Q25.{p_adpcm_delta_frac_bits}`, `a1`/`a2` `Q2.{p_adpcm_coeff_frac_bits}`, exact `num/{p_adpcm_jayant_den}` Jayant multipliers, exact `GAP-9` dither numerator) and the `C4` limiter (`Q1.{p_limiter_gain_frac_bits}` gain, `Q0.{p_limiter_coeff_frac_bits}` coefficients, `x2 = {p_limiter_domain_scale} * L`). // numcheck:ignore
+
+== Rationale
+
+`adpcm.py` and `safety_limiter_clip()` in `codec_decode.py` use `float64` with non-dyadic decimals (`0.90`, `0.85`, `0.05` margin).
+Pinning exact integer/rational updates guarantees bit-exact encoder-decoder lock and zero-overshoot hard clipping in M2 RTL (`M2-COD-2`).
+
+== Rejected options
+
+- Exact `1 - a2 - 0.05` float-matched `a1` clamp: not representable in binary; inward floor `1945 - a2` preserves the stability triangle within `1` LSB. // numcheck:ignore
+- Pre-rounding TPDF dither before residual division: breaks `GAP-9` Schuchman dead-zone linearization.
+
+== Normative text changes
+
+- `spec/sections/c-codec.adoc` §5.2 & §12: added §5.2.1 (M2 fixed-point ADPCM state and quantizer) and §12.1 (M2 fixed-point C4 limiter and hard clipper).
+
+== Parameter changes
+
+- `params/codec_adpcm.yaml`: added `adpcm_delta_frac_bits`, `adpcm_coeff_frac_bits`, `adpcm_coeff_bits`, `adpcm_shat_bits`, `adpcm_a2_max_q11`, `adpcm_a1_lim_base_q11`, `adpcm_a1_margin_num`, and `adpcm_a1_margin_den`.
+- `params/codec_quant.yaml`: added `adpcm_jayant_den` and exact integer Jayant numerator tables.
+- `params/codec_decode.yaml`: added `limiter_gain_frac_bits`, `limiter_coeff_frac_bits`, `limiter_attack_coeff_q31`, `limiter_release_coeff_q31`, and `limiter_domain_scale`.
+- `params/reconciliation.yaml`: added `ADPCM-10`, `ADPCM-11`, `DEC-13`, and `DEC-14`.
+
+== Reference-model and vector impact
+
+- `reference/wmas_ref/adpcm.py`: appended `jayant_num()` and `AdpcmFixed` (float `AdpcmState` unchanged).
+- `reference/wmas_ref/codec_decode.py`: appended `LimiterFixed` (float `safety_limiter_clip()` unchanged).
+- `reference/tests/test_adpcm_fixed.py` & `reference/tests/test_limiter_fixed.py` (new): verify bit-exact lock, stability triangle, `B=1` mid-rise, `C3` reset, and zero-overshoot clipping.
+
+== Verification impact
+
+- `tools/derive_check.py`: `ADPCM-10`, `ADPCM-11`, `DEC-13`, and `DEC-14` pass.
+- `make test`: `test_adpcm_fixed.py` and `test_limiter_fixed.py` pass alongside all M1 tests.
+
+== Freeze scope
+
+Adds M2 fixed-point ADPCM and limiter pins without altering `freeze/`, frozen Band 0 vectors, or M1 `float64` reference paths.

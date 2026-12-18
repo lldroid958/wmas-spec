@@ -1,0 +1,58 @@
+= ECO v6.3-rev1.12: Pin L=48 CMFB fixed-point datapath for M2 RTL
+:eco-id: v6.3-rev1.12
+:status: draft
+:base: v6.3-rev1-m2-freeze
+:affects: spec/sections/c-codec.adoc, params/codec_cmfb.yaml, params/reconciliation.yaml, reference/wmas_ref/cmfb.py, reference/tests/test_cmfb_fixed.py
+:author: WMAS System Engineering
+:date: 2026-12-18
+
+////
+changes:
+  - {param: cmfb_coeff_frac_bits, new: 17}
+  - {param: cmfb_coeff_bits, new: 18}
+  - {param: cmfb_acc_bits, new: 48}
+  - {param: cmfb_syn_shift, new: 2}
+  - {param: cmfb_out_bits, new: 25}
+  - {param: cmfb_polyphase_taps, new: 12}
+  - {param: cmfb_npr_tone_amp_lsb, new: 2097152}
+  - {param: cmfb_npr_tone_freqs_hz, new: [1000, 4000, 9000, 15000, 21000]}
+  - {param: cmfb_npr_skip_samples, new: 240}
+////
+
+== Intent
+
+This ECO pins the M2 RTL `L={p_cmfb_taps}` CMFB fixed-point datapath (`Q1.{p_cmfb_coeff_frac_bits}` coefficients, {p_cmfb_acc_bits}-bit accumulator, `<<{p_cmfb_syn_shift}` synthesis gain, single `GAP-1` output rounding to {p_cmfb_out_bits}-bit integer LSBs) so cycle-by-cycle RTL matches `reference/wmas_ref/cmfb.py` `CmfbFixed`.
+
+== Rationale
+
+`CmfbFilterbank` in `cmfb.py` uses `float64`, whereas `spec/sections/e-verification.adoc` (`M2-COD-1`) mandates bit-accurate RTL verification.
+`Q1.{p_cmfb_coeff_frac_bits}` maps directly to the 7-series `DSP48E1` `25x18` multiplier, and a signed {p_cmfb_acc_bits}-bit accumulator cannot overflow for legal {p_ms_domain_bits}-bit M/S inputs even after the synthesis `<<{p_cmfb_syn_shift}` gain. // numcheck:ignore
+
+== Rejected options
+
+- `Q2.16` coefficients: wastes 18-bit B-port headroom and degrades stopband attenuation. // numcheck:ignore
+- Separate `Q3.17` synthesis table: requires 20-bit coefficients and breaks `25x18` DSP reuse. // numcheck:ignore
+- Fractional subband output bus: invalidates the integer-LSB Band 0 and ADPCM quantizer grids.
+
+== Normative text changes
+
+- `spec/sections/c-codec.adoc` §3: added §3.1 pinning `Q1.{p_cmfb_coeff_frac_bits}` ({p_cmfb_coeff_bits}-bit signed), {p_cmfb_acc_bits}-bit accumulation, `<<{p_cmfb_syn_shift}` synthesis shift, single `GAP-1` rounding to {p_cmfb_out_bits}-bit saturated integer LSBs, {p_cmfb_polyphase_taps}-tap polyphase equivalence, and the `M2-COD-1` NPR stimulus. // numcheck:ignore
+
+== Parameter changes
+
+- `params/codec_cmfb.yaml`: added `cmfb_coeff_frac_bits`, `cmfb_coeff_bits`, `cmfb_acc_bits`, `cmfb_syn_shift`, `cmfb_out_bits`, `cmfb_polyphase_taps`, `cmfb_npr_tone_amp_lsb`, `cmfb_npr_tone_freqs_hz`, and `cmfb_npr_skip_samples`.
+- `params/reconciliation.yaml`: added `CMFB-05` and `CMFB-06`.
+
+== Reference-model and vector impact
+
+- `reference/wmas_ref/cmfb.py`: appended `cmfb_coeff_q17()` and `CmfbFixed` (float `CmfbFilterbank` unchanged).
+- `reference/tests/test_cmfb_fixed.py` (new): verifies `Q1.17` bounds, `47`-sample delay, NPR `< {p_cmfb_npr_error_max_db}` dB, and {p_cmfb_out_bits}-bit saturation. // numcheck:ignore
+
+== Verification impact
+
+- `tools/derive_check.py`: `CMFB-05` and `CMFB-06` pass.
+- `make test`: `test_cmfb_fixed.py` passes alongside all existing M1 tests.
+
+== Freeze scope
+
+Adds M2 fixed-point CMFB pins without altering `freeze/`, `band0_bfp_*.json` vectors, or M1 `float64` reference behavior.

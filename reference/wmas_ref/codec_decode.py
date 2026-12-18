@@ -217,3 +217,45 @@ def safety_limiter_clip(
             y = -float(clip_ceiling_lsb)
         out.append(y)
     return out
+
+
+# ---- M2 Fixed-Point C4 Limiter (ECO v6.3-rev1.13) --------------------------
+
+LIMITER_GAIN_FRAC_BITS = 23
+LIMITER_COEFF_FRAC_BITS = 31
+LIMITER_ATTACK_COEFF_Q31 = 2059843674
+LIMITER_RELEASE_COEFF_Q31 = 2146589050
+
+
+def _rh_a_div_lim(n: int, d: int) -> int:
+    q = (2 * abs(n) + d) // (2 * d)
+    return q if n >= 0 else -q
+
+
+class LimiterFixed:
+    """Bit-exact M2 fixed-point C4 limiter + hard clipper (gain Q1.23, x2 = 2*L)."""
+
+    def __init__(
+        self,
+        threshold_lsb: int = int(LIMITER_THRESHOLD_LSB),
+        clip_ceiling_lsb: int = int(CLIP_CEILING_LSB),
+    ) -> None:
+        self.thr2 = int(threshold_lsb) * 2
+        self.clip2 = int(clip_ceiling_lsb) * 2
+        self.gain_q23 = 1 << LIMITER_GAIN_FRAC_BITS
+
+    def step(self, x2: int) -> int:
+        ax = abs(int(x2))
+        unity = 1 << LIMITER_GAIN_FRAC_BITS
+        desired = unity if ax <= self.thr2 else min(unity, (self.thr2 << LIMITER_GAIN_FRAC_BITS) // ax)
+        coeff = LIMITER_ATTACK_COEFF_Q31 if desired < self.gain_q23 else LIMITER_RELEASE_COEFF_Q31
+        self.gain_q23 = _rh_a_div_lim(
+            coeff * self.gain_q23 + ((1 << LIMITER_COEFF_FRAC_BITS) - coeff) * desired,
+            1 << LIMITER_COEFF_FRAC_BITS,
+        )
+        y2 = _rh_a_div_lim(int(x2) * self.gain_q23, unity)
+        if y2 > self.clip2:
+            y2 = self.clip2
+        elif y2 < -self.clip2:
+            y2 = -self.clip2
+        return _rh_a_div_lim(y2, 2)

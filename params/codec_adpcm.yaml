@@ -14,3 +14,13 @@ d5_q1_threshold:            {value: 0.90, unit: quality, spec: "A §11 D5 / v6.3
 d5_q2_threshold:            {value: 0.80, unit: quality, spec: "A §11 D5 / v6.3 §7.4"}
 d5_q3_threshold:            {value: 0.60, unit: quality, spec: "A §11 D5 / v6.3 §7.4"}
 cmfb_npr_error_max_db:      {value: -80,  unit: dB,      spec: "E §2 M2-COD-1 (L=48 CMFB NPR error < -80 dB)"}
+
+# ---- M2 fixed-point ADPCM state pins (ECO v6.3-rev1.13) ----
+adpcm_delta_frac_bits:      {value: 10,   unit: bits,    spec: "C §5.2 (Delta Q25.10 fractional bits)"}
+adpcm_coeff_frac_bits:      {value: 11,   unit: bits,    spec: "C §5.2 (a1/a2 Q2.11 fractional bits)"}
+adpcm_coeff_bits:           {value: 13,   unit: bits,    spec: "C §5.2 (signed a1/a2 word width)"}
+adpcm_shat_bits:            {value: 32,   unit: bits,    spec: "C §5.2 (signed s_hat word width)"}
+adpcm_a2_max_q11:           {value: 1536, unit: Q2.11,   spec: "C §5.2 (0.75 * 2^11)"}
+adpcm_a1_lim_base_q11:      {value: 1945, unit: Q2.11,   spec: "C §5.2 (floor((1 - 0.05) * 2^11) = 1945)"}
+adpcm_a1_margin_num:        {value: 1,    unit: ratio,   spec: "C §5.2 (0.05 numerator)"}
+adpcm_a1_margin_den:        {value: 20,   unit: ratio,   spec: "C §5.2 (0.05 denominator)"}

@@ -1,0 +1,52 @@
+= ECO v6.3-rev1.14: Pin RemapStateMachine integer-scaled EMA for M2 RTL
+:eco-id: v6.3-rev1.14
+:status: draft
+:base: v6.3-rev1-m2-freeze
+:affects: spec/sections/d-control-plane.adoc, params/ctrl_plane.yaml, params/reconciliation.yaml, reference/wmas_ref/ctrl_plane.py, reference/tests/test_ctrl_plane_fixed.py
+:author: WMAS System Engineering
+:date: 2026-12-18
+
+////
+changes:
+  - {param: remap_ema_lambda_num, new: 49}
+  - {param: remap_ema_lambda_den, new: 50}
+  - {param: remap_snr_frac_bits, new: 16}
+  - {param: remap_snr_input_frac_bits, new: 8}
+  - {param: remap_snr_state_bits, new: 24}
+////
+
+== Intent
+
+This ECO pins the `M2-CTRL-1` autonomous remap EMA filter to signed `Q8.{p_remap_snr_frac_bits}` arithmetic (`E' = RH_A(({p_remap_ema_lambda_num} * E + X) / {p_remap_ema_lambda_den})`) matching `reference/wmas_ref/ctrl_plane.py` `RemapFixed`. // numcheck:ignore
+
+== Rationale
+
+`{p_remap_ema_lambda}` equals `{p_remap_ema_lambda_num} / {p_remap_ema_lambda_den}` exactly, and `Q8.{p_remap_snr_frac_bits}` keeps steady-state quantization bias negligible (`~0.0015 dB`) relative to the `3.0 dB` swap hysteresis while matching `RemapStateMachine` decisions across all test scenarios. // numcheck:ignore
+
+== Rejected options
+
+- `Q8.8` EMA state: steady-state bias up to `~0.1 dB` erodes hysteresis margin. // numcheck:ignore
+- Incremental `E -= RH_A((E - X)/50)` update: shifts rounding fixed-point relative to the normative `(49*E + X)/50` formula. // numcheck:ignore
+
+== Normative text changes
+
+- `spec/sections/d-control-plane.adoc` §3.2: added M2 `Q8.{p_remap_snr_frac_bits}` EMA update, `Q8.{p_remap_snr_input_frac_bits}` input quantization, and `RemapFixed` bit-exactness requirements. // numcheck:ignore
+
+== Parameter changes
+
+- `params/ctrl_plane.yaml`: added `remap_ema_lambda_num`, `remap_ema_lambda_den`, `remap_snr_frac_bits`, `remap_snr_input_frac_bits`, and `remap_snr_state_bits`.
+- `params/reconciliation.yaml`: added `CTRL-17`.
+
+== Reference-model and vector impact
+
+- `reference/wmas_ref/ctrl_plane.py`: appended `remap_quant_snr_q8()` and `RemapFixed` (float `RemapStateMachine` unchanged).
+- `reference/tests/test_ctrl_plane_fixed.py` (new): verifies identical state/swap/return sequences against `RemapStateMachine`.
+
+== Verification impact
+
+- `tools/derive_check.py`: `CTRL-17` passes.
+- `make test`: `test_ctrl_plane_fixed.py` passes alongside all existing control-plane tests.
+
+== Freeze scope
+
+Adds M2 fixed-point EMA pins without altering `D §2` CRC-16 framing, `freeze/`, or M1 `float64` reference behavior.

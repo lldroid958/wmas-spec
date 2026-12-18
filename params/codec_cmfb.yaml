@@ -35,3 +35,14 @@ cmfb_proto_half:
     - 0.295408500106
   unit: coeff
   spec: "C §3 (Frozen L=48 symmetric prototype half p[0..23], p[47-n] = p[n]; NPR < -80 dB)"
+
+# ---- M2 fixed-point CMFB pins (ECO v6.3-rev1.12) ----
+cmfb_coeff_frac_bits:   {value: 17, unit: bits, spec: "C §3 (Q1.17, DSP48E1 25x18)"}
+cmfb_coeff_bits:        {value: 18, unit: bits, spec: "C §3 (signed coefficient word)"}
+cmfb_acc_bits:          {value: 48, unit: bits, spec: "C §3 (DSP48E1 P width)"}
+cmfb_syn_shift:         {value: 2,  unit: bits, spec: "C §3 (log2 M synthesis gain)"}
+cmfb_out_bits:          {value: 25, unit: bits, spec: "C §3 (integer LSB output)"}
+cmfb_polyphase_taps:    {value: 12, unit: taps, spec: "C §3 (L/M)"}
+cmfb_npr_tone_amp_lsb:  {value: 2097152, unit: LSB, spec: "E §2 M2-COD-1 (2^21/tone, 5-tone peak < 2^24)"}
+cmfb_npr_tone_freqs_hz: {value: [1000, 4000, 9000, 15000, 21000], unit: Hz, spec: "E §2 M2-COD-1"}
+cmfb_npr_skip_samples:  {value: 240, unit: samples, spec: "E §2 M2-COD-1"}

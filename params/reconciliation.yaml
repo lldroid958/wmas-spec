@@ -212,3 +212,12 @@ checks:
   - {id: VERIF-03, expr: "m1_sweep_frames == adpcm_sync_reset_frames", expect: true}
   - {id: VERIF-04, expr: "m3_desense_max_db > 0 and m5_hop_delivery_pct > 99.0 and m5_hop_delivery_pct < 100.0", expect: true}
   - {id: VERIF-05, expr: "m1_band0_boundary_vectors > 0 and m1_band0_tpdf_vectors == e_b_max - e_b_min + 1", expect: true}
+  # ---- M2 fixed-point & bit-packing pins (ECO v6.3-rev1.12..15) ------------
+  - {id: CMFB-05, expr: "cmfb_taps / cmfb_bands == cmfb_polyphase_taps", expect: true}
+  - {id: CMFB-06, expr: "cmfb_coeff_bits == cmfb_coeff_frac_bits + 1", expect: true}
+  - {id: ADPCM-10, expr: "adpcm_a2_max_q11 == adpcm_a2_max * 2 ** adpcm_coeff_frac_bits", expect: true}
+  - {id: ADPCM-11, expr: "adpcm_jayant_b3_num[4] / adpcm_jayant_den == adpcm_jayant_b3[4] and adpcm_a1_margin_num / adpcm_a1_margin_den == adpcm_a1_margin", expect: true}
+  - {id: DEC-13, expr: "abs(limiter_attack_coeff_q31 / 2 ** limiter_coeff_frac_bits - 2.718281828459045 ** (-1 / (audio_fs_hz * limiter_attack_ms / 1000))) < 1e-9", expect: true}
+  - {id: DEC-14, expr: "abs(limiter_release_coeff_q31 / 2 ** limiter_coeff_frac_bits - 2.718281828459045 ** (-1 / (audio_fs_hz * limiter_release_ms / 1000))) < 1e-9", expect: true}
+  - {id: CTRL-17, expr: "remap_ema_lambda_num / remap_ema_lambda_den == remap_ema_lambda", expect: true}
+  - {id: PACK-01, expr: "hdr_mode_bits + hdr_anchor_bits == 18", expect: true}

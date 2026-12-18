@@ -1,0 +1,56 @@
+= ECO v6.3-rev1.15: Pin intra-codeword bit-packing and CRC serialization order
+:eco-id: v6.3-rev1.15
+:status: draft
+:base: v6.3-rev1-m2-freeze
+:affects: spec/sections/c-codec.adoc, params/bit_budget.yaml, params/reconciliation.yaml, reference/wmas_ref/codec_pack.py, reference/tests/test_codec_pack.py
+:author: WMAS System Engineering
+:date: 2026-12-18
+
+////
+changes:
+  - {param: pack_msb_first, new: true}
+  - {param: pack_twos_complement, new: true}
+  - {param: pack_exponent_first, new: true}
+  - {param: pack_header_first, new: true}
+  - {param: pack_crc_after_payload, new: true}
+  - {param: pack_b1_one_maps_positive, new: true}
+  - {param: anchor_log2_uniform, new: true}
+////
+
+== Intent
+
+This ECO pins the exact bit-level serialization order, two's-complement sign representation, Band 0 exponent-first layout, `B=1` mid-rise bit mapping, per-band CRC placement, log2-uniform anchor LUTs, and `SR-2` zero-padding so M2 packetizer/depacketizer RTL matches `reference/wmas_ref/codec_pack.py`.
+
+== Rationale
+
+`spec/sections/c-codec.adoc` §7.1 specifies field bit counts and §8 specifies CRC coverage, but intra-codeword bit order and CRC placement were implicit.
+Pinning MSB-first, header-first, exponent-first, and CRC-immediately-after-payload aligns with §8 streaming verification and `codec_decode.crc_bits`.
+
+== Rejected options
+
+- Audio-first then header: breaks §8 header-first verification and increases buffering latency.
+- LSB-first bit serialization: contradicts the frozen MSB-first CRC engine.
+- Exponent after samples: forces full-codeword buffering before BFP scaling.
+
+== Normative text changes
+
+- `spec/sections/c-codec.adoc` §8: added §8.1 pinning MSB-first serialization, two's-complement samples, Band 0 exponent-first layout, DL block field/CRC order, `B=1` bit mapping, canonical anchor-width allocation, `SR-2` zero-padding, and UL `156`-bit CRC coverage. // numcheck:ignore
+
+== Parameter changes
+
+- `params/bit_budget.yaml`: added `pack_msb_first`, `pack_twos_complement`, `pack_exponent_first`, `pack_header_first`, `pack_crc_after_payload`, `pack_b1_one_maps_positive`, and `anchor_log2_uniform`.
+- `params/reconciliation.yaml`: added `PACK-01`.
+
+== Reference-model and vector impact
+
+- `reference/wmas_ref/codec_pack.py` (new): implements `u_bits`, `s_bits`, `bfp_codeword`, `adpcm_codeword`, `anchor_widths`, `anchor_lut`, `pack_dl_mode0`, `unpack_dl_mode0`, and `pack_ul`.
+- `reference/tests/test_codec_pack.py` (new): verifies {p_dl_required_bits_total}-bit round-trip, exhaustive single-bit CRC coverage, {p_dl_info_bits_8pair_r23}/{p_ul_info_bits_r34} padding, and anchor LUTs.
+
+== Verification impact
+
+- `tools/derive_check.py`: `PACK-01` passes.
+- `make test`: `test_codec_pack.py` passes alongside all existing tests.
+
+== Freeze scope
+
+Adds M2 bit-packing pins without altering existing CRC polynomials, `freeze/`, or frozen Band 0 vectors. UL Band 0 14-bit BFP (`ECO-1`) remains separate.

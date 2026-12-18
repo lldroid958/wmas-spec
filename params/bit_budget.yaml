@@ -28,3 +28,12 @@ ul_audio_bits_total:   {value: 144, unit: bits/mic/frame, spec: "A §3.1 RQ-6"}
 ul_required_bits_total: {value: 174, unit: bits, spec: "A §3.1 RQ-6"}
 ul_info_bits_r34:      {value: 187, unit: bits, spec: "C §7.2"}
 ul_spare_bits:         {value: 13,  unit: bits, spec: "C §7.2"}
+
+# ---- M2 intra-codeword bit-packing pins (ECO v6.3-rev1.15) ----
+pack_msb_first:           {value: true, unit: bool, spec: "C §7-8 (all multi-bit fields serialized MSB-first)"}
+pack_twos_complement:     {value: true, unit: bool, spec: "C §7-8 (signed samples two's-complement, sign=MSB)"}
+pack_exponent_first:      {value: true, unit: bool, spec: "C §7 (Band 0 exponent precedes 6 samples)"}
+pack_header_first:        {value: true, unit: bool, spec: "C §7-8 (DL header precedes Band 0 and upper bands)"}
+pack_crc_after_payload:   {value: true, unit: bool, spec: "C §7-8 (CRC placed immediately after covered payload)"}
+pack_b1_one_maps_positive: {value: true, unit: bool, spec: "C §7 (B=1 mid-rise bit 1 -> +1, bit 0 -> -1)"}
+anchor_log2_uniform:      {value: true, unit: bool, spec: "C §7 (log2-uniform Delta anchor quantization)"}
