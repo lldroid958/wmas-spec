@@ -145,21 +145,23 @@ module tdd_timing_gen (
   wire [12:0] idx_p1 = (idx_q == SF_LAST)  ? 13'd0 : (idx_q + 13'd1);
   wire [12:0] idx_p2 = (idx_q >= 13'd4798) ? (idx_q - 13'd4798) : (idx_q + 13'd2);
 
-  function automatic win_hit(input [12:0] p, input [12:0] lo, input [12:0] hi);
+  function automatic [0:0] win_hit(input [12:0] p, input [12:0] lo, input [12:0] hi);
     begin win_hit = (p >= lo) && (p <= hi); end
   endfunction
 
-  function automatic blank3(input [12:0] lo, input [12:0] hi);
+  function automatic [0:0] blank3(
+      input [12:0] p0, input [12:0] p1, input [12:0] p2,
+      input [12:0] lo, input [12:0] hi);
     begin
-      blank3 = win_hit(idx_q, lo, hi) || win_hit(idx_p1, lo, hi) || win_hit(idx_p2, lo, hi);
+      blank3 = win_hit(p0, lo, hi) || win_hit(p1, lo, hi) || win_hit(p2, lo, hi);
     end
   endfunction
 
   // UHF_RX_WINDOWS (coex_gating.py / coex_windows.yaml)
-  assign mesh_tx_enable_bp      = ~blank3(13'd0,    DL_DATA_END);   // 0..2483
-  assign mesh_tx_enable_mic     = ~blank3(13'd0,    DL_SYNC_END);   // 0..275
-  assign mesh_tx_enable_mic_ext = ~blank3(13'd0,    DL_DATA_END);   // 0..2483
-  assign mesh_tx_enable_base    = ~blank3(UL_SYNC_START, UL_DATA_END); // 2814..4469
+  assign mesh_tx_enable_bp      = ~blank3(idx_q, idx_p1, idx_p2, 13'd0,    DL_DATA_END);   // 0..2483
+  assign mesh_tx_enable_mic     = ~blank3(idx_q, idx_p1, idx_p2, 13'd0,    DL_SYNC_END);   // 0..275
+  assign mesh_tx_enable_mic_ext = ~blank3(idx_q, idx_p1, idx_p2, 13'd0,    DL_DATA_END);   // 0..2483
+  assign mesh_tx_enable_base    = ~blank3(idx_q, idx_p1, idx_p2, UL_SYNC_START, UL_DATA_END); // 2814..4469
 
   assign mesh_tx_enable = (dev_sel == 2'd2) ? mesh_tx_enable_base :
                           (dev_sel == 2'd1) ? (ext_rx ? mesh_tx_enable_mic_ext

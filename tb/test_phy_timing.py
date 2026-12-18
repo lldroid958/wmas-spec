@@ -218,7 +218,8 @@ async def test_alloc_bit_exact_100_frames(dut):
             ref = pa.dl_assign_10pair(n) if mode == 0 else pa.dl_assign_8pair(n)
             inv = {j: p for p in ref for j in ref[p]}
             seen = []
-            frame_rot = {p: set() for p in range(8)}
+            if n % 8 == 0:
+                frame_rot = {p: set() for p in range(8)}
             for p in range(P):
                 wr(dut, "dl_pair_q", p)
                 await Timer(1, "ns")
