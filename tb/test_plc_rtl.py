@@ -442,7 +442,7 @@ async def test_t9_random_soak_reset_coverage(dut):
                 r.reset()
         ev = []
         for rng in (rng0, rng1):
-            if rng.random() < 0.35:
+            if (800 <= n < 815) or (rng.random() < 0.35):
                 ev.append((0, rnd_frame(rng, extreme=True)))   # garbage on loss
             else:
                 ev.append((1, rnd_frame(rng, extreme=(rng.random() < 0.25))))
