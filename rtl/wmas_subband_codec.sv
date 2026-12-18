@@ -131,14 +131,15 @@ module wmas_subband_enc (
     // index wins ties). ASSUMPTION A-ENC-ANCHOR: encoder-side selection rule.
     function automatic [3:0] anchor_idx(input [1:0] sel, input [34:0] d);
         reg [34:0] best_diff, diff, lv;
-        reg [3:0] best, a, n;
+        reg [3:0] best;
+        integer a, n;
         begin
-            n = (sel < 2'd2) ? 4'd15 : 4'd7;
+            n = (sel < 2'd2) ? 15 : 7;
             best = 4'd0; best_diff = 35'h7FFFFFFFF;
-            for (a = 4'd0; a <= n; a = a + 4'd1) begin
-                lv = lut_val(sel, a);
+            for (a = 0; a <= n; a = a + 1) begin
+                lv = lut_val(sel, a[3:0]);
                 diff = (lv > d) ? (lv - d) : (d - lv);
-                if (diff < best_diff) begin best_diff = diff; best = a; end
+                if (diff < best_diff) begin best_diff = diff; best = a[3:0]; end
             end
             anchor_idx = best;
         end
