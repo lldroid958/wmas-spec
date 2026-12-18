@@ -113,7 +113,10 @@ module ul_sync_est #(
                     cv_y <= cv_y + (cv_x>>>cv_i);
                     cv_z <= cv_z - atan_t(cv_i);
                 end
-                if (cv_i==4'd13) begin cv_run<=1'b0; cv_done<=1'b1; cv_mag<=cv_x; end
+                if (cv_i==4'd13) begin
+                    cv_run<=1'b0; cv_done<=1'b1;
+                    cv_mag <= (cv_y>=0) ? (cv_x + (cv_y>>>cv_i)) : (cv_x - (cv_y>>>cv_i));
+                end
                 else cv_i<=cv_i+4'd1;
             end
         end
@@ -215,8 +218,11 @@ module ul_sync_est #(
                     // store CP / tail
                     if (idx<20) begin cp_i[idx]<=s_i; cp_q[idx]<=s_q; end
                     if (idx>=256 && idx<276) begin tl_i[idx-256]<=s_i; tl_q[idx-256]<=s_q; end
-                    if (idx>=20 && idx<276) begin
-                        Pall <= Pall + (s_i*s_i) + (s_q*s_q);
+                    if (idx>=20 && idx<276) begin : pall_blk
+                        reg signed [31:0] si32, sq32, psq;
+                        si32 = s_i; sq32 = s_q;
+                        psq  = (si32*si32) + (sq32*sq32);
+                        Pall <= Pall + psq[31:0];
                         u_r_i<=s_i; u_r_q<=s_q;
                     end
                     ph<=4'd1;
@@ -294,13 +300,15 @@ module ul_sync_est #(
             S_CP: begin // pairs n=dhat..19
                 Npair <= 8'd20 - dhat;
                 if (cnt < (8'd20-dhat)) begin : cpblk
-                    integer n; reg signed [31:0] ar,ai,br,bi;
+                    integer n; reg signed [31:0] ar,ai,br,bi,pa,pb;
                     n = dhat + cnt;
                     ar=cp_i[n]; ai=cp_q[n]; br=tl_i[n]; bi=tl_q[n];
                     Cr <= Cr + (ar*br + ai*bi);   // conj(a)*b
                     Ci <= Ci + (ar*bi - ai*br);
-                    Aen <= Aen + ar*ar + ai*ai;
-                    Ben <= Ben + br*br + bi*bi;
+                    pa = ar*ar + ai*ai;
+                    pb = br*br + bi*bi;
+                    Aen <= Aen + pa[31:0];
+                    Ben <= Ben + pb[31:0];
                     cnt<=cnt+6'd1;
                 end else begin
                     cv_x<=Cr[31:0]; cv_y<=Ci[31:0]; cv_start<=1'b1; st<=S_CVC;

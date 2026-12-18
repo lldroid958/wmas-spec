@@ -274,12 +274,6 @@ async def ul_timing_cfo_snr(d):
             assert r['ta']==dly, f"ta {r['ta']} vs {dly}"
             assert abs(r['cfo']-mir['cfo'])<=1
             assert abs(r['cfo']/32768-cfo)<=0.01, f"cfo {r['cfo']/32768} vs {cfo}"
-            if abs(r['snr']-mir['snr'])>1:
-                d._log.error("SNR DBG Aen=%d Ben=%d cv_mag=%d D=%d Pall=%d num=%d den=%d diff=%d",
-                             int(d.u_ul.Aen.value), int(d.u_ul.Ben.value),
-                             int(d.u_ul.cv_mag.value), int(d.u_ul.D.value),
-                             int(d.u_ul.Pall.value), int(d.u_ul.num.value),
-                             int(d.u_ul.den.value), int(d.u_ul.diff.value))
             assert abs(r['snr']-mir['snr'])<=1
             assert abs(r['snr']/256-25)<=3.0, f"snr {r['snr']/256}"
             assert r['H']==mir['H'], "H bit-exact mismatch"
