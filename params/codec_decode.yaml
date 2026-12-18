@@ -41,3 +41,10 @@ limiter_threshold_lsb: {value: 4194304, unit: LSB, spec: "C §12 (-6.02 dBFS = 0
 limiter_attack_ms: {value: 0.5, unit: ms, spec: "C §12 (limiter attack time constant)"}
 limiter_release_ms: {value: 50.0, unit: ms, spec: "C §12 (limiter release time constant)"}
 clip_ceiling_lsb: {value: 4194304, unit: LSB, spec: "C §12 (hard-clip ceiling; commissioning-calibrated)"}
+
+# ---- M2 fixed-point C4 limiter pins (ECO v6.3-rev1.13) ----
+limiter_gain_frac_bits:   {value: 23, unit: bits, spec: "C §12 (limiter gain Q1.23 fractional bits)"}
+limiter_coeff_frac_bits:  {value: 31, unit: bits, spec: "C §12 (attack/release Q0.31 fractional bits)"}
+limiter_attack_coeff_q31: {value: 2059843674, unit: Q0.31, spec: "C §12 (RH_A(exp(-1/(48000*0.0005)) * 2^31))"}
+limiter_release_coeff_q31: {value: 2146589050, unit: Q0.31, spec: "C §12 (RH_A(exp(-1/(48000*0.050)) * 2^31))"}
+limiter_domain_scale:     {value: 2, unit: ratio, spec: "C §12 (x2 = 2*L keeps inverse-M/S halves exact)"}

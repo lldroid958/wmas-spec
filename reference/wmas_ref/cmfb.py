@@ -126,3 +126,74 @@ class CmfbFilterbank:
                     total += sum(hb[n] * ub[n] for n in range(CMFB_TAPS))
                 out[sb_idx * CMFB_BANDS + step] = total
         return out
+
+
+# ---- M2 Fixed-Point CMFB (ECO v6.3-rev1.12) --------------------------------
+
+CMFB_COEFF_FRAC_BITS = 17
+
+
+def _rh_a_div(n: int, d: int) -> int:
+    q = (2 * abs(n) + d) // (2 * d)
+    return q if n >= 0 else -q
+
+
+def _sat_25s(v: int) -> int:
+    lo, hi = -(1 << 24), (1 << 24) - 1
+    return lo if v < lo else (hi if v > hi else v)
+
+
+def cmfb_coeff_q17() -> list[list[int]]:
+    """Quantize frozen L=48 CMFB analysis coefficients to signed Q1.17 (18-bit)."""
+    h_ana, _ = cmfb_filter_bank()
+    scale = 1 << CMFB_COEFF_FRAC_BITS
+    return [
+        [
+            int(math.floor(v * scale + 0.5))
+            if v >= 0.0
+            else -int(math.floor(-v * scale + 0.5))
+            for v in row
+        ]
+        for row in h_ana
+    ]
+
+
+class CmfbFixed:
+    """Bit-exact M2 fixed-point L=48 CMFB (Q1.17 coeffs, 48-bit acc, <<2 syn)."""
+
+    def __init__(self) -> None:
+        self.h_q17 = cmfb_coeff_q17()
+        self.in_buf: list[int] = [0] * CMFB_TAPS
+        self.up_buf: list[list[int]] = [[0] * CMFB_TAPS for _ in range(CMFB_BANDS)]
+
+    def analyze_frame(self, pcm_24: Sequence[int]) -> list[list[int]]:
+        if len(pcm_24) != CMFB_FRAME_SAMPLES_48K:
+            raise ValueError(f"expected {CMFB_FRAME_SAMPLES_48K} samples, got {len(pcm_24)}")
+        out = [[0] * CMFB_FRAME_SAMPLES_SB for _ in range(CMFB_BANDS)]
+        ptr = 0
+        for s, v in enumerate(pcm_24):
+            self.in_buf = [int(v)] + self.in_buf[:-1]
+            if s % CMFB_BANDS == 0:
+                for b in range(CMFB_BANDS):
+                    acc = sum(self.h_q17[b][n] * self.in_buf[n] for n in range(CMFB_TAPS))
+                    out[b][ptr] = _sat_25s(_rh_a_div(acc, 1 << CMFB_COEFF_FRAC_BITS))
+                ptr += 1
+        return out
+
+    def synthesize_frame(self, sb_4x6: Sequence[Sequence[int]]) -> list[int]:
+        if len(sb_4x6) != CMFB_BANDS or any(len(row) != CMFB_FRAME_SAMPLES_SB for row in sb_4x6):
+            raise ValueError(f"expected ({CMFB_BANDS}, {CMFB_FRAME_SAMPLES_SB}) subband frame")
+        out = [0] * CMFB_FRAME_SAMPLES_48K
+        for sb_idx in range(CMFB_FRAME_SAMPLES_SB):
+            for step in range(CMFB_BANDS):
+                acc = 0
+                for b in range(CMFB_BANDS):
+                    v = int(sb_4x6[b][sb_idx]) if step == 0 else 0
+                    self.up_buf[b] = [v] + self.up_buf[b][:-1]
+                    hb = self.h_q17[b]
+                    ub = self.up_buf[b]
+                    acc += sum(hb[CMFB_TAPS - 1 - n] * ub[n] for n in range(CMFB_TAPS))
+                out[sb_idx * CMFB_BANDS + step] = _sat_25s(
+                    _rh_a_div(acc << 2, 1 << CMFB_COEFF_FRAC_BITS)
+                )
+        return out

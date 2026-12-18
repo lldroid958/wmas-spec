@@ -229,3 +229,64 @@ def select_standby_slot(
     raise ValueError(
         f"no standby candidate satisfies the >= {min_sep_mhz} MHz separation from {primary_mhz} MHz"
     )
+
+
+# ---- M2 Fixed-Point Remap EMA (ECO v6.3-rev1.14) ---------------------------
+
+import math
+
+REMAP_EMA_NUM = 49
+REMAP_EMA_DEN = 50
+REMAP_SNR_FRAC_BITS = 16
+REMAP_SNR_IN_FRAC_BITS = 8
+
+
+def _rh_a_div_ctrl(n: int, d: int) -> int:
+    q = (2 * abs(n) + d) // (2 * d)
+    return q if n >= 0 else -q
+
+
+def remap_quant_snr_q8(db: float) -> int:
+    scale = 1 << REMAP_SNR_IN_FRAC_BITS
+    return int(math.floor(db * scale + 0.5)) if db >= 0.0 else -int(math.floor(-db * scale + 0.5))
+
+
+class RemapFixed:
+    """Bit-exact M2 integer-scaled EMA RemapStateMachine (Q8.16, 49/50 exact)."""
+
+    def __init__(
+        self,
+        primary_snr_db: float,
+        dwell_frames: int = REMAP_DWELL_FRAMES,
+        cooldown_frames: int = REMAP_COOLDOWN_FRAMES,
+    ) -> None:
+        shift = REMAP_SNR_FRAC_BITS - REMAP_SNR_IN_FRAC_BITS
+        self.ema_q16 = remap_quant_snr_q8(primary_snr_db) << shift
+        self.t_swap_q16 = self.ema_q16 - 3 * (1 << REMAP_SNR_FRAC_BITS)
+        self.t_ret_q16 = self.ema_q16 + (1 << REMAP_SNR_FRAC_BITS)
+        self.dwell_frames = int(dwell_frames)
+        self.cooldown_frames = int(cooldown_frames)
+        self.state = "primary"
+        self.standby_frames = 0
+        self.cooldown_remaining = 0
+        self.swaps = 0
+        self.returns = 0
+
+    def update(self, snr_inst_db: float) -> str:
+        shift = REMAP_SNR_FRAC_BITS - REMAP_SNR_IN_FRAC_BITS
+        x_q16 = remap_quant_snr_q8(snr_inst_db) << shift
+        self.ema_q16 = _rh_a_div_ctrl(REMAP_EMA_NUM * self.ema_q16 + x_q16, REMAP_EMA_DEN)
+        if self.state == "primary":
+            if self.cooldown_remaining > 0:
+                self.cooldown_remaining -= 1
+            elif self.ema_q16 < self.t_swap_q16:
+                self.state = "standby"
+                self.standby_frames = 0
+                self.swaps += 1
+        else:
+            self.standby_frames += 1
+            if self.standby_frames >= self.dwell_frames and self.ema_q16 >= self.t_ret_q16:
+                self.state = "primary"
+                self.cooldown_remaining = self.cooldown_frames
+                self.returns += 1
+        return self.state

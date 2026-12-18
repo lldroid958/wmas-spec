@@ -34,6 +34,9 @@ The mesh SHALL NOT participate in the swap instant.
 The receiver SHALL filter the reported DL SNR aggregate with the exact EMA snr_ema = {p_remap_ema_lambda} * snr_ema + (1 - {p_remap_ema_lambda}) * snr_inst.
 The EMA SHALL be seeded to the latched primary-slot reference SNR_primary at map activation.
 
+The M2 EMA SHALL be computed in signed `Q8.{p_remap_snr_frac_bits}` as `E' = RH_A(({p_remap_ema_lambda_num} * E + X) / {p_remap_ema_lambda_den})`, where `X` is the reported SNR quantized to `Q8.{p_remap_snr_input_frac_bits}` and shifted into the state format.
+The swap and return thresholds SHALL be exact integers in the `Q8.{p_remap_snr_frac_bits}` state format, and the bit-exact M2 decision sequence SHALL match `reference/wmas_ref/ctrl_plane.py` `RemapFixed`.
+
 === 3.3 Swap/return state machine (RK-2)
 
 The trigger table SHALL be T_swap = SNR_primary {p_remap_swap_offset_db} dB, T_return = SNR_primary {plus}{p_remap_return_offset_db} dB, T_dwell = {p_remap_dwell_frames} frames ({p_remap_dwell_ms} ms), T_cooldown = {p_remap_cooldown_frames} frames ({p_remap_cooldown_ms} ms), and standby-slot spacing >= {p_remap_standby_min_sep_mhz} MHz (RK-2 resolved).

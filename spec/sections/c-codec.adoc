@@ -26,6 +26,15 @@ The filterbank SHALL split the {p_audio_fs_hz} Hz signal into {p_cmfb_bands} cri
 * Analysis & synthesis modulation (`k = 0..3`, `n = 0..47`, `m_mid = 23.5`, unity passband gain): `h_ana[k, n] = (2 / sqrt({p_cmfb_bands})) * p[n] * cos(((2*k + 1) * pi / (2*{p_cmfb_bands})) * (n - m_mid) + (-1)^k * pi/4)` and `h_syn[k, n] = {p_cmfb_bands} * h_ana[k, 47 - n]`. // numcheck:ignore
 * Decimation & upsampling alignment: analysis decimates every {p_cmfb_bands} input samples (`s mod {p_cmfb_bands} == 0`); synthesis zero-stuffs by {p_cmfb_bands} (`step == 0`), yielding exact group delay `{p_cmfb_group_delay_samples}` samples (`{p_cmfb_delay_ms}` ms at {p_audio_fs_hz} Hz) and multi-tone NPR reconstruction error `< {p_cmfb_npr_error_max_db}` dB (`~-89.6 dB` in `test_cmfb.py`). // numcheck:ignore
 
+==== 3.1 M2 fixed-point CMFB datapath (ECO v6.3-rev1.12)
+
+The M2 analysis and synthesis datapaths SHALL quantize each prototype-derived coefficient to signed {p_cmfb_coeff_bits}-bit `Q1.{p_cmfb_coeff_frac_bits}` using the `GAP-1` round half-away-from-zero rule.
+The RTL SHALL accumulate all {p_cmfb_taps} products per output sample in a signed {p_cmfb_acc_bits}-bit accumulator with no intermediate truncation or rounding.
+The synthesis bank SHALL reuse the time-reversed analysis coefficient table and SHALL apply the `M={p_cmfb_bands}` synthesis gain as a left shift of {p_cmfb_syn_shift} bits after accumulation.
+Each analysis subband sample and each synthesis output sample SHALL be rounded exactly once, after the full-precision integer sum, to a signed {p_cmfb_out_bits}-bit integer in LSB units using the `GAP-1` rule, and SHALL saturate to the {p_ms_domain_bits}-bit two's-complement interval.
+Direct-form and polyphase partitionings into {p_cmfb_polyphase_taps} taps per phase SHALL produce bit-identical results because the full-precision integer sum SHALL be order-independent.
+The `M2-COD-1` NPR gate SHALL be measured with tones of amplitude {p_cmfb_npr_tone_amp_lsb} LSB at `{p_cmfb_npr_tone_freqs_hz}` Hz, skipping the first {p_cmfb_npr_skip_samples} samples, and the fixed-point NPR error SHALL be `< {p_cmfb_npr_error_max_db}` dB.
+
 == 4. Reference implementation and verification
 
 Bit-exact M/S and `L={p_cmfb_taps}` NPR CMFB behavior is implemented in `reference/wmas_ref/cmfb.py` (`ms_forward_25bit`, `ms_inverse_25bit`, `CmfbFilterbank`) and verified in `reference/tests/test_cmfb.py` (`47`-sample group delay and `< {p_cmfb_npr_error_max_db}` dB multi-tone NPR error).
@@ -78,6 +87,14 @@ Bands 1, 2, and 3 use 2nd-order backward-adaptive ADPCM with decoder-identical s
 ** For B_b > 4, let `ell = min(63, floor(log2(|q| + 1)))`: `ell = 0 -> 0.95`, `ell = 1 -> 0.98`, `ell in 2..3 -> 1.02`, `ell in 4..7 -> 1.05`, `ell in 8..15 -> 1.10`, `ell in 16..63 -> 1.15`.
 * Decoder-Identical Sign-Sign LMS Update: a_\{1,b} <- a_\{1,b} + (1/{p_adpcm_lms_a1_step_denom})*sign(q_b[n])*sign(s_hat_b[n-1]); a_\{2,b} <- a_\{2,b} + (1/{p_adpcm_lms_a2_step_denom})*sign(q_b[n])*sign(s_hat_b[n-2]) (using reconstructed q_b[n] rather than encoder-only r_b[n] so encoder and decoder predictors stay locked).
 * Stability-Triangle Clamping: After LMS update, clamp a_\{2,b} in [-{p_adpcm_a2_max}, +{p_adpcm_a2_max}] and a_\{1,b} in [-(1 - a_\{2,b} - {p_adpcm_a1_margin}), +(1 - a_\{2,b} - {p_adpcm_a1_margin})].
+
+==== 5.2.1 M2 fixed-point ADPCM state and quantizer (ECO v6.3-rev1.13)
+
+The M2 ADPCM step size SHALL be an unsigned `Q25.{p_adpcm_delta_frac_bits}` integer updated as `clamp(RH_A(D * M_num / {p_adpcm_jayant_den}), Delta_min, Delta_max)`, where `M_num` is the frozen integer numerator of the Jayant multiplier.
+The predictor coefficients SHALL be signed {p_adpcm_coeff_bits}-bit `Q2.{p_adpcm_coeff_frac_bits}` integers with `a1` step `{p_limiter_domain_scale}` and `a2` step `1` in those units.
+The stability triangle SHALL be enforced in integer arithmetic by clamping `a2` in `[-{p_adpcm_a2_max_q11}, +{p_adpcm_a2_max_q11}]` and `a1` inward to `+-( {p_adpcm_a1_lim_base_q11} - a2 )` so that `|a1| <= (1 - {p_adpcm_a1_margin_num}/{p_adpcm_a1_margin_den} - a2)` holds exactly. // numcheck:ignore
+The predictor SHALL be rounded once, after the exact sum `a1 * s_hat_1 + a2 * s_hat_2`, using the `GAP-1` rule, and `r_hat` SHALL be `RH_A(q * D / 2^{p_adpcm_delta_frac_bits})` for `B >= 2` and `RH_A(q * D / 2^({p_adpcm_delta_frac_bits} + 1))` for `B = 1`.
+The quantizer SHALL fold the `GAP-9` TPDF dither into the exact residual numerator `N = r * 2^({p_tpdf_prng_width_bits} + {p_adpcm_delta_frac_bits}) + t * D` over `P = D * 2^{p_tpdf_prng_width_bits}` and SHALL round `N / P` once with the `GAP-1` rule before clamping.
 
 === 5.3 Relock and resync transient specification
 
@@ -151,6 +168,17 @@ The Band 0 CRC-{p_band0_crc_bits} coverage for the baseline Mode 0 SHALL be the 
 For other Mode IDs, the Band 0 CRC-{p_band0_crc_bits} SHALL cover the Mode-ID-allocated Band 0 Mid and Side codewords including both {p_bfp_exp_bits}-bit exponents.
 The uplink CRC-{p_ul_crc_bits} SHALL cover the {p_ul_exp_anchor_bits}-bit exponent and anchor field followed by the {p_ul_audio_bits_total}-bit audio payload.
 
+=== 8.1 Intra-codeword bit-packing and CRC order (ECO v6.3-rev1.15)
+
+Every multi-bit field SHALL be serialized MSB-first, and every signed sample SHALL be two's-complement with the sign bit as the MSB.
+Each Band 0 codeword SHALL place the {p_bfp_exp_bits}-bit unsigned exponent first, followed by the {p_samples_per_frame} samples in order `n = 0..{p_cmfb_frame_samples_subband} - 1`.
+The DL block SHALL place the header first, then Band 0 Mid, Band 0 Side, the Band 0 CRC-{p_band0_crc_bits}, then each upper band's Mid-plus-Side payload immediately followed by its CRC-{p_band_crc_bits}, then the {p_tail_bits}-bit tail.
+For `B = 1` mid-rise streams the transmitted bit SHALL be `1` for `q = +1` and `0` for `q = -1`.
+Each CRC SHALL be computed MSB-first in transmitted bit order over exactly its covered payload and SHALL be placed immediately after that payload; a zero-bit payload SHALL yield CRC equal to `init XOR xorout`.
+The DL log-Delta anchor SHALL allocate, over the active ADPCM streams in canonical order (Mid B1, Side B1, Mid B2, Side B2, Mid B3, Side B3), widths of `floor({p_hdr_anchor_bits} / n)` with the first `({p_hdr_anchor_bits} mod n)` streams receiving one extra bit, and SHALL map index `A` to `Delta` via the frozen log2-uniform LUT.
+Known-zero pad bits (`SR-2`) SHALL be appended after the tail up to the channel info-bit capacity, and no byte alignment SHALL be inserted.
+The uplink CRC-{p_ul_crc_bits} SHALL cover the {p_ul_exp_anchor_bits}-bit exponent/anchor field followed by the {p_ul_audio_bits_total}-bit audio payload, clarifying the §7.2 block-size wording.
+
 == 9. Per-band partial decode (D5 gating)
 
 A Header CRC-{p_hdr_crc_bits} failure SHALL invalidate the entire frame, SHALL invoke Band 0 PLC (§10), and SHALL mute all upper bands for that frame.
@@ -194,3 +222,8 @@ The hard clipper SHALL have zero-sample lookahead so that no transient SHALL exc
 
 System commissioning SHALL calibrate the hard-clip ceiling `{p_clip_ceiling_lsb}` against the beltpack headphone/IEM transducer SPL sensitivity and SHALL record the calibrated ceiling in the commissioning report.
 The default `{p_clip_ceiling_lsb}` LSB value is the bench baseline and MAY be reduced by commissioning but SHALL NOT be increased above the value that yields the transducer's rated maximum SPL.
+
+=== 12.1 M2 fixed-point C4 limiter and hard clipper (ECO v6.3-rev1.13)
+
+The C4 limiter gain SHALL be unsigned `Q1.{p_limiter_gain_frac_bits}`, the attack and release coefficients SHALL be unsigned `Q0.{p_limiter_coeff_frac_bits}` frozen as {p_limiter_attack_coeff_q31} and {p_limiter_release_coeff_q31}, and the gain blend SHALL be rounded once with the `GAP-1` rule.
+The limiter SHALL operate on `x2 = {p_limiter_domain_scale} * L` so that inverse-M/S halves remain exact, SHALL compute desired gain by floor division, and SHALL hard-clip to `+-( {p_limiter_domain_scale} * {p_clip_ceiling_lsb} )` with zero lookahead before a single final `GAP-1` rounding to the output PCM word.

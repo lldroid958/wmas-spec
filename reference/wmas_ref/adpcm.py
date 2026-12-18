@@ -156,3 +156,112 @@ def encode_frame(state: AdpcmState, samples: Sequence[float], dither: Sequence[f
 
 def decode_frame(state: AdpcmState, qs: Sequence[int]) -> list[float]:
     return [decode_step(state, q) for q in qs]
+
+
+# ---- M2 Fixed-Point ADPCM (ECO v6.3-rev1.13) -------------------------------
+
+ADPCM_DELTA_FRAC_BITS = 10
+ADPCM_COEFF_FRAC_BITS = 11
+ADPCM_A2_MAX_Q11 = 1536
+ADPCM_A1_LIM_BASE_Q11 = 1945
+ADPCM_JAYANT_DEN = 100
+
+JAYANT_NUM = {
+    1: (90, 110),
+    2: (85, 100, 120),
+    3: (90, 95, 105, 115, 125),
+    4: (92, 94, 96, 98, 102, 104, 106, 108, 112),
+}
+JAYANT_GT4_NUM = (
+    (0, 0, 95),
+    (1, 1, 98),
+    (2, 3, 102),
+    (4, 7, 105),
+    (8, 15, 110),
+    (16, 63, 115),
+)
+
+
+def _rh_a_div_adpcm(n: int, d: int) -> int:
+    q = (2 * abs(n) + d) // (2 * d)
+    return q if n >= 0 else -q
+
+
+def _sat_i(v: int, lo: int, hi: int) -> int:
+    return lo if v < lo else (hi if v > hi else v)
+
+
+def _sgn_i(x: int) -> int:
+    return (x > 0) - (x < 0)
+
+
+def jayant_num(bits: int, q: int, prev_q: int) -> int:
+    if bits == 1:
+        return JAYANT_NUM[1][1] if (prev_q != 0 and q == prev_q) else JAYANT_NUM[1][0]
+    aq = abs(q)
+    if bits in JAYANT_NUM:
+        return JAYANT_NUM[bits][aq]
+    ell = min(63, (aq + 1).bit_length() - 1)
+    for lo, hi, num in JAYANT_GT4_NUM:
+        if lo <= ell <= hi:
+            return num
+    return JAYANT_GT4_NUM[-1][2]
+
+
+class AdpcmFixed:
+    """Bit-exact M2 fixed-point ADPCM (Delta Q25.10, a1/a2 Q2.11, exact triangle)."""
+
+    def __init__(self, bits: int, delta_q10: int | None = None) -> None:
+        self.bits = bits
+        self.d_min = 1 << ADPCM_DELTA_FRAC_BITS
+        self.d_max = (1 << (24 - bits + 1)) << ADPCM_DELTA_FRAC_BITS
+        self.D = self.d_min if delta_q10 is None else _sat_i(int(delta_q10), self.d_min, self.d_max)
+        self.A1 = 0
+        self.A2 = 0
+        self.s1 = 0
+        self.s2 = 0
+        self.prev_q = 0
+
+    def relock_reset(self, anchor_delta_q10: int | None = None) -> None:
+        self.A1 = 0
+        self.A2 = 0
+        self.s1 = 0
+        self.s2 = 0
+        self.prev_q = 0
+        if anchor_delta_q10 is not None:
+            self.D = _sat_i(int(anchor_delta_q10), self.d_min, self.d_max)
+
+    def _pred(self) -> int:
+        return _rh_a_div_adpcm(self.A1 * self.s1 + self.A2 * self.s2, 1 << ADPCM_COEFF_FRAC_BITS)
+
+    def decode_step(self, q: int) -> int:
+        st = self._pred()
+        shift = ADPCM_DELTA_FRAC_BITS + (1 if self.bits == 1 else 0)
+        rh = _rh_a_div_adpcm(int(q) * self.D, 1 << shift)
+        sh = st + rh
+        self.A1 += 2 * _sgn_i(q) * _sgn_i(self.s1)
+        self.A2 += _sgn_i(q) * _sgn_i(self.s2)
+        self.A2 = _sat_i(self.A2, -ADPCM_A2_MAX_Q11, ADPCM_A2_MAX_Q11)
+        lim = ADPCM_A1_LIM_BASE_Q11 - self.A2
+        self.A1 = _sat_i(self.A1, -lim, lim)
+        self.D = _sat_i(
+            _rh_a_div_adpcm(self.D * jayant_num(self.bits, q, self.prev_q), ADPCM_JAYANT_DEN),
+            self.d_min,
+            self.d_max,
+        )
+        self.prev_q = int(q)
+        self.s2 = self.s1
+        self.s1 = sh
+        return sh
+
+    def encode_step(self, x: int, tpdf_q16: int = 0) -> tuple[int, int]:
+        r = int(x) - self._pred()
+        num = r * (1 << (16 + ADPCM_DELTA_FRAC_BITS)) + int(tpdf_q16) * self.D
+        den = self.D << 16
+        if self.bits == 1:
+            q = 1 if num >= 0 else -1
+        else:
+            q_max = (1 << (self.bits - 1)) - 1
+            q_min = -(1 << (self.bits - 1))
+            q = _sat_i(_rh_a_div_adpcm(num, den), q_min, q_max)
+        return q, self.decode_step(q)

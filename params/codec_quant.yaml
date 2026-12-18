@@ -9,3 +9,11 @@ adpcm_jayant_b2:          {value: [0.85, 1.00, 1.20], unit: ratio, spec: "C §5.
 adpcm_jayant_b3:          {value: [0.90, 0.95, 1.05, 1.15, 1.25], unit: ratio, spec: "C §5.2 (B=3, indexed by |q| in {0..4}, C1 fix)"}
 adpcm_jayant_b4:          {value: [0.92, 0.94, 0.96, 0.98, 1.02, 1.04, 1.06, 1.08, 1.12], unit: ratio, spec: "C §5.2 (B=4, indexed by |q| in {0..8}, C1 fix)"}
 adpcm_jayant_gt4_by_ell:  {value: [[0, 0, 0.95], [1, 1, 0.98], [2, 3, 1.02], [4, 7, 1.05], [8, 15, 1.10], [16, 63, 1.15]], unit: ratio, spec: "C §5.2 (B>4, ell = min(63, floor(log2(|q|+1))))"}
+
+# ---- M2 exact-rational Jayant numerators (ECO v6.3-rev1.13) ----
+adpcm_jayant_den:             {value: 100, unit: ratio, spec: "C §5.2 (Jayant decimal denominator)"}
+adpcm_jayant_b1_num:          {value: [90, 110], unit: ratio, spec: "C §5.2 (B=1 numerators / 100)"}
+adpcm_jayant_b2_num:          {value: [85, 100, 120], unit: ratio, spec: "C §5.2 (B=2 numerators / 100)"}
+adpcm_jayant_b3_num:          {value: [90, 95, 105, 115, 125], unit: ratio, spec: "C §5.2 (B=3 numerators / 100)"}
+adpcm_jayant_b4_num:          {value: [92, 94, 96, 98, 102, 104, 106, 108, 112], unit: ratio, spec: "C §5.2 (B=4 numerators / 100)"}
+adpcm_jayant_gt4_by_ell_num:  {value: [[0, 0, 95], [1, 1, 98], [2, 3, 102], [4, 7, 105], [8, 15, 110], [16, 63, 115]], unit: ratio, spec: "C §5.2 (B>4 numerators / 100)"}
