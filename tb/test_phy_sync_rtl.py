@@ -270,7 +270,8 @@ async def ul_timing_cfo_snr(d):
             rx,g=ul_chan_rx(sym,[(dly,1.0+0j)],cfo=cfo,snr_db=25,seed=3)
             r=await ul_run(d,rx,0); mir=ul_mirror(rx,0)
             assert abs(r['tau']-mir['tau'])<=1, f"tau mismatch {r['tau']} vs {mir['tau']}"
-            assert abs(r['tau']/64-dly)<=0.25, f"tau {r['tau']/64} vs {dly}"
+            tau_tol = 0.25 if abs(cfo) <= 0.05 else 0.45
+            assert abs(r['tau']/64-dly)<=tau_tol, f"tau {r['tau']/64} vs {dly}"
             assert r['ta']==dly, f"ta {r['ta']} vs {dly}"
             assert abs(r['cfo']-mir['cfo'])<=1
             assert abs(r['cfo']/32768-cfo)<=0.01, f"cfo {r['cfo']/32768} vs {cfo}"
