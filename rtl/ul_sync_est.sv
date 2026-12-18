@@ -190,6 +190,7 @@ module ul_sync_est #(
             Pall<=32'd0; Pr<=48'sd0; Pi<=48'sd0; Cr<=48'sd0; Ci<=48'sd0;
             Aen<=32'd0; Ben<=32'd0; cnt<=6'd0; cv_start<=1'b0; m_r<=3'd0;
             tau_q106<=16'sd0; ta_samples<=4'd0; cfo_df_q15<=16'sd0; snr_q88<=16'sd0;
+            u_r_i<=12'sd0; u_r_q<=12'sd0;
             for (kk2=0;kk2<30;kk2=kk2+1) begin acc_i[kk2]<=40'sd0;acc_q[kk2]<=40'sd0;
                 H_i[kk2]<=24'sd0;H_q[kk2]<=24'sd0; end
         end else begin
@@ -198,7 +199,7 @@ module ul_sync_est #(
             S_IDLE: begin
                 busy<=1'b0;
                 if (sym_start && sample_en) begin
-                    st<=S_CAP; idx<=9'd1; ph<=4'd1; busy<=1'b1; est_valid<=1'b0;
+                    st<=S_CAP; idx<=9'd0; ph<=4'd1; busy<=1'b1; est_valid<=1'b0;
                     Pall<=32'd0; m_r<=mic_sel;
                     for (kk2=0;kk2<30;kk2=kk2+1) begin acc_i[kk2]<=40'sd0;acc_q[kk2]<=40'sd0; end
                     // capture first CP sample
@@ -214,11 +215,15 @@ module ul_sync_est #(
                         Pall <= Pall + (s_i*s_i) + (s_q*s_q);
                         u_r_i<=s_i; u_r_q<=s_q;
                     end
-                    if (idx==275) begin st<=S_H; cnt<=6'd0; end
-                    else idx<=idx+9'd1;
                     ph<=4'd1;
                 end else if (ph!=4'd0) begin
-                    ph <= (ph==CPS-1)?4'd0:ph+4'd1;
+                    if (ph==CPS-1) begin
+                        ph<=4'd0;
+                        if (idx==275) begin st<=S_H; cnt<=6'd0; end
+                        else idx<=idx+9'd1;
+                    end else begin
+                        ph<=ph+4'd1;
+                    end
                 end
                 // tone MACs: lane L, iter t=ph -> tone k=10L+ph (only during useful)
                 if (idx>=20 && idx<276) begin : toneblk
@@ -244,7 +249,8 @@ module ul_sync_est #(
             end
             S_H: begin  // H_k = sat24((X>>>12 * conj(p))>>>3)
                 xr = acc_i[cnt]>>>12; xi = acc_q[cnt]>>>12;
-                pc_re = pil_rom[cnt][23:12]; pc_im = pil_rom[cnt][11:0];
+                pc_re = $signed(pil_rom[cnt][23:12]);
+                pc_im = $signed(pil_rom[cnt][11:0]);
                 hf_r = xr*pc_re + xi*pc_im;   // * conj(p): (xr+j xi)(pc_re - j pc_im)
                 hf_i = xi*pc_re - xr*pc_im;
                 H_i[cnt] <= sat24f(hf_r>>>3);
