@@ -347,7 +347,7 @@ module wmas_subband_enc (
                     else st<=E_PACK;
                 end
                 E_ADW: begin
-                    if (ad_all_idle) begin
+                    if (!ad_iv && ad_all_idle) begin
                         adj<=adj+3'd1; st<=E_ADP;
                     end
                 end
@@ -716,7 +716,7 @@ module wmas_subband_dec (
                     if (adj<3'd6) begin ad_iv<=1'b1; st<=D_ADW; end
                     else st<=D_SYNGO;
                 end
-                D_ADW: if (ad_all_idle) begin adj<=adj+3'd1; st<=D_ADP; end
+                D_ADW: if (!ad_iv && ad_all_idle) begin adj<=adj+3'd1; st<=D_ADP; end
                 D_SYNGO: begin syn_iv<=1'b1; st<=D_SYNW; end
                 D_SYNW: if (syn_m_ov && syn_s_ov) begin
                     xm_r<=syn_m_x; xs_r<=syn_s_x; on_cnt<=5'd0; oph<=O_RDY; st<=D_OUT;

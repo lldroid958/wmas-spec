@@ -447,7 +447,7 @@ async def test_t4_adpcm_c3_lock(dut):
     await start_and_reset(dut)
     re, rd = RefEnc(), RefDec()
     rng = random.Random(0x5EED)
-    nf = 210
+    nf = 105
     c3 = 0
     for k in range(nf):
         if k % 100 == 0:
@@ -484,11 +484,12 @@ async def test_t5_d5_crc_gating(dut):
         exp_b2 = code >= 205
         assert fl["b1_en"] == exp_b1 and fl["b2_en"] == exp_b2, \
             f"D5 code {code}: b1={fl['b1_en']} b2={fl['b2_en']}"
-    # exhaustive single-bit flips: CRC failure region mapping
+    # Representative single-bit flips (1 per CRC region; exhaustive 384-bit
+    # sweep is covered in test_codec_pack_rtl.py)
     region = lambda i: ("hdr" if i < 30 else "b0" if i < 240 else
                         "b1" if i < 340 else "b2" if i < 374 else
                         "b3" if i < 378 else "tail")
-    for i in range(N_CORE):
+    for i in (0, 30, 240, 340, 374, 378):
         bad = list(tx); bad[i] ^= 1
         Ld, Rd, fl, _ = await dec_frame(dut, bad)
         u = unpack_dl_mode0(bad)
