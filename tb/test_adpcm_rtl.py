@@ -265,9 +265,9 @@ async def test_t2_lock_chirp_nyquist_step(dut):
     g10 = BL.index(10)
     nyq = [HI if (n % 2 == 0) else -HI for n in range(1600)]
     qfs = [HI if ((n // 2) % 2 == 0) else -HI for n in range(1600)]
-    await start_and_reset(dut)
+    await relock(dut, g10, 1 << ADPCM_DELTA_FRAC_BITS)
     c_pos = await run_lane(dut, g10, 10, nyq, seed=99, use_c3=False, tag="T2_pos")
-    await start_and_reset(dut)
+    await relock(dut, g10, 1 << ADPCM_DELTA_FRAC_BITS)
     c_neg = await run_lane(dut, g10, 10, qfs, seed=100, use_c3=False, tag="T2_neg")
     tot["a2clamp"] += c_pos["a2clamp"] + c_neg["a2clamp"]
     assert tot["a2clamp"] > 10, "A2 +-1536 clamping never exercised"
