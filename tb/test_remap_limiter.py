@@ -94,7 +94,7 @@ async def lim_sample(dut, ref, l, idx):
     await FallingEdge(sig(dut, "clk"))
     wr(sig(dut, "lim_in_valid"), 0, 1)
     y_ref = ref.step(2 * l)
-    lat = 1
+    lat = 0
     for _ in range(40):
         await RisingEdge(sig(dut, "clk"))
         await ReadOnly()

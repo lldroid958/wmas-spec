@@ -12,7 +12,7 @@ module tb_remap_limiter_top (
     output wire               remap_out_valid,
     output wire signed [23:0] ema_q816,
     output wire               mode,
-    output wire [7:0]         standby_cnt,
+    output wire [15:0]        standby_cnt,
     output wire [7:0]         cooldown_cnt,
     // safety_limiter_clip
     input  wire               lim_in_valid,

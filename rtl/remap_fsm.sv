@@ -19,7 +19,7 @@ module remap_fsm (
     output reg                out_valid,        // 1-cycle pulse: state updated
     output wire signed [23:0] ema_q816,         // Q8.16 EMA state E
     output wire               mode,             // 0 = primary, 1 = standby
-    output wire [7:0]         standby_cnt,
+    output wire [15:0]        standby_cnt,
     output wire [7:0]         cooldown_cnt
 );
 
@@ -30,7 +30,8 @@ module remap_fsm (
 
     reg signed [23:0] ema_r, t_swap_r, t_ret_r;
     reg               mode_r;
-    reg [7:0]         standby_r, cool_r;
+    reg [15:0]        standby_r;
+    reg [7:0]         cool_r;
 
     // RH_A(num / 50): sign(num) * floor((|num| + 25) / 50)
     function automatic signed [23:0] rh_a_div50(input signed [31:0] num);
@@ -54,8 +55,9 @@ module remap_fsm (
     wire signed [23:0] seed_w   = {primary_snr_q88, 8'h00};
 
     reg        mode_next;
-    reg [7:0]  standby_next, cool_next;
-    wire [7:0] standby_inc = (standby_r == 8'hFF) ? 8'hFF : (standby_r + 8'd1);
+    reg [15:0] standby_next;
+    reg [7:0]  cool_next;
+    wire [15:0] standby_inc = (standby_r == 16'hFFFF) ? 16'hFFFF : (standby_r + 16'd1);
 
     always @* begin
         mode_next    = mode_r;
@@ -66,11 +68,11 @@ module remap_fsm (
                 cool_next = cool_r - 8'd1;
             end else if (ema_next < t_swap_r) begin
                 mode_next    = 1'b1;
-                standby_next = 8'd0;
+                standby_next = 16'd0;
             end
         end else begin
             standby_next = standby_inc;
-            if ((standby_inc >= DWELL_MAX) && (ema_next >= t_ret_r)) begin
+            if ((standby_inc >= {8'd0, DWELL_MAX}) && (ema_next >= t_ret_r)) begin
                 mode_next = 1'b0;
                 cool_next = COOLDOWN_MAX;
             end
@@ -83,7 +85,7 @@ module remap_fsm (
             t_swap_r  <= T_SWAP_OFF;
             t_ret_r   <= T_RETURN_OFF;
             mode_r    <= 1'b0;
-            standby_r <= 8'd0;
+            standby_r <= 16'd0;
             cool_r    <= 8'd0;
             out_valid <= 1'b0;
         end else begin
@@ -93,7 +95,7 @@ module remap_fsm (
                 t_swap_r  <= seed_w + T_SWAP_OFF;
                 t_ret_r   <= seed_w + T_RETURN_OFF;
                 mode_r    <= 1'b0;
-                standby_r <= 8'd0;
+                standby_r <= 16'd0;
                 cool_r    <= 8'd0;
             end else if (in_valid) begin
                 ema_r     <= ema_next;
