@@ -1,6 +1,6 @@
-.PHONY: all band0_enc band0_dec_ms phy_timing remap_limiter cmfb adpcm codec_pack subband_codec clean
+.PHONY: all band0_enc band0_dec_ms phy_timing remap_limiter cmfb adpcm codec_pack plc subband_codec clean
 
-all: band0_enc band0_dec_ms phy_timing remap_limiter cmfb adpcm codec_pack subband_codec
+all: band0_enc band0_dec_ms phy_timing remap_limiter cmfb adpcm codec_pack plc subband_codec
 
 band0_enc:
 	$(MAKE) -f $(CURDIR)/band0_enc.mk
@@ -22,6 +22,9 @@ adpcm:
 
 codec_pack:
 	$(MAKE) -f $(CURDIR)/codec_pack.mk
+
+plc:
+	$(MAKE) -f $(CURDIR)/plc.mk
 
 subband_codec:
 	$(MAKE) -f $(CURDIR)/subband_codec.mk
