@@ -1,6 +1,6 @@
-.PHONY: all band0_enc band0_dec_ms phy_timing remap_limiter cmfb adpcm codec_pack clean
+.PHONY: all band0_enc band0_dec_ms phy_timing remap_limiter cmfb adpcm codec_pack plc clean
 
-all: band0_enc band0_dec_ms phy_timing remap_limiter cmfb adpcm codec_pack
+all: band0_enc band0_dec_ms phy_timing remap_limiter cmfb adpcm codec_pack plc
 
 band0_enc:
 	$(MAKE) -f $(CURDIR)/band0_enc.mk
@@ -22,6 +22,9 @@ adpcm:
 
 codec_pack:
 	$(MAKE) -f $(CURDIR)/codec_pack.mk
+
+plc:
+	$(MAKE) -f $(CURDIR)/plc.mk
 
 clean:
 	rm -rf $(CURDIR)/sim_build_* $(CURDIR)/results.xml
