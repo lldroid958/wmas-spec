@@ -1,6 +1,6 @@
-.PHONY: all band0_enc band0_dec_ms phy_timing phy_sync remap_limiter cmfb adpcm codec_pack plc subband_codec ctrl_sc ul_pc_ta hb96k lvds_exp clean
+.PHONY: all band0_enc band0_dec_ms phy_timing phy_sync remap_limiter cmfb adpcm codec_pack plc subband_codec ctrl_sc ul_pc_ta hb96k lvds_exp hb96k_lvds_bridge clean
 
-all: band0_enc band0_dec_ms phy_timing phy_sync remap_limiter cmfb adpcm codec_pack plc subband_codec ctrl_sc ul_pc_ta hb96k lvds_exp
+all: band0_enc band0_dec_ms phy_timing phy_sync remap_limiter cmfb adpcm codec_pack plc subband_codec ctrl_sc ul_pc_ta hb96k lvds_exp hb96k_lvds_bridge
 
 band0_enc:
 	$(MAKE) -f $(CURDIR)/band0_enc.mk
@@ -43,6 +43,9 @@ hb96k:
 
 lvds_exp:
 	$(MAKE) -f $(CURDIR)/lvds_exp.mk
+
+hb96k_lvds_bridge:
+	$(MAKE) -f $(CURDIR)/hb96k_lvds_bridge.mk
 
 clean:
 	rm -rf $(CURDIR)/sim_build_* $(CURDIR)/results.xml
