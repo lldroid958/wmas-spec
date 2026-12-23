@@ -47,6 +47,14 @@ Never resolve it silently by editing the layer that is easiest to change.
 - `make export`: JSON interchange export.
 - `make pdf`: build the PDF (needs Docker).
 
+## Handoff & Check-In Policy
+
+`handoff/README.md` is the single repo-wide tracker for external agent (e.g., Qwen) handoffs.
+
+1. **Before handing off:** Check `handoff/README.md` and `eco/BACKLOG.adoc` to avoid duplicating active/merged tasks; create `handoff/qwen-task-<N>-<slug>.md` and add it to `handoff/README.md` as `HANDOFF READY`.
+2. **Required brief contents:** State the full public repo URL (`https://github.com/lldroid958/wmas-spec`), `main`-only dependencies (no unmerged branches or sibling tasks), read-only delivery rules, `# ASSUMPTION:` tagging for non-repo values, zero-fallback `params/*.yaml` loading, and exact verification commands.
+3. **Checking in returned deliverables:** Never trust unverified external outputs—write files locally, run `py_compile`, `python -m unittest`, CLI smoke runs, and `python tools/derive_check.py` (or `make check`), fix any defects found, branch from `origin/main`, open a PR listing layer impact and observed results, and update `handoff/README.md` (`PR OPEN` / `MERGED`).
+
 ## Style
 
 AsciiDoc, one sentence per line, sentences short enough to diff.

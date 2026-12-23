@@ -1,0 +1,50 @@
+# WMAS Spec — Handoff & Backlog Execution Tracker
+
+> **Repository:** `https://github.com/lldroid958/wmas-spec`
+> **Last Updated:** 2026-12-23
+> **Purpose:** Central tracker for all external agent (Qwen) handoff briefs, local verification status, and PRs against `eco/BACKLOG.adoc`.
+
+---
+
+## 1. Handoff Task Status
+
+| Task | Title / Scope | Backlog Area | Brief | Primary Deliverables | Status | PR |
+|---|---|---|---|---|---|---|
+| **Task 1** | `M3-RF-1` three-condition DL PER vs. RF SNR harness | Area 3 | [qwen-task-1-m3-rf-per-sim.md](qwen-task-1-m3-rf-per-sim.md) | `tools/sim_m3_per_snr.py`, `reference/tests/test_sim_m3_per_snr.py` | **MERGED** | [#44](https://github.com/lldroid958/wmas-spec/pull/44) |
+| **Task 2 / 10** | `47`-tap half-band `96 kHz <-> 48 kHz` fixed-point model | Area 4 | [qwen-task-2-96k-halfband-bridge.md](qwen-task-2-96k-halfband-bridge.md) / [qwen-task-10-96k-halfband-bridge.md](qwen-task-10-96k-halfband-bridge.md) | `reference/wmas_ref/halfband_96k.py`, `reference/tests/test_halfband_96k.py` | **MERGED** | [#45](https://github.com/lldroid958/wmas-spec/pull/45) |
+| **Task 3** | DL Control SC packer/unpacker & standby selector RTL | M2 / D §5–6 | [qwen-task-3-dl-ctrl-sc-rtl.md](qwen-task-3-dl-ctrl-sc-rtl.md) | `rtl/ctrl_sc_pack.sv`, `rtl/ctrl_sc_unpack.sv`, `rtl/ctrl_standby_sel.sv`, `tb/test_ctrl_sc_rtl.py` | **MERGED** | [#39](https://github.com/lldroid958/wmas-spec/pull/39) |
+| **Task 4** | Short-block DL FEC trade study (`K=7` CC vs. CA-Polar / LDPC) | Area 2 | [qwen-task-4-dl-fec-trade-study.md](qwen-task-4-dl-fec-trade-study.md) | `tools/study_dl_fec_short_block.py`, `reference/tests/test_study_dl_fec_short_block.py` | **MERGED** | [#41](https://github.com/lldroid958/wmas-spec/pull/41) |
+| **Task 5** | `M3-CLK-1` PLL phase-noise to EVM / SINR budget model | Area 1 | [qwen-task-5-pll-phase-noise-evm.md](qwen-task-5-pll-phase-noise-evm.md) | `tools/budget_pll_evm.py`, `reference/tests/test_budget_pll_evm.py` | **MERGED** | [#40](https://github.com/lldroid958/wmas-spec/pull/40) |
+| **Task 6** | DL `2x2` CDD/SFBC vs. switched `D=1` diversity comparison | Area 2 | [qwen-task-6-2x2-cdd-sfbc-diversity.md](qwen-task-6-2x2-cdd-sfbc-diversity.md) | `tools/compare_dl_tx_div.py`, `reference/tests/test_compare_dl_tx_div.py` | **MERGED** | [#42](https://github.com/lldroid958/wmas-spec/pull/42) |
+| **Task 7** | UL power control FSM & timing advance controller RTL | M2 / B §12–15 | [qwen-task-7-ul-power-control-ta-rtl.md](qwen-task-7-ul-power-control-ta-rtl.md) | `rtl/ul_pc_fsm.sv`, `rtl/ul_ta_ctrl.sv`, `tb/test_ul_pc_ta_rtl.py` | **MERGED** | [#38](https://github.com/lldroid958/wmas-spec/pull/38) |
+| **Task 8** | `2.4 GHz` coexistence with Quad-Link `2.4-A/B` FHSS simulator | Area 5 | [qwen-task-8-2p4ghz-coex-quadlink-sim.md](qwen-task-8-2p4ghz-coex-quadlink-sim.md) | `tools/sim_coex_2p4ghz.py`, `reference/tests/test_sim_coex_2p4ghz.py` | **MERGED** | [#37](https://github.com/lldroid958/wmas-spec/pull/37) |
+| **Task 9** | ADPCM stress, `C3` sync-reset & `D5` audio quality harness | C §5.2 / D5 | [qwen-task-9-adpcm-d5-audio-stress.md](qwen-task-9-adpcm-d5-audio-stress.md) | `tools/stress_adpcm_d5.py`, `reference/tests/test_stress_adpcm_d5.py` | **MERGED** | [#43](https://github.com/lldroid958/wmas-spec/pull/43) |
+| **Task 11** | `C6` correlated-outage, burst-error & standby-slot hopping sim | Area 2 | [qwen-task-11-c6-outage-hopping-sim.md](qwen-task-11-c6-outage-hopping-sim.md) | `tools/sim_c6_outage_hopping.py`, `reference/tests/test_sim_c6_outage_hopping.py` | **MERGED** | [#49](https://github.com/lldroid958/wmas-spec/pull/49) |
+| **Task 12** | RF front-end linearity, blocker/IMD3 desense & `D6` PA ACLR | Area 1 | [qwen-task-12-rf-linearity-blocker-budget.md](qwen-task-12-rf-linearity-blocker-budget.md) | `tools/budget_rf_linearity.py`, `reference/tests/test_budget_rf_linearity.py` | **MERGED** | [#48](https://github.com/lldroid958/wmas-spec/pull/48) |
+| **Task 13** | Adaptive frequency & resource allocation trade study | Area 2 | [qwen-task-13-adaptive-alloc-study.md](qwen-task-13-adaptive-alloc-study.md) | `tools/study_adaptive_alloc.py`, `reference/tests/test_study_adaptive_alloc.py` | **PR OPEN** | [#50](https://github.com/lldroid958/wmas-spec/pull/50) |
+| **Task 14** | Cross-project `spec.lock`, UL/DL latency & `RK-7` 4th-harmonic | Area 5 + GAP-5 | [qwen-task-14-cross-project-spec-lock.md](qwen-task-14-cross-project-spec-lock.md) | `tools/gen_spec_lock.py`, `reference/tests/test_gen_spec_lock.py` | **HANDOFF READY** | — |
+| **Task 15** | Open LVDS expansion protocol, `Artix-7 35T` pin/power/coex | Area 6 | [qwen-task-15-lvds-expansion-budget.md](qwen-task-15-lvds-expansion-budget.md) | `tools/budget_lvds_expansion.py`, `reference/tests/test_budget_lvds_expansion.py` | **HANDOFF READY** | — |
+
+---
+
+## 2. Remaining Post-M2 / Hardware-Gated Items (Not Yet Handed Off)
+
+- **Optional follow-on RTL / ECO work (software-implementable once gated decisions settle):**
+  - **96 kHz Half-Band Bridge RTL (`Area 4`):** `47`-tap symmetric half-band FIR in SystemVerilog + cocotb testbench (extending PR #45's Python fixed-point model).
+  - **LVDS Expansion RTL & Dev Kit (`Area 6`):** SystemVerilog framer/deframer (`lvds_exp_framer.sv`) once Task 15's protocol and pre-PCB connector/pinout choices are approved.
+  - **`GAP-5` (`LAT-16` known issue) ECO:** Deferred post-M2 freeze; requires `M3-LAT-2` mic output-stage measurement / human decision before editing `spec/` and `params/`.
+  - **M3 / M5 Test Plan Updates (`Area 5`):** Updating `M3-RF-1` and `M5` procedures for Quad-Link `2.4-A/B` FHSS burst sweeps and co-owning the Master Clock Tree diagram.
+- **Hardware / Lab / Regulatory / v7 Gates (cannot be delegated as pure software tasks):**
+  - Physical bench characterization: `M3-RF-1`, `M3-CLK-1`, `M3-LAT-2`, `M4`, `M5`.
+  - M3-gated architecture decisions: `D1`, `D2` (venue `B_c` sounding), `D6` (PA ACLR), `D7` (mic `5.75%` vs. `51.75%` duty).
+  - IMDA regulatory items 2–4 (`RQ-16`, `RQ-17`, `RQ-18` in `spec/sections/a-system.adoc`).
+  - Hot-standby second `AD9361` (`RQ-22`), deferred to `v7`.
+
+---
+
+## 3. Handoff & Verification Rules
+
+1. **Read-only external access:** External agents read `https://github.com/lldroid958/wmas-spec` (`main` only) and return complete, runnable files.
+2. **Assumptions & zero fallbacks:** All non-repo estimates must be tagged `# ASSUMPTION:`, and `params/*.yaml` loaders must use zero silent fallbacks (`fallback_count == 0`).
+3. **Local verification before PR:** Every returned deliverable must pass `py_compile`, `python -m unittest`, CLI smoke execution, and `python tools/derive_check.py` locally on a clean branch from `origin/main` before opening a PR.
+4. **Protected layers:** Handoff tasks must never modify `spec/`, `params/`, `rtl/` (unless explicitly an RTL task), `freeze/`, or `reference/vectors/*.json` without a formal ECO.
