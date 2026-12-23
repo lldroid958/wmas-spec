@@ -26,7 +26,7 @@
 | **Task 15** | Open LVDS expansion protocol, `Artix-7 35T` pin/power/coex | Area 6 | [qwen-task-15-lvds-expansion-budget.md](qwen-task-15-lvds-expansion-budget.md) | `tools/budget_lvds_expansion.py`, `reference/tests/test_budget_lvds_expansion.py` | **MERGED** | [#52](https://github.com/lldroid958/wmas-spec/pull/52) |
 | **Task 16** | `47`-tap half-band `96 kHz <-> 48 kHz` bridge RTL (`Q1.19`) | Area 4 | [qwen-task-16-96k-halfband-rtl.md](qwen-task-16-96k-halfband-rtl.md) | `rtl/hb96k_decim2.sv`, `rtl/hb96k_interp2.sv`, `tb/test_hb96k_rtl.py` | **MERGED** | [#56](https://github.com/lldroid958/wmas-spec/pull/56) |
 | **Task 17** | LVDS expansion LEX v1 framer/deframer RTL (`Area 6`) | Area 6 | [qwen-task-17-lvds-exp-framer-rtl.md](qwen-task-17-lvds-exp-framer-rtl.md) | `rtl/lvds_exp_framer.sv`, `rtl/lvds_exp_deframer.sv`, `tb/test_lvds_exp_rtl.py` | **MERGED** | [#55](https://github.com/lldroid958/wmas-spec/pull/55) |
-| **Task 18** | M3/M5 Quad-Link `2.4-A/B` FHSS sweep & Master Clock Tree validator | Area 5 | `qwen-task-18-m3-m5-coex-clk-validator.md` | `tools/validate_m3_m5_coex_clk.py`, `reference/tests/test_validate_m3_m5_coex_clk.py` | **MERGED** | [#54](https://github.com/lldroid958/wmas-spec/pull/54) |
+| **Task 18** | M3/M5 Quad-Link `2.4-A/B` FHSS sweep & Master Clock Tree validator | Area 5 | [qwen-task-18-m3-m5-coex-clk-validator.md](qwen-task-18-m3-m5-coex-clk-validator.md) | `tools/validate_m3_m5_coex_clk.py`, `reference/tests/test_validate_m3_m5_coex_clk.py` | **MERGED** | [#54](https://github.com/lldroid958/wmas-spec/pull/54) |
 
 ---
 
