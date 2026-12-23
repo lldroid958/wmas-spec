@@ -135,3 +135,17 @@ This entry tracks the architectural and hardware requirements ahead of PCB layou
   *WARNING — High-draw accessories:* Continuous draw anywhere near the `500 mA` USB 2.0 VBUS limit (or the `3.75 W` / `5.0 V @ 750 mA` worst-case umbilical rating) causes very short beltpack battery life (under ~2 hours on a single `3,500 mAh` `18650` cell after base-pack load and boost losses) and is strictly **at the user's own risk**. Use an external `5.0 V` supply or self-powered DAC/amp for high-draw third-party USB devices.
   Any future `5.0 V` beltpack output rail MUST sit behind a current-limited boost / high-side load switch disabled by default until accessory `DETECT` / ID handshake completes.
 * *Cross-doc alignment (CIEM spec vs. `wmas-spec` — resolved):* The CIEM specification's external LVDS-to-UAC2 Bridge Puck is aligned to `LEX v1` (`tools/budget_lvds_expansion.py` / `rtl/lvds_exp_*.sv`) and the `Artix-7 35T` IEM RX beltpack target (`endpoint_type = 1`; `Zynq-7020` is the 1U base station), including the `DETECT`/`I2C`-gated `5.0 V` rail and high-draw battery-life warning.
+
+=== Area 7: FPGA Top-Level CDC/RDC Analysis & Timing Constraints Gate (Post-M2 / Pre-Bitstream)
+
+All current `rtl/*.sv` leaf modules are single-clock (`clk`) with synchronous active-low reset (`rst_n`), so intra-module clock-domain crossings do not yet appear in unit simulation.
+Before generating FPGA bitstreams or committing PCB bring-up firmware for the `Zynq-7020` base station and `Artix-7 35T` IEM/Mic endpoints, top-level integration SHALL pass structural Clock-Domain Crossing (CDC) and Reset-Domain Crossing (RDC) signoff.
+This entry tracks the FPGA integration verification gate; it does not modify the frozen M2 `spec/` or `params/` baseline.
+
+* *Cross-domain boundaries to cover at top-level integration:*
+  1. **Clock-domain crossings:** External/recovered LVDS `LEX v1` clocks (`hb96k_lvds_bridge_top.sv`, `lvds_exp_framer.sv`, `lvds_exp_deframer.sv`), audio ADC/DAC serial clocks, `AD936x` data/sample clocks, and `M3-CLK-1` `40.000 MHz` PLL/MMCM derived fabric clocks.
+  2. **Reset-domain crossings (RDC):** Every `rtl/` module assumes synchronous `rst_n`, so external POR/button resets and PLL `locked` signals MUST pass through async-to-sync reset synchronizer bridges before driving `rst_n`.
+  3. **Strobes and multi-bit buses:** Single-cycle strobes (`frame_tick`, `audio_tx_valid`, `relock_reset`) and multi-bit sample/config buses crossing asynchronous or mesochronous boundaries MUST use proper pulse/handshake synchronizers or Gray-coded async FIFOs (`xpm_cdc_*`, `xpm_fifo_async`) rather than bare 2-FF synchronizers or blanket `set_false_path` constraints.
+* *Verification & tooling gate:*
+  * Author `.xdc`/`.sdc` clock and timing-exception constraints (`create_clock`, `create_generated_clock`, `set_clock_groups -asynchronous`) alongside top-level wrappers.
+  * Run Xilinx/AMD Vivado `report_cdc` and `report_clock_interaction` (and commercial static CDC/RDC lint if licensed) in batch CI/signoff, resolving all critical/unsafe CDC/RDC findings prior to hardware bring-up.
