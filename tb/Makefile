@@ -1,6 +1,6 @@
-.PHONY: all band0_enc band0_dec_ms phy_timing phy_sync remap_limiter cmfb adpcm codec_pack plc subband_codec ctrl_sc ul_pc_ta hb96k lvds_exp hb96k_lvds_bridge ctrl_plane_top phy_alloc_top clean
+.PHONY: all band0_enc band0_dec_ms phy_timing phy_sync remap_limiter cmfb adpcm codec_pack plc subband_codec ctrl_sc ul_pc_ta hb96k lvds_exp hb96k_lvds_bridge ctrl_plane_top lex_ciem_endpoint phy_alloc_top clean
 
-all: band0_enc band0_dec_ms phy_timing phy_sync remap_limiter cmfb adpcm codec_pack plc subband_codec ctrl_sc ul_pc_ta hb96k lvds_exp hb96k_lvds_bridge ctrl_plane_top phy_alloc_top
+all: band0_enc band0_dec_ms phy_timing phy_sync remap_limiter cmfb adpcm codec_pack plc subband_codec ctrl_sc ul_pc_ta hb96k lvds_exp hb96k_lvds_bridge ctrl_plane_top lex_ciem_endpoint phy_alloc_top
 
 band0_enc:
 	$(MAKE) -f $(CURDIR)/band0_enc.mk
@@ -49,6 +49,9 @@ hb96k_lvds_bridge:
 
 ctrl_plane_top:
 	$(MAKE) -f $(CURDIR)/ctrl_plane_top.mk
+
+lex_ciem_endpoint:
+	$(MAKE) -f $(CURDIR)/lex_ciem_endpoint.mk
 
 phy_alloc_top:
 	$(MAKE) -f $(CURDIR)/phy_alloc_top.mk
