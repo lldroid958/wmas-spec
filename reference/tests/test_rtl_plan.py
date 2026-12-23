@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -14,25 +15,11 @@ import rtl_plan  # noqa: E402
 
 
 class TestRtlPlan(unittest.TestCase):
-    def test_discovers_all_twelve_tb_targets(self) -> None:
+    def test_discovers_all_tb_targets(self) -> None:
         targets = rtl_plan.discover_targets(ROOT)
         names = [t["target"] for t in targets]
-        expected = sorted(
-            [
-                "adpcm",
-                "band0_dec_ms",
-                "band0_enc",
-                "cmfb",
-                "codec_pack",
-                "ctrl_sc",
-                "phy_sync",
-                "phy_timing",
-                "plc",
-                "remap_limiter",
-                "subband_codec",
-                "ul_pc_ta",
-            ]
-        )
+        expected = sorted(p.stem for p in (ROOT / "tb").glob("*.mk"))
+        self.assertGreaterEqual(len(names), 12)
         self.assertEqual(names, expected)
         for item in targets:
             self.assertEqual(len(item["hash"]), 16)
@@ -53,6 +40,56 @@ class TestRtlPlan(unittest.TestCase):
         self.assertIn("tb/tb_phy_sync_top.sv", rels)
         self.assertIn("tb/test_phy_sync_rtl.py", rels)
         self.assertIn("tb/gen_sync_coeffs.py", rels)
+
+    def test_scoped_dependencies_isolate_unrelated_modules(self) -> None:
+        adpcm_rels = {
+            p.relative_to(ROOT).as_posix()
+            for p in rtl_plan.target_dependencies(ROOT / "tb" / "adpcm.mk", ROOT)
+        }
+        self.assertIn("reference/wmas_ref/adpcm.py", adpcm_rels)
+        self.assertIn("reference/wmas_ref/tpdf_prng.py", adpcm_rels)
+        self.assertNotIn("tb/Makefile", adpcm_rels)
+        self.assertNotIn("reference/wmas_ref/zc_sync.py", adpcm_rels)
+        self.assertNotIn("reference/vectors/band0_bfp_boundaries.json", adpcm_rels)
+
+        band0_rels = {
+            p.relative_to(ROOT).as_posix()
+            for p in rtl_plan.target_dependencies(ROOT / "tb" / "band0_enc.mk", ROOT)
+        }
+        self.assertIn("reference/vectors/band0_bfp_boundaries.json", band0_rels)
+        self.assertIn("reference/vectors/band0_bfp_tpdf_vectors.json", band0_rels)
+        self.assertNotIn("reference/wmas_ref/adpcm.py", band0_rels)
+
+        pack_rels = {
+            p.relative_to(ROOT).as_posix()
+            for p in rtl_plan.target_dependencies(ROOT / "tb" / "codec_pack.mk", ROOT)
+        }
+        self.assertIn("reference/wmas_ref/codec_pack.py", pack_rels)
+        self.assertIn("reference/wmas_ref/codec_decode.py", pack_rels)
+
+        phy_timing_rels = {
+            p.relative_to(ROOT).as_posix()
+            for p in rtl_plan.target_dependencies(ROOT / "tb" / "phy_timing.mk", ROOT)
+        }
+        self.assertIn("tools/params.py", phy_timing_rels)
+        self.assertIn("params/phy_ctrl_ta.yaml", phy_timing_rels)
+
+        phy_sync_rels = {
+            p.relative_to(ROOT).as_posix()
+            for p in rtl_plan.target_dependencies(ROOT / "tb" / "phy_sync.mk", ROOT)
+        }
+        self.assertIn("reference/wmas_ref/zc_sync.py", phy_sync_rels)
+
+    def test_crlf_normalization(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "tb").mkdir()
+            mk = root / "tb" / "demo.mk"
+            mk.write_bytes(b"TOPLEVEL := demo\n")
+            h_lf = rtl_plan.compute_target_hash("demo", mk, root, shared_deps=[])
+            mk.write_bytes(b"TOPLEVEL := demo\r\n")
+            h_crlf = rtl_plan.compute_target_hash("demo", mk, root, shared_deps=[])
+            self.assertEqual(h_lf, h_crlf)
 
     def test_path_filters_for_docs_only_pr(self) -> None:
         plan = rtl_plan.build_plan(

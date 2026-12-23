@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import ast
 import hashlib
 import json
 import os
@@ -12,7 +13,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-CACHE_VERSION = "v1"
+CACHE_VERSION = "v2"
 DEFAULT_STRESS = "500"
 
 PDF_TRIGGER_PREFIXES = ("spec/", "params/")
@@ -108,22 +109,140 @@ def parse_mk_dependencies(mk_path: Path, root: Path) -> list[Path]:
     return sorted(deps)
 
 
+def _resolve_py_module(module_name: str, root: Path, current_file: Path, level: int = 0) -> list[Path]:
+    """Resolve a Python import target inside the repository to existing .py file(s)."""
+    candidates: list[Path] = []
+    if level > 0:
+        base = current_file.parent
+        for _ in range(level - 1):
+            base = base.parent
+        parts = module_name.split(".") if module_name else []
+        candidates.append(base.joinpath(*parts))
+    else:
+        parts = module_name.split(".")
+        if parts[0] == "wmas_ref":
+            candidates.append((root / "reference").joinpath(*parts))
+        elif parts[0] == "tools":
+            candidates.append(root.joinpath(*parts))
+        else:
+            candidates.append((root / "tb").joinpath(*parts))
+            candidates.append(current_file.parent.joinpath(*parts))
+
+    found: list[Path] = []
+    for cand in candidates:
+        py_file = cand.with_suffix(".py")
+        if py_file.is_file():
+            found.append(py_file.resolve())
+        init_file = cand / "__init__.py"
+        if init_file.is_file():
+            found.append(init_file.resolve())
+    return found
+
+
+def _expand_python_deps(initial_py: set[Path], root: Path) -> set[Path]:
+    """Transitively collect repo Python imports, vector JSONs, and param YAMLs used by a target."""
+    visited: set[Path] = set()
+    queue: list[Path] = sorted(initial_py)
+    extra_data: set[Path] = set()
+    vectors_dir = root / "reference" / "vectors"
+    params_dir = root / "params"
+    tools_params = (root / "tools" / "params.py").resolve()
+    root_resolved = root.resolve()
+
+    while queue:
+        py_path = queue.pop()
+        if py_path in visited or not py_path.is_file():
+            continue
+        visited.add(py_path)
+        try:
+            source = py_path.read_text(encoding="utf-8")
+            tree = ast.parse(source, filename=str(py_path))
+        except (OSError, SyntaxError):
+            continue
+
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    for dep in _resolve_py_module(alias.name, root, py_path):
+                        if dep not in visited and dep.is_relative_to(root_resolved):
+                            queue.append(dep)
+            elif isinstance(node, ast.ImportFrom):
+                mod = node.module or ""
+                for dep in _resolve_py_module(mod, root, py_path, level=node.level):
+                    if dep not in visited and dep.is_relative_to(root_resolved):
+                        queue.append(dep)
+                for alias in node.names:
+                    if alias.name == "*":
+                        continue
+                    submod = f"{mod}.{alias.name}" if mod else alias.name
+                    for dep in _resolve_py_module(submod, root, py_path, level=node.level):
+                        if dep not in visited and dep.is_relative_to(root_resolved):
+                            queue.append(dep)
+            elif isinstance(node, ast.Constant) and isinstance(node.value, str):
+                val = node.value.strip()
+                if val.endswith(".json") and vectors_dir.is_dir():
+                    vec = (vectors_dir / Path(val).name).resolve()
+                    if vec.is_file():
+                        extra_data.add(vec)
+                elif val.endswith(".yaml") and params_dir.is_dir():
+                    prm = (params_dir / Path(val).name).resolve()
+                    if prm.is_file():
+                        extra_data.add(prm)
+
+    if tools_params in visited and params_dir.is_dir():
+        extra_data.update(p.resolve() for p in params_dir.glob("*.yaml") if p.is_file())
+
+    return visited | extra_data
+
+
+def _expand_verilog_includes(initial_sv: set[Path], root: Path) -> set[Path]:
+    """Transitively collect local `include files referenced by Verilog/SystemVerilog sources."""
+    visited: set[Path] = set()
+    queue: list[Path] = sorted(initial_sv)
+    search_dirs = (root / "rtl", root / "tb")
+    root_resolved = root.resolve()
+
+    while queue:
+        sv_path = queue.pop()
+        if sv_path in visited or not sv_path.is_file():
+            continue
+        visited.add(sv_path)
+        try:
+            text = sv_path.read_text(encoding="utf-8", errors="ignore")
+        except OSError:
+            continue
+        for inc in re.findall(r'`include\s+"([^"]+)"', text):
+            for base in (sv_path.parent, *search_dirs):
+                cand = (base / inc).resolve()
+                if cand.is_file() and cand.is_relative_to(root_resolved) and cand not in visited:
+                    queue.append(cand)
+                    break
+    return visited
+
+
 def _shared_rtl_deps(root: Path) -> list[Path]:
-    """Shared reference, vector, parameter, and harness files affecting all RTL targets."""
+    """Workflow and planner files affecting all RTL targets."""
     shared: list[Path] = []
-    for rel_dir, pattern in (
-        ("reference/wmas_ref", "*.py"),
-        ("reference/vectors", "*.json"),
-        ("params", "*.yaml"),
-    ):
-        d = root / rel_dir
-        if d.is_dir():
-            shared.extend(sorted(p.resolve() for p in d.glob(pattern) if p.is_file()))
-    for rel_file in ("tb/Makefile", ".github/workflows/ci.yml", "tools/rtl_plan.py"):
+    for rel_file in (".github/workflows/ci.yml", "tools/rtl_plan.py"):
         f = root / rel_file
         if f.is_file():
             shared.append(f.resolve())
     return sorted(set(shared))
+
+
+def target_dependencies(
+    mk_path: Path,
+    root: Path,
+    shared_deps: list[Path] | None = None,
+) -> list[Path]:
+    """Return all repo files that affect one RTL target (MK, SV, Python, data, workflow)."""
+    direct = set(parse_mk_dependencies(mk_path, root))
+    py_files = {p for p in direct if p.suffix == ".py"}
+    sv_files = {p for p in direct if p.suffix in (".sv", ".svh", ".v", ".vh")}
+    expanded_py = _expand_python_deps(py_files, root)
+    expanded_sv = _expand_verilog_includes(sv_files, root)
+    shared = set(shared_deps if shared_deps is not None else _shared_rtl_deps(root))
+    return sorted(direct | expanded_py | expanded_sv | shared)
 
 
 def compute_target_hash(
@@ -136,11 +255,11 @@ def compute_target_hash(
     """Compute a deterministic 16-char SHA-256 hex digest for one RTL target."""
     h = hashlib.sha256()
     h.update(f"cache_version={CACHE_VERSION}\ntarget={target}\nstress={stress}\n".encode("utf-8"))
-    all_files = sorted(set(parse_mk_dependencies(mk_path, root)) | set(shared_deps))
+    all_files = target_dependencies(mk_path, root, shared_deps=shared_deps)
     for path in all_files:
         rel = path.relative_to(root.resolve()).as_posix()
         h.update(f"FILE:{rel}\n".encode("utf-8"))
-        h.update(path.read_bytes())
+        h.update(path.read_bytes().replace(b"\r\n", b"\n"))
         h.update(b"\n")
     return h.hexdigest()[:16]
 
