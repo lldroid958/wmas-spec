@@ -184,22 +184,25 @@ async def drive_framer(dut, key, f, disturb=False, tag=""):
 
     words, syncs = [], []
     disturbed = False
+    disturb_active = False
     for _ in range(body_bits + words_exp + 16):
         await RisingEdge(clk)
         await ReadOnly()
         if rd_u(dut, fp + "out_valid"):
             words.append(rd_u(dut, fp + "out_data"))
             syncs.append(rd_u(dut, fp + "frame_sync"))
-            if disturb and not disturbed and len(words) == 2:
-                # start + changed inputs while busy MUST be ignored
-                await FallingEdge(clk)
-                wr(dut, fp + "start", 1, 1)
-                wr(dut, fp + "version", f.protocol_version ^ 0xF, 4)
-                wr(dut, fp + "fc", f.frame_counter ^ 0xFFFFFF, 24)
-                await RisingEdge(clk)
-                await FallingEdge(clk)
-                wr(dut, fp + "start", 0, 1)
-                disturbed = True
+        if disturb_active:
+            await FallingEdge(clk)
+            wr(dut, fp + "start", 0, 1)
+            disturb_active = False
+        elif disturb and not disturbed and len(words) == 2:
+            # start + changed inputs while busy MUST be ignored
+            await FallingEdge(clk)
+            wr(dut, fp + "start", 1, 1)
+            wr(dut, fp + "version", f.protocol_version ^ 0xF, 4)
+            wr(dut, fp + "fc", f.frame_counter ^ 0xFFFFFF, 24)
+            disturbed = True
+            disturb_active = True
         if len(words) == words_exp:
             break
     assert len(words) == words_exp, f"{tag}: got {len(words)} words, expected {words_exp}"
