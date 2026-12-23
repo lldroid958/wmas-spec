@@ -1,7 +1,7 @@
 # WMAS Spec — Handoff & Backlog Execution Tracker
 
 > **Repository:** `https://github.com/lldroid958/wmas-spec`
-> **Last Updated:** 2026-12-23
+> **Last Updated:** 2026-12-24
 > **Purpose:** Central tracker for all external agent (Qwen) handoff briefs, local verification status, and PRs against `eco/BACKLOG.adoc`.
 
 ---
@@ -36,6 +36,9 @@
 | **Task 25** | CIEM `LEX v1` endpoint wrapper & `5V` aux-power interlock RTL | Area 6 | [qwen-task-25-lex-ciem-endpoint-rtl.md](qwen-task-25-lex-ciem-endpoint-rtl.md) | `rtl/lex_ciem_endpoint.sv`, `tb/tb_lex_ciem_endpoint.sv`, `tb/lex_ciem_endpoint.mk`, `tb/test_lex_ciem_endpoint_rtl.py` | **MERGED** | [#69](https://github.com/lldroid958/wmas-spec/pull/69) |
 | **Task 26** | `M2-PHY-2` unified `phy_alloc_top` RTL (`tdd_timing_gen` + `phy_alloc_map`) | M2-PHY-2 | [qwen-task-26-phy-alloc-top-rtl.md](qwen-task-26-phy-alloc-top-rtl.md) | `rtl/phy_alloc_top.sv`, `tb/tb_phy_alloc_top.sv`, `tb/phy_alloc_top.mk`, `tb/test_phy_alloc_top_rtl.py` | **MERGED** | [#70](https://github.com/lldroid958/wmas-spec/pull/70) |
 | **Task 27** | `M2-PHY-1` beltpack DFT CP-windowed channel smoother & pilot estimator | M2-PHY-1 | [qwen-task-27-dl-ch-est-cp-smoother.md](qwen-task-27-dl-ch-est-cp-smoother.md) | `tools/sim_dl_ch_est_cp_smoother.py`, `reference/tests/test_sim_dl_ch_est_cp_smoother.py` | **MERGED** | [#68](https://github.com/lldroid958/wmas-spec/pull/68) |
+| **Task 28** | `UL-SYNC-COMB6` / `M2-PHY-1` 6-mic Symbol-9 comb-6 channel & timing/CFO sim | M2-PHY-1 / UL | [qwen-task-28-ul-sync-comb6-sim.md](qwen-task-28-ul-sync-comb6-sim.md) | `tools/sim_ul_sync_comb6.py`, `reference/tests/test_sim_ul_sync_comb6.py` | **HANDOFF READY** | — |
+| **Task 29** | `M2-PHY-UL` unified `ul_ctrl_sync_top` RTL (`ul_sync_est` + `ul_pc_fsm` + `ul_ta_ctrl`) | M2-PHY-UL / B §12–13 | [qwen-task-29-ul-ctrl-sync-top-rtl.md](qwen-task-29-ul-ctrl-sync-top-rtl.md) | `rtl/ul_ctrl_sync_top.sv`, `tb/tb_ul_ctrl_sync_top.sv`, `tb/ul_ctrl_sync_top.mk`, `tb/test_ul_ctrl_sync_top_rtl.py` | **HANDOFF READY** | — |
+| **Task 30** | Handheld Mic TX `Artix-7 35T` `LEX v1` endpoint wrapper RTL | Area 6 | [qwen-task-30-lex-mic-endpoint-rtl.md](qwen-task-30-lex-mic-endpoint-rtl.md) | `rtl/lex_mic_endpoint.sv`, `tb/tb_lex_mic_endpoint.sv`, `tb/lex_mic_endpoint.mk`, `tb/test_lex_mic_endpoint_rtl.py` | **HANDOFF READY** | — |
 
 ---
 
@@ -46,9 +49,11 @@
   - **LVDS Expansion RTL & Dev Kit (`Area 6`):** SystemVerilog framer/deframer (`lvds_exp_framer.sv`) once Task 15's protocol and pre-PCB connector/pinout choices are approved.
   - **`GAP-5` (`LAT-16` known issue) ECO:** Deferred post-M2 freeze; requires `M3-LAT-2` mic output-stage measurement / human decision before editing `spec/` and `params/`.
   - **M3 / M5 Test Plan Updates (`Area 5`):** Updating `M3-RF-1` and `M5` procedures for Quad-Link `2.4-A/B` FHSS burst sweeps and co-owning the Master Clock Tree diagram.
+  - **FPGA Top-Level CDC/RDC Prep (`Area 7`):** Async-to-sync `rst_n` reset-bridge RTL, `xpm_cdc_*` / async-FIFO wrapper templates for `LEX v1` / audio / `AD936x` boundaries, `.xdc` clock-constraint templates, and a batch Vivado `report_cdc` / `report_clock_interaction` check script.
 - **Hardware / Lab / Regulatory / v7 Gates (cannot be delegated as pure software tasks):**
   - Physical bench characterization: `M3-RF-1`, `M3-CLK-1`, `M3-LAT-2`, `M4`, `M5`.
   - M3-gated architecture decisions: `D1`, `D2` (venue `B_c` sounding), `D6` (PA ACLR), `D7` (mic `5.75%` vs. `51.75%` duty).
+  - Full FPGA top-level Vivado CDC/RDC & timing signoff (`Area 7`) once board pinouts and PLL/MMCM clocking are finalized.
   - IMDA regulatory items 2–4 (`RQ-16`, `RQ-17`, `RQ-18` in `spec/sections/a-system.adoc`).
   - Hot-standby second `AD9361` (`RQ-22`), deferred to `v7`.
 
