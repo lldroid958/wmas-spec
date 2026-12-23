@@ -1,0 +1,128 @@
+// =============================================================================
+// tb_ctrl_plane_top.sv — cocotb flat-port wrapper for ctrl_plane_top (Task 22).
+// Verification wrapper: no glue logic beyond wiring (repo tb_ctrl_sc_top.sv
+// convention). Parameters overridable via iverilog -P (see ctrl_plane_top.mk).
+// =============================================================================
+`timescale 1ns/1ps
+`default_nettype none
+module tb_ctrl_plane_top #(
+    parameter integer      MAX_CANDS   = 8,
+    parameter integer      IDX_W       = 3,
+    parameter integer      FREQ_W      = 24,
+    parameter [FREQ_W-1:0] MIN_SEP_KHZ = 24'd16000
+) (
+    input  wire                         clk,
+    input  wire                         rst_n,
+    // frame / scheduler
+    input  wire                         frame_tick,
+    input  wire                         remap_enable,
+    input  wire [23:0]                  frame_seq,
+    input  wire [3:0]                   epoch,
+    // quality monitor
+    input  wire                         fsm_init_start,
+    input  wire signed [15:0]           primary_snr_q88,
+    input  wire signed [15:0]           snr_q88,
+    // active channel + standby candidates
+    input  wire [FREQ_W-1:0]            primary_freq_khz,
+    input  wire [MAX_CANDS*FREQ_W-1:0]  cand_freq_khz,
+    input  wire [MAX_CANDS-1:0]         cand_valid,
+    input  wire [3:0]                   active_map_id,
+    input  wire [3:0]                   remap_map_id,
+    input  wire [11:0]                  remap_activation_delta,
+    // TX SC + observability
+    output wire                         tx_busy,
+    output wire                         tx_dropped,
+    output wire                         tx_drop_sticky,
+    output wire                         tx_sc_valid,
+    output wire [79:0]                  tx_sc_bits,
+    output wire [23:0]                  tx_frame_seq,
+    output wire                         remap_triggered,
+    output wire                         return_triggered,
+    output wire                         fsm_out_valid,
+    output wire                         fsm_state,
+    output wire                         cooldown_active,
+    output wire [7:0]                   cooldown_cnt,
+    output wire [15:0]                  standby_cnt,
+    output wire signed [23:0]           ema_q816,
+    output wire [IDX_W-1:0]             selected_standby_slot,
+    output wire [FREQ_W-1:0]            selected_standby_freq_khz,
+    output wire                         selected_standby_valid,
+    output wire                         standby_sel_valid,
+    output wire                         remap_no_candidate,
+    // RX SC + decoded fields
+    input  wire                         rx_sc_valid,
+    input  wire [79:0]                  rx_sc_bits,
+    output wire                         rx_busy,
+    output wire                         rx_dropped,
+    output wire                         rx_drop_sticky,
+    output wire                         rx_payload_valid,
+    output wire                         rx_crc_ok,
+    output wire                         rx_tail_zero_ok,
+    output wire [3:0]                   rx_epoch,
+    output wire [3:0]                   rx_next_epoch,
+    output wire [11:0]                  rx_activation_delta,
+    output wire [3:0]                   rx_map_id,
+    output wire [33:0]                  rx_reserved,
+    output wire [5:0]                   rx_tail,
+    output wire [15:0]                  rx_crc,
+    output wire [15:0]                  rx_calc_crc
+);
+  ctrl_plane_top #(
+      .MAX_CANDS   (MAX_CANDS),
+      .IDX_W       (IDX_W),
+      .FREQ_W      (FREQ_W),
+      .MIN_SEP_KHZ (MIN_SEP_KHZ)
+  ) u_dut (
+      .clk                       (clk),
+      .rst_n                     (rst_n),
+      .frame_tick                (frame_tick),
+      .remap_enable              (remap_enable),
+      .frame_seq                 (frame_seq),
+      .epoch                     (epoch),
+      .fsm_init_start            (fsm_init_start),
+      .primary_snr_q88           (primary_snr_q88),
+      .snr_q88                   (snr_q88),
+      .primary_freq_khz          (primary_freq_khz),
+      .cand_freq_khz             (cand_freq_khz),
+      .cand_valid                (cand_valid),
+      .active_map_id             (active_map_id),
+      .remap_map_id              (remap_map_id),
+      .remap_activation_delta    (remap_activation_delta),
+      .tx_busy                   (tx_busy),
+      .tx_dropped                (tx_dropped),
+      .tx_drop_sticky            (tx_drop_sticky),
+      .tx_sc_valid               (tx_sc_valid),
+      .tx_sc_bits                (tx_sc_bits),
+      .tx_frame_seq              (tx_frame_seq),
+      .remap_triggered           (remap_triggered),
+      .return_triggered          (return_triggered),
+      .fsm_out_valid             (fsm_out_valid),
+      .fsm_state                 (fsm_state),
+      .cooldown_active           (cooldown_active),
+      .cooldown_cnt              (cooldown_cnt),
+      .standby_cnt               (standby_cnt),
+      .ema_q816                  (ema_q816),
+      .selected_standby_slot     (selected_standby_slot),
+      .selected_standby_freq_khz (selected_standby_freq_khz),
+      .selected_standby_valid    (selected_standby_valid),
+      .standby_sel_valid         (standby_sel_valid),
+      .remap_no_candidate        (remap_no_candidate),
+      .rx_sc_valid               (rx_sc_valid),
+      .rx_sc_bits                (rx_sc_bits),
+      .rx_busy                   (rx_busy),
+      .rx_dropped                (rx_dropped),
+      .rx_drop_sticky            (rx_drop_sticky),
+      .rx_payload_valid          (rx_payload_valid),
+      .rx_crc_ok                 (rx_crc_ok),
+      .rx_tail_zero_ok           (rx_tail_zero_ok),
+      .rx_epoch                  (rx_epoch),
+      .rx_next_epoch             (rx_next_epoch),
+      .rx_activation_delta       (rx_activation_delta),
+      .rx_map_id                 (rx_map_id),
+      .rx_reserved               (rx_reserved),
+      .rx_tail                   (rx_tail),
+      .rx_crc                    (rx_crc),
+      .rx_calc_crc               (rx_calc_crc)
+  );
+endmodule
+`default_nettype wire
