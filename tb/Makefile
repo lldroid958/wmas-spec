@@ -66,5 +66,10 @@ lex_ciem_endpoint:
 phy_alloc_top:
 	$(MAKE) -f $(CURDIR)/phy_alloc_top.mk
 
+.PHONY: reset_bridge
+all: reset_bridge
+reset_bridge:
+	$(MAKE) -f $(CURDIR)/reset_bridge.mk
+
 clean:
 	rm -rf $(CURDIR)/sim_build_* $(CURDIR)/results.xml
