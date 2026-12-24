@@ -51,6 +51,14 @@ Never resolve it silently by editing the layer that is easiest to change.
 
 `handoff/README.md` is the single repo-wide tracker for external agent (e.g., Qwen) handoffs.
 
+**Local handoff records:** Use `git worktree list --porcelain` to locate the worktree on `refs/heads/main`.
+Read and update `handoff/README.md` there before dispatch and at every status change, even when working on another branch.
+Keep linked briefs beside the tracker in that worktree and verify each entry and link before dispatch.
+Leave tracker edits unstaged and new briefs untracked. Never commit, push, or include handoff records in a PR unless the user explicitly requests publication.
+Preserve local entries across updates and check the staged diff before committing other work.
+If no local main worktree is available, report the blocker before dispatch.
+Implementation branches and PRs still follow the check-in rules below.
+
 1. **Before handing off:** Check `handoff/README.md` and `eco/BACKLOG.adoc` to avoid duplicating active/merged tasks; create `handoff/qwen-task-<N>-<slug>.md` and add it to `handoff/README.md` as `HANDOFF READY`.
 2. **Required brief contents:** State the full public repo URL (`https://github.com/lldroid958/wmas-spec`), `main`-only dependencies (no unmerged branches or sibling tasks), read-only delivery rules, `# ASSUMPTION:` tagging for non-repo values, zero-fallback `params/*.yaml` loading, and exact verification commands.
 3. **Checking in returned deliverables:** Never trust unverified external outputs—write files locally, run `py_compile`, `python -m unittest`, CLI smoke runs, and `python tools/derive_check.py` (or `make check`), fix any defects found, branch from `origin/main`, open a PR listing layer impact and observed results, and update `handoff/README.md` (`PR OPEN` / `MERGED`).
