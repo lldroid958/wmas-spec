@@ -38,7 +38,7 @@
 | **Task 27** | `M2-PHY-1` beltpack DFT CP-windowed channel smoother & pilot estimator | M2-PHY-1 | [qwen-task-27-dl-ch-est-cp-smoother.md](qwen-task-27-dl-ch-est-cp-smoother.md) | `tools/sim_dl_ch_est_cp_smoother.py`, `reference/tests/test_sim_dl_ch_est_cp_smoother.py` | **MERGED** | [#68](https://github.com/lldroid958/wmas-spec/pull/68) |
 | **Task 28** | `UL-SYNC-COMB6` / `M2-PHY-1` 6-mic Symbol-9 comb-6 channel & timing/CFO sim | M2-PHY-1 / UL | [qwen-task-28-ul-sync-comb6-sim.md](qwen-task-28-ul-sync-comb6-sim.md) | `tools/sim_ul_sync_comb6.py`, `reference/tests/test_sim_ul_sync_comb6.py` | **PR OPEN** | [#73](https://github.com/lldroid958/wmas-spec/pull/73) |
 | **Task 29** | `M2-PHY-UL` unified `ul_ctrl_sync_top` RTL (`ul_sync_est` + `ul_pc_fsm` + `ul_ta_ctrl`) | M2-PHY-UL / B §12–13 | [qwen-task-29-ul-ctrl-sync-top-rtl.md](qwen-task-29-ul-ctrl-sync-top-rtl.md) | `rtl/ul_ctrl_sync_top.sv`, `tb/tb_ul_ctrl_sync_top.sv`, `tb/ul_ctrl_sync_top.mk`, `tb/test_ul_ctrl_sync_top_rtl.py` | **HANDOFF READY** | — |
-| **Task 30** | Handheld Mic TX `Artix-7 35T` `LEX v1` endpoint wrapper RTL | Area 6 | [qwen-task-30-lex-mic-endpoint-rtl.md](qwen-task-30-lex-mic-endpoint-rtl.md) | `rtl/lex_mic_endpoint.sv`, `tb/tb_lex_mic_endpoint.sv`, `tb/lex_mic_endpoint.mk`, `tb/test_lex_mic_endpoint_rtl.py` | **HANDOFF READY** | — |
+| **Task 30** | Handheld Mic TX `Artix-7 35T` `LEX v1` endpoint wrapper RTL | Area 6 | [qwen-task-30-lex-mic-endpoint-rtl.md](qwen-task-30-lex-mic-endpoint-rtl.md) | `rtl/lex_mic_endpoint.sv`, `tb/tb_lex_mic_endpoint.sv`, `tb/lex_mic_endpoint.mk`, `tb/test_lex_mic_endpoint_rtl.py` | **PR OPEN** | [#75](https://github.com/lldroid958/wmas-spec/pull/75) |
 
 ---
 

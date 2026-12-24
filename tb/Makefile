@@ -50,6 +50,11 @@ hb96k_lvds_bridge:
 ctrl_plane_top:
 	$(MAKE) -f $(CURDIR)/ctrl_plane_top.mk
 
+.PHONY: lex_mic_endpoint
+all: lex_mic_endpoint
+lex_mic_endpoint:
+	$(MAKE) -f $(CURDIR)/lex_mic_endpoint.mk
+
 lex_ciem_endpoint:
 	$(MAKE) -f $(CURDIR)/lex_ciem_endpoint.mk
 
