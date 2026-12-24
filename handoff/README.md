@@ -10,6 +10,9 @@
 
 | Task | Title / Scope | Backlog Area | Brief | Primary Deliverables | Status | PR |
 |---|---|---|---|---|---|---|
+| **Task 32** | Single-event CDC handshake | Area 7 | [qwen-task-32-cdc-event.md](qwen-task-32-cdc-event.md) | rtl/cdc_event.sv, tb/tb_cdc_event.sv, tb/test_cdc_event.py | **HANDOFF READY** | — |
+| **Task 33** | Dual-clock sample FIFO | Area 7 | [qwen-task-33-cdc-fifo.md](qwen-task-33-cdc-fifo.md) | rtl/cdc_fifo.sv, tb/tb_cdc_fifo.sv, tb/test_cdc_fifo.py | **HANDOFF READY** | — |
+| **Task 34** | Vivado CDC report collection | Area 7 | [qwen-task-34-cdc-reports.md](qwen-task-34-cdc-reports.md) | tools/cdc_reports.tcl, tb/test_cdc_reports.py | **HANDOFF READY** | — |
 | **Task 1** | `M3-RF-1` three-condition DL PER vs. RF SNR harness | Area 3 | [qwen-task-1-m3-rf-per-sim.md](qwen-task-1-m3-rf-per-sim.md) | `tools/sim_m3_per_snr.py`, `reference/tests/test_sim_m3_per_snr.py` | **MERGED** | [#44](https://github.com/lldroid958/wmas-spec/pull/44) |
 | **Task 2 / 10** | `47`-tap half-band `96 kHz <-> 48 kHz` fixed-point model | Area 4 | [qwen-task-2-96k-halfband-bridge.md](qwen-task-2-96k-halfband-bridge.md) / [qwen-task-10-96k-halfband-bridge.md](qwen-task-10-96k-halfband-bridge.md) | `reference/wmas_ref/halfband_96k.py`, `reference/tests/test_halfband_96k.py` | **MERGED** | [#45](https://github.com/lldroid958/wmas-spec/pull/45) |
 | **Task 3** | DL Control SC packer/unpacker & standby selector RTL | M2 / D §5–6 | [qwen-task-3-dl-ctrl-sc-rtl.md](qwen-task-3-dl-ctrl-sc-rtl.md) | `rtl/ctrl_sc_pack.sv`, `rtl/ctrl_sc_unpack.sv`, `rtl/ctrl_standby_sel.sv`, `tb/test_ctrl_sc_rtl.py` | **MERGED** | [#39](https://github.com/lldroid958/wmas-spec/pull/39) |
