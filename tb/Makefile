@@ -11,6 +11,11 @@ band0_dec_ms:
 phy_timing:
 	$(MAKE) -f $(CURDIR)/phy_timing.mk
 
+.PHONY: ul_ctrl_sync_top
+all: ul_ctrl_sync_top
+ul_ctrl_sync_top:
+	$(MAKE) -f $(CURDIR)/ul_ctrl_sync_top.mk
+
 phy_sync:
 	$(MAKE) -f $(CURDIR)/phy_sync.mk
 
