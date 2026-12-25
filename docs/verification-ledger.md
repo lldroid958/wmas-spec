@@ -43,3 +43,6 @@ Record proof input changes, sources, evidence and reviewer sign-off here before 
 | rtl:stream_width | icarus | tb/test_stream_width.py | tb/tb_stream_width.sv rtl/cdc_fifo.sv rtl/cdc_stream.sv |
 | rtl:ms_roundtrip | icarus | tb/test_ms_roundtrip.py | tb/tb_ms_roundtrip.sv rtl/ms_forward_25bit.sv rtl/ms_inverse_25bit.sv |
 | rtl:limiter_recovery | icarus | tb/test_limiter_recovery.py | tb/tb_limiter_recovery.sv rtl/safety_limiter_clip.sv |
+| rtl:ctrl_sc_roundtrip | icarus | tb/test_ctrl_sc_roundtrip.py | tb/tb_ctrl_sc_roundtrip.sv rtl/ctrl_crc16.sv rtl/ctrl_sc_pack.sv rtl/ctrl_sc_unpack.sv |
+| rtl:tpdf_prng_edges | icarus | tb/test_tpdf_prng_edges.py | tb/tb_tpdf_prng_edges.sv rtl/tpdf_prng.sv |
+| rtl:remap_fsm_edges | icarus | tb/test_remap_fsm_edges.py | tb/tb_remap_fsm_edges.sv rtl/remap_fsm.sv |
