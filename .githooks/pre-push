@@ -1,0 +1,4 @@
+#!/bin/sh
+set -eu
+python tools/check_params.py
+python tools/verify.py check --level quick

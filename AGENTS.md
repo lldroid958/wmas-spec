@@ -35,7 +35,7 @@ Never resolve it silently by editing the layer that is easiest to change.
 2. Copy `eco/TEMPLATE.adoc` to `eco/<id>-<slug>.adoc`; fill Intent, Rationale, Rejected options, Freeze scope.
 3. Make the prose, params, reconciliation and (if needed) reference changes the ECO describes.
 4. Add one `changes:` entry per parameter touched (`param`, `old`, `new`).
-5. Run `make check`; it must pass with no new failures.
+5. Run the quick gate and targeted authoring checks below. GitHub Actions runs full verification.
 6. Open a PR.
    In the description list: what changed in each layer, which reconciliation checks moved, and anything you could not verify.
 
@@ -46,6 +46,29 @@ Never resolve it silently by editing the layer that is easiest to change.
 - `make attrs`: regenerate `build/generated/params.adoc`.
 - `make export`: JSON interchange export.
 - `make pdf`: build the PDF (needs Docker).
+
+## FPGA verification contract
+
+Read [the verification toolchain](docs/18-verification-toolchain.md) before work.
+Before RTL edits run `python tools/verify.py list` and review owners, related shards, assertions, assumptions, parameters, covers and ledger entries.
+Preserve coverage and require ledger diffs and reviewer sign-off on proof inputs.
+Use the pinned Windows environment and inspect hooks before setting `git config --local core.hooksPath .githooks`.
+Before feature pushes and PRs run `python tools/check_params.py` and `python tools/verify.py check --level quick`.
+Quick runs unit tests and preflight only.
+Run relevant targeted authoring checks and disclose failures and unrun tests.
+Never run the full matrix locally before committing or pushing.
+Shared tooling edits need no Verilator bridge.
+Use only a targeted formal or Icarus replay for debugging and only the documented GCP procedure for one committed Verilator shard.
+GitHub Actions owns full verification on feature or draft PRs.
+Follow sections 4 and 5 for evidence and review before human merge.
+
+## Token-efficient CI monitoring
+
+Run `powershell -NoProfile -File tools/watch-ci.ps1 -Pr 123` with the actual PR number.
+Use the longest practical tool wait and let the single script own polling and logging under `build/`.
+Poll every 60 seconds for the first three minutes and every 180 seconds thereafter.
+Return control only on failure, completion, timeout or an actionable change.
+Avoid redundant updates and resume investigation automatically after exit per section 5.
 
 ## Handoff & Check-In Policy
 
