@@ -277,7 +277,7 @@ module tb_ul_sync_est_edges;
     integer j, k;
     begin
       r_done_cnt = 0;
-      for (j = 0; j < 600; j = j + 1) begin
+      for (j = 0; j < 600 && r_done_cnt == 0; j = j + 1) begin
         @(negedge clk);
         sample_en = 1'b0; sym_start = 1'b0; s_i = 12'sd0; s_q = 12'sd0;
         @(posedge clk); #1;
@@ -299,10 +299,10 @@ module tb_ul_sync_est_edges;
           end
           check(est_valid === 1'b1, "hold: est_valid held through H readout");
           check(busy === 1'b0, "hold: busy low through H readout");
-          return;
         end
       end
-      $fatal(1, "FAIL at %0t: done never asserted (FSM hang?)", $time);
+      if (r_done_cnt == 0)
+        $fatal(1, "FAIL at %0t: done never asserted (FSM hang?)", $time);
     end
   endtask
 
