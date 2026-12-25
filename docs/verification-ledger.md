@@ -49,3 +49,7 @@ Record proof input changes, sources, evidence and reviewer sign-off here before 
 | rtl:ctrl_standby_sel_edges | icarus | tb/test_ctrl_standby_sel_edges.py | tb/tb_ctrl_standby_sel_edges.sv rtl/ctrl_standby_sel.sv |
 | rtl:plc_band0_edges | icarus | tb/test_plc_band0_edges.py | tb/tb_plc_band0_edges.sv rtl/plc_band0.sv |
 | rtl:tdd_timing_edges | icarus | tb/test_tdd_timing_edges.py | tb/tb_tdd_timing_edges.sv rtl/tdd_timing_gen.sv |
+| rtl:ul_pc_fsm_edges | icarus | tb/test_ul_pc_fsm_edges.py | tb/tb_ul_pc_fsm_edges.sv rtl/ul_pc_fsm.sv |
+| rtl:ul_ta_ctrl_edges | icarus | tb/test_ul_ta_ctrl_edges.py | tb/tb_ul_ta_ctrl_edges.sv rtl/ul_ta_ctrl.sv |
+| rtl:phy_alloc_map_edges | icarus | tb/test_phy_alloc_map_edges.py | tb/tb_phy_alloc_map_edges.sv rtl/phy_alloc_map.sv |
+| rtl:lvds_exp_edges | icarus | tb/test_lvds_exp_edges.py | tb/tb_lvds_exp_edges.sv rtl/ctrl_crc16.sv rtl/lvds_exp_framer.sv rtl/lvds_exp_deframer.sv |
