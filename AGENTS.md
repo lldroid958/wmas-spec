@@ -91,6 +91,7 @@ For OSS CAD Suite, prepend both its bin and lib directories when Icarus is neede
 
 Run the following from the main worktree after preparing the brief.
 Set `$brief` to its path and `$pin` to the full SHA recorded from the fetched `origin/main`.
+On Windows without a sandbox, headless `--approval-mode auto -p` disables `write_file`, `edit`, and `run_shell_command`; use `--approval-mode yolo` so Qwen can edit assigned files and run local Python/Icarus (the unsandboxed warning is expected and runs at the caller's privilege level).
 
 ```powershell
 $task = Join-Path $env:TEMP ("wmas-qwen-" + [guid]::NewGuid())
@@ -99,7 +100,7 @@ git worktree add --detach $task $pin
 if ($LASTEXITCODE) { throw 'Worktree creation failed' }
 Push-Location -LiteralPath $task -ErrorAction Stop
 try {
-    $instructions | qwen --approval-mode auto -p "Follow the supplied brief and leave edits uncommitted."
+    $instructions | qwen --approval-mode yolo -p "Follow the supplied brief and leave edits uncommitted."
     if ($LASTEXITCODE) { Write-Warning "Review incomplete Qwen run in $task" }
     git status --short --untracked-files=all
     git diff
