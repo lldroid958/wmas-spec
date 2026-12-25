@@ -18,7 +18,8 @@ jobs:
   plan:
     runs-on: ubuntu-latest
     outputs:
-      run_rtl: ${{ steps.plan.outputs.run_rtl }}
+      run_rtl: ${{ github.event_name == 'pull_request' || steps.plan.outputs.run_rtl == 'true' }}
+      standalone: ${{ steps.plan.outputs.standalone }}
       run_pdf: ${{ steps.plan.outputs.run_pdf }}
       matrix: ${{ steps.plan.outputs.matrix }}
     steps:
@@ -29,6 +30,7 @@ jobs:
         with: {python-version: "3.12"}
       - id: plan
         run: |
+          echo "standalone=$(python tools/verify.py list --standalone)" >> "$GITHUB_OUTPUT"
           FORCE_FLAG=""
           if [ "${{ inputs.force_all }}" = "true" ]; then
             FORCE_FLAG="--force-all"
@@ -42,10 +44,43 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: "3.12"}
       - run: pip install pyyaml numpy
+      - run: python tools/verify.py check --level quick
       - run: make check
       - run: make export
 
+  standalone:
+    needs: plan
+    if: needs.plan.outputs.run_rtl == 'true'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        target: ${{ fromJson(needs.plan.outputs.standalone) }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: stamp
+        if: inputs.force_all != true && github.event_name != 'schedule'
+        uses: actions/cache@v4
+        with:
+          path: .ci-cache/standalone-${{ matrix.target }}.ok
+          key: standalone-${{ matrix.target }}-${{ hashFiles('rtl/**', 'tb/**', 'tools/*.tcl', 'tools/verify.py', 'tools/rtl_plan.py', 'docs/verification-ledger.md', '.github/workflows/ci.yml') }}
+      - name: Report cached result
+        if: steps.stamp.outputs.cache-hit == 'true'
+        run: cat .ci-cache/standalone-${{ matrix.target }}.ok
+      - uses: actions/setup-python@v5
+        if: steps.stamp.outputs.cache-hit != 'true'
+        with: {python-version: "3.12"}
+      - name: Run standalone target
+        if: steps.stamp.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update && sudo apt-get install -y iverilog tcl
+          python tools/verify.py check "rtl:${{ matrix.target }}"
+          mkdir -p .ci-cache
+          echo "revision=$GITHUB_SHA" > .ci-cache/standalone-${{ matrix.target }}.ok
+
   rtl-run:
+    env:
+      COCOTB_RANDOM_SEED: ${{ github.run_number }}
     needs: plan
     if: needs.plan.outputs.run_rtl == 'true'
     runs-on: ubuntu-latest
@@ -59,8 +94,11 @@ jobs:
         if: inputs.force_all != true && github.event_name != 'schedule'
         uses: actions/cache@v4
         with:
-          path: .rtl-cache/${{ matrix.target }}.ok
-          key: ${{ matrix.cache_key }}
+          path: .ci-cache/${{ matrix.target }}.ok
+          key: ${{ matrix.cache_key }}-${{ hashFiles('tb/Makefile') }}
+      - name: Report cached result
+        if: steps.rtl-cache.outputs.cache-hit == 'true'
+        run: cat .ci-cache/${{ matrix.target }}.ok
       - name: Setup Python
         if: steps.rtl-cache.outputs.cache-hit != 'true'
         uses: actions/setup-python@v5
@@ -74,18 +112,26 @@ jobs:
         if: steps.rtl-cache.outputs.cache-hit != 'true'
         run: |
           make -C tb ${{ matrix.target }} STRESS=500
-          mkdir -p .rtl-cache
-          echo "${{ matrix.cache_key }}" > .rtl-cache/${{ matrix.target }}.ok
+          mkdir -p .ci-cache
+          echo "${{ matrix.cache_key }} revision=$GITHUB_SHA seed=$COCOTB_RANDOM_SEED" > .ci-cache/${{ matrix.target }}.ok
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: trace-${{ matrix.target }}
+          path: |
+            tb/results.xml
+            tb/**/*.vcd
+            tb/**/*.fst
       - name: Save RTL pass cache (when uncached)
         if: inputs.force_all == true || github.event_name == 'schedule'
         continue-on-error: true
         uses: actions/cache/save@v4
         with:
-          path: .rtl-cache/${{ matrix.target }}.ok
-          key: ${{ matrix.cache_key }}
+          path: .ci-cache/${{ matrix.target }}.ok
+          key: ${{ matrix.cache_key }}-${{ hashFiles('tb/Makefile') }}
 
   rtl:
-    needs: [plan, rtl-run]
+    needs: [plan, rtl-run, standalone]
     if: ${{ !cancelled() }}
     runs-on: ubuntu-latest
     steps:
@@ -95,7 +141,7 @@ jobs:
             echo "No RTL/TB/reference/params changes; RTL matrix skipped cleanly."
             exit 0
           fi
-          if [ "${{ needs.rtl-run.result }}" != "success" ]; then
+          if [ "${{ needs.rtl-run.result }}" != "success" ] || [ "${{ needs.standalone.result }}" != "success" ]; then
             echo "rtl-run result: ${{ needs.rtl-run.result }}"
             exit 1
           fi

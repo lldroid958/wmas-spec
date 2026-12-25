@@ -1,0 +1,41 @@
+# Verification ledger
+
+The owner is the test module that makes the checks.
+Read the owner, its harness and all related shard inputs before editing.
+Each cocotb row also includes the dependencies in its matching tb/<name>.mk.
+All current evidence is simulation or Tcl harness evidence. No formal proofs or Verilator shards are registered.
+Record proof input changes, sources, evidence and reviewer sign-off here before merge.
+
+| Shard | Engine | Owner | Additional inputs |
+| --- | --- | --- | --- |
+| rtl:adpcm | cocotb | tb/test_adpcm_rtl.py |  |
+| rtl:band0_dec_ms | cocotb | tb/test_band0_dec_ms.py |  |
+| rtl:band0_enc | cocotb | tb/test_band0_bfp.py |  |
+| rtl:cmfb | cocotb | tb/test_cmfb_rtl.py |  |
+| rtl:codec_pack | cocotb | tb/test_codec_pack_rtl.py |  |
+| rtl:ctrl_plane_top | cocotb | tb/test_ctrl_plane_top_rtl.py |  |
+| rtl:ctrl_sc | cocotb | tb/test_ctrl_sc_rtl.py |  |
+| rtl:hb96k | cocotb | tb/test_hb96k_rtl.py |  |
+| rtl:hb96k_lvds_bridge | cocotb | tb/test_hb96k_lvds_bridge_rtl.py |  |
+| rtl:lex_ciem_endpoint | cocotb | tb/test_lex_ciem_endpoint_rtl.py |  |
+| rtl:lex_mic_endpoint | cocotb | tb/test_lex_mic_endpoint_rtl.py |  |
+| rtl:lvds_exp | cocotb | tb/test_lvds_exp_rtl.py |  |
+| rtl:phy_alloc_top | cocotb | tb/test_phy_alloc_top_rtl.py |  |
+| rtl:phy_sync | cocotb | tb/test_phy_sync_rtl.py |  |
+| rtl:phy_timing | cocotb | tb/test_phy_timing.py |  |
+| rtl:plc | cocotb | tb/test_plc_rtl.py |  |
+| rtl:remap_limiter | cocotb | tb/test_remap_limiter.py |  |
+| rtl:reset_bridge | cocotb | tb/test_reset_bridge_rtl.py |  |
+| rtl:subband_codec | cocotb | tb/test_subband_codec_rtl.py |  |
+| rtl:ul_ctrl_sync_top | cocotb | tb/test_ul_ctrl_sync_top_rtl.py |  |
+| rtl:ul_pc_ta | cocotb | tb/test_ul_pc_ta_rtl.py |  |
+| rtl:cdc_event | icarus | tb/test_cdc_event.py | tb/tb_cdc_event.sv rtl/cdc_event.sv |
+| rtl:cdc_level | icarus | tb/test_cdc_level.py | tb/tb_cdc_level.sv rtl/cdc_level.sv |
+| rtl:cdc_stream | icarus | tb/test_cdc_stream.py | tb/tb_cdc_stream.sv rtl/cdc_fifo.sv rtl/cdc_stream.sv |
+| rtl:cdc_fifo | icarus | tb/test_cdc_fifo.py | tb/tb_cdc_fifo.sv rtl/cdc_fifo.sv |
+| rtl:event_pause | icarus | tb/test_event_pause.py | tb/tb_event_pause.sv rtl/cdc_event.sv |
+| rtl:fifo_min | icarus | tb/test_fifo_min.py | tb/tb_fifo_min.sv rtl/cdc_fifo.sv |
+| rtl:reset_pair | icarus | tb/test_reset_pair.py | tb/tb_reset_pair.sv rtl/reset_bridge.sv |
+| rtl:stream_stall | icarus | tb/test_stream_stall.py | tb/tb_stream_stall.sv rtl/cdc_fifo.sv rtl/cdc_stream.sv |
+| rtl:clock_constraints | tcl | tb/test_clock_constraints.py | tools/clock_constraints.tcl |
+| rtl:cdc_reports | tcl | tb/test_cdc_reports.py | tools/cdc_reports.tcl |
