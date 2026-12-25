@@ -46,3 +46,6 @@ Record proof input changes, sources, evidence and reviewer sign-off here before 
 | rtl:ctrl_sc_roundtrip | icarus | tb/test_ctrl_sc_roundtrip.py | tb/tb_ctrl_sc_roundtrip.sv rtl/ctrl_crc16.sv rtl/ctrl_sc_pack.sv rtl/ctrl_sc_unpack.sv |
 | rtl:tpdf_prng_edges | icarus | tb/test_tpdf_prng_edges.py | tb/tb_tpdf_prng_edges.sv rtl/tpdf_prng.sv |
 | rtl:remap_fsm_edges | icarus | tb/test_remap_fsm_edges.py | tb/tb_remap_fsm_edges.sv rtl/remap_fsm.sv |
+| rtl:ctrl_standby_sel_edges | icarus | tb/test_ctrl_standby_sel_edges.py | tb/tb_ctrl_standby_sel_edges.sv rtl/ctrl_standby_sel.sv |
+| rtl:plc_band0_edges | icarus | tb/test_plc_band0_edges.py | tb/tb_plc_band0_edges.sv rtl/plc_band0.sv |
+| rtl:tdd_timing_edges | icarus | tb/test_tdd_timing_edges.py | tb/tb_tdd_timing_edges.sv rtl/tdd_timing_gen.sv |
