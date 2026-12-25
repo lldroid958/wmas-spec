@@ -157,13 +157,15 @@ module tb_band0_bfp_edges;
     end
   endfunction
 
-  function automatic [95:0] pack_q(input int qs[6]);
+  int pq_in [0:5];
+
+  function automatic [95:0] pack_q();
     reg [95:0] f;
     int k;
     begin
       f = 96'd0;
       for (k = 0; k < 6; k = k + 1)
-        f[16*k +: 16] = 16'(qs[k]);
+        f[16*k +: 16] = 16'(pq_in[k]);
       pack_q = f;
     end
   endfunction
@@ -213,34 +215,50 @@ module tb_band0_bfp_edges;
     end
   endfunction
 
+  // ---------------- frame buffer arrays (shared, Icarus 12 safe) ------------
+  int f_x [0:5];
+  int f_q [0:5];
+  int f_rs [0:5];
+  int f_cl [0:5];
+  int f_d17 [0:5];
+  int f_e;
+  int f_got_q [0:5];
+  int f_xh [0:5];
+  int f_got_e;
+  int f_nq;
+  int f_tA, f_teb, f_tfirst, f_tlast;
+  int f_cfg;
+  int arg_gaps [0:5];
+  int arg_d17 [0:5];
+  int cap_x [0:5];
+  int cap_q [0:5];
+  int cap_xh [0:5];
+
   // ---------------- inline encoder model (multiplication-form exponent) ----
-  task automatic model_encode(input int xv[6], input int d17[6],
-                              input int pmax, input int pmin_mag,
-                              output int e, output int q[6],
-                              output int rs[6], output int clamped[6]);
+  task automatic model_encode(input int pmax, input int pmin_mag);
     longint p, acc, mag, rnd;
     int k, a, e2, rr;
     begin
       p = 0;
       for (k = 0; k < 6; k = k + 1) begin
-        a = (xv[k] < 0) ? -xv[k] : xv[k];
+        a = (f_x[k] < 0) ? -f_x[k] : f_x[k];
         if (a > p) p = a;
       end
-      e = 0;
+      f_e = 0;
       for (e2 = 0; e2 <= 15; e2 = e2 + 1)
-        if ((p << e2) <= (longint'(pmax) << 9)) e = e2;
+        if ((p << e2) <= (longint'(pmax) << 9)) f_e = e2;
       for (k = 0; k < 6; k = k + 1) begin
-        acc = (longint'(xv[k]) << (e + 7)) + longint'(d17[k]);
+        acc = (longint'(f_x[k]) << (f_e + 7)) + longint'(f_d17[k]);
         mag = (acc < 0) ? -acc : acc;
         rnd = (mag + 32768) >> 16;
         rr  = (acc < 0) ? -int'(rnd) : int'(rnd);
-        rs[k] = rr;
+        f_rs[k] = rr;
         if (rr > pmax) begin
-          q[k] = pmax; clamped[k] = 1;
+          f_q[k] = pmax; f_cl[k] = 1;
         end else if (rr < -pmin_mag) begin
-          q[k] = -pmin_mag; clamped[k] = 1;
+          f_q[k] = -pmin_mag; f_cl[k] = 1;
         end else begin
-          q[k] = rr; clamped[k] = 0;
+          f_q[k] = rr; f_cl[k] = 0;
         end
       end
     end
@@ -345,27 +363,26 @@ module tb_band0_bfp_edges;
   string cfg_name [0:3];
   int zero6 [0:5];
 
-  task automatic emit_cap(input int cfg, input int xv[6], input int e,
-                          input int q[6], input bit rt, input int xh[6]);
+  task automatic emit_cap(input int cfg, input int e, input bit rt);
     int k;
     string line;
     begin
       line = $sformatf("CAP %s %0d e=%0d x=", cfg_name[cfg], cap_seq[cfg], e);
       for (k = 0; k < 6; k = k + 1) begin
         if (k > 0) line = $sformatf("%s,", line);
-        line = $sformatf("%s%0d", line, xv[k]);
+        line = $sformatf("%s%0d", line, cap_x[k]);
       end
       line = $sformatf("%s q=", line);
       for (k = 0; k < 6; k = k + 1) begin
         if (k > 0) line = $sformatf("%s,", line);
-        line = $sformatf("%s%0d", line, q[k]);
+        line = $sformatf("%s%0d", line, cap_q[k]);
       end
       line = $sformatf("%s rt=%0d", line, rt);
       if (rt) begin
         line = $sformatf("%s xh=", line);
         for (k = 0; k < 6; k = k + 1) begin
           if (k > 0) line = $sformatf("%s,", line);
-          line = $sformatf("%s%0d", line, xh[k]);
+          line = $sformatf("%s%0d", line, cap_xh[k]);
         end
       end
       $display("%s", line);
@@ -374,20 +391,19 @@ module tb_band0_bfp_edges;
     end
   endtask
 
-  // ---------------- frame drive / collect ----------------
-  // Globals used by send_frame / collect (single-threaded stimulus).
-  int f_x [0:5];
-  int f_q [0:5];
-  int f_rs [0:5];
-  int f_cl [0:5];
-  int f_d17 [0:5];
-  int f_e;
-  int f_got_q [0:5];
-  int f_got_e;
-  int f_nq;
-  int f_tA, f_teb, f_tfirst, f_tlast;
-  int f_cfg;
+  task automatic emit_cap_fgot(input int cfg, input bit rt);
+    int k;
+    begin
+      for (k = 0; k < 6; k = k + 1) begin
+        cap_x[k] = f_x[k];
+        cap_q[k] = f_got_q[k];
+        cap_xh[k] = f_xh[k];
+      end
+      emit_cap(cfg, f_got_e, rt);
+    end
+  endtask
 
+  // ---------------- frame drive / collect ----------------
   task automatic collect;
     begin
       if (evf(f_cfg)) begin
@@ -416,18 +432,16 @@ module tb_band0_bfp_edges;
   // Send one frame with per-sample idle gaps; optionally drive garbage
   // in_valid during the 9 busy cycles after the 6th accept.  Checks exact
   // 3/5/10 latency and all 6 codes against the inline model.
-  task automatic send_frame(input int cfg, input int xv[6],
-                            input int gaps[6], input bit garbage_busy,
-                            input int d17[6], input int pmax,
-                            input int pmin_mag);
-    int k, j;
+  task automatic send_frame(input int cfg, input bit use_gaps,
+                            input bit garbage_busy, input bit use_d17,
+                            input int pmax, input int pmin_mag);
+    int k, j, g;
     begin
       f_cfg = cfg;
       for (k = 0; k < 6; k = k + 1) begin
-        f_x[k] = xv[k];
-        f_d17[k] = d17[k];
+        f_d17[k] = use_d17 ? arg_d17[k] : 0;
       end
-      model_encode(f_x, f_d17, pmax, pmin_mag, f_e, f_q, f_rs, f_cl);
+      model_encode(pmax, pmin_mag);
       f_got_e = -1;
       f_nq = 0;
       f_teb = -1;
@@ -435,7 +449,8 @@ module tb_band0_bfp_edges;
       f_tlast = -1;
       k = 0;
       while (k < 6) begin
-        for (j = 0; j < gaps[k]; j = j + 1) begin
+        g = use_gaps ? arg_gaps[k] : 0;
+        for (j = 0; j < g; j = j + 1) begin
           @(negedge clk);
           drv(cfg, 1'b0, 0);
           @(posedge clk);
@@ -443,7 +458,7 @@ module tb_band0_bfp_edges;
           cov_idle = cov_idle + 1;
         end
         @(negedge clk);
-        drv(cfg, 1'b1, xv[k]);
+        drv(cfg, 1'b1, f_x[k]);
         check(rdy(cfg) == 1'b1, "in_ready not high during S_LOAD");
         @(posedge clk);
         #1;
@@ -482,27 +497,26 @@ module tb_band0_bfp_edges;
 
   // Decode check: drive the decoder with the frame's codes, verify exact
   // 1-cycle latency/pulse, exact Q25.6 words and the round-trip error bound.
-  task automatic dec_check(input int cfg, input int xv[6], input int e,
-                           input int q[6], input int cl[6], input bit cap);
+  task automatic dec_check(input int cfg, input bit cap);
     int k, err, bound;
-    int xh [0:5];
     reg [95:0] pq;
     begin
-      pq = pack_q(q);
+      for (k = 0; k < 6; k = k + 1) pq_in[k] = f_got_q[k];
+      pq = pack_q();
       @(negedge clk);
       if (cfg == 3) begin
-        dv14 = 1'b1; de14 = 4'(e); dq14 = pq;
+        dv14 = 1'b1; de14 = 4'(f_got_e); dq14 = pq;
       end else begin
-        dv = 1'b1; de = 4'(e); dq = pq;
+        dv = 1'b1; de = 4'(f_got_e); dq = pq;
       end
       @(posedge clk);
       #1;
       if (cfg == 3) begin
         check(ovd14 == 1'b1, "dec14 o_valid missing at +1");
-        for (k = 0; k < 6; k = k + 1) xh[k] = s31(ox14, k);
+        for (k = 0; k < 6; k = k + 1) f_xh[k] = s31(ox14, k);
       end else begin
         check(ovd == 1'b1, "dec o_valid missing at +1");
-        for (k = 0; k < 6; k = k + 1) xh[k] = s31(ox, k);
+        for (k = 0; k < 6; k = k + 1) f_xh[k] = s31(ox, k);
       end
       @(negedge clk);
       dv = 1'b0;
@@ -515,26 +529,26 @@ module tb_band0_bfp_edges;
         check(ovd == 1'b0, "dec o_valid not a 1-cycle pulse");
       // Exact decode value and error bound in raw Q25.6 units.
       for (k = 0; k < 6; k = k + 1) begin
-        check(xh[k] == (q[k] << (15 - e)), "decode raw != sext(q)<<(15-e)");
-        err = (xv[k] * 64) - xh[k];
+        check(f_xh[k] == (f_got_q[k] << (15 - f_got_e)), "decode raw != sext(q)<<(15-e)");
+        err = (f_x[k] * 64) - f_xh[k];
         if (err < 0) err = -err;
-        if ((cfg == 0 || cfg == 3) && (cl[k] == 0))
-          bound = (e <= 14) ? (1 << (14 - e)) : 0;  // 0.5 LSB, raw units
+        if ((cfg == 0 || cfg == 3) && (f_cl[k] == 0))
+          bound = (f_got_e <= 14) ? (1 << (14 - f_got_e)) : 0;  // 0.5 LSB, raw units
         else
-          bound = 1 << (15 - e);                    // 1.0 LSB, raw units
+          bound = 1 << (15 - f_got_e);                          // 1.0 LSB, raw units
         check(err <= bound, "round-trip error exceeds bound");
       end
       cov_rt = cov_rt + 1;
-      if (cap) emit_cap(cfg, xv, e, q, 1'b1, xh);
+      if (cap) emit_cap_fgot(cfg, 1'b1);
     end
   endtask
 
   // Round-trip: send_frame then decode the emitted codes.
-  task automatic rt_frame(input int cfg, input int xv[6], input int d17[6],
-                          input int pmax, input int pmin_mag, input bit cap);
+  task automatic rt_frame(input int cfg, input int pmax, input int pmin_mag,
+                          input bit cap);
     begin
-      send_frame(cfg, xv, zero6, 1'b0, d17, pmax, pmin_mag);
-      dec_check(cfg, xv, f_got_e, f_got_q, f_cl, cap);
+      send_frame(cfg, 1'b0, 1'b0, 1'b0, pmax, pmin_mag);
+      dec_check(cfg, cap);
     end
   endtask
 
@@ -602,17 +616,16 @@ module tb_band0_bfp_edges;
   endtask
 
   // Dithered frame: predict 6 TPDF variates, send, verify state lockstep.
-  task automatic dith_frame(input int cfg, input int xv[6], input bit cap);
+  task automatic dith_frame(input int cfg, input bit cap);
     int k;
-    int d17 [0:5];
     int unsigned s;
     begin
       s = (cfg == 1) ? st_m : st_s;
       for (k = 0; k < 6; k = k + 1) begin
-        d17[k] = tpdf_pair(s);
+        arg_d17[k] = tpdf_pair(s);
         s = xs32(xs32(s));
       end
-      send_frame(cfg, xv, zero6, 1'b0, d17, 32767, 32768);
+      send_frame(cfg, 1'b0, 1'b0, 1'b1, 32767, 32768);
       if (cfg == 1) begin
         st_m = s;
         check(ps_m === st_m, "Mid PRNG state not in lockstep (reseeded?)");
@@ -621,7 +634,7 @@ module tb_band0_bfp_edges;
         check(ps_s === st_s, "Side PRNG state not in lockstep (reseeded?)");
       end
       cov_dith = cov_dith + 1;
-      if (cap) emit_cap(cfg, xv, f_got_e, f_got_q, 1'b0, zero6);
+      if (cap) emit_cap_fgot(cfg, 1'b0);
     end
   endtask
 
@@ -701,14 +714,14 @@ module tb_band0_bfp_edges;
           peak = (32767 << 9) >> e;
           if (ki == 1) peak = peak + 1;
           sgn = (sg == 0) ? 1 : -1;
-          xv[0] = sgn * peak;
-          xv[1] = 0;
-          xv[2] = 1;
-          xv[3] = -1;
-          xv[4] = 2;
-          xv[5] = -2;
+          f_x[0] = sgn * peak;
+          f_x[1] = 0;
+          f_x[2] = 1;
+          f_x[3] = -1;
+          f_x[4] = 2;
+          f_x[5] = -2;
           exp_e = (ki == 0) ? e : ((e == 0) ? 0 : e - 1);
-          send_frame(0, xv, zero6, 1'b0, d0, 32767, 32768);
+          send_frame(0, 1'b0, 1'b0, 1'b0, 32767, 32768);
           check(f_got_e == exp_e, "threshold sweep e_b mismatch");
           if (ki == 1 && e == 0) begin
             if (sg == 0)
@@ -718,52 +731,53 @@ module tb_band0_bfp_edges;
               check(f_got_q[0] == -32767 && f_cl[0] == 0,
                     "P(0)+1 negative must round to -32767");
           end
-          emit_cap(0, xv, f_got_e, f_got_q, 1'b0, zero6);
+          emit_cap_fgot(0, 1'b0);
           cov_thr = cov_thr + 1;
         end
       end
     end
 
     // ---- P3: GAP-4 corners ----
-    xv[0] = -16777216;
-    for (k = 1; k < 6; k = k + 1) xv[k] = 0;
-    send_frame(0, xv, zero6, 1'b0, d0, 32767, 32768);
+    f_x[0] = -16777216;
+    for (k = 1; k < 6; k = k + 1) f_x[k] = 0;
+    send_frame(0, 1'b0, 1'b0, 1'b0, 32767, 32768);
     check(f_got_e == 0 && f_got_q[0] == -32768 && f_cl[0] == 0,
           "GAP-4: -2^24 must map to e=0 q=-32768 unclamped");
-    emit_cap(0, xv, f_got_e, f_got_q, 1'b0, zero6);
+    emit_cap_fgot(0, 1'b0);
     cov_gap4 = cov_gap4 + 1;
-    xv[0] = 16777215;
-    send_frame(0, xv, zero6, 1'b0, d0, 32767, 32768);
+    f_x[0] = 16777215;
+    send_frame(0, 1'b0, 1'b0, 1'b0, 32767, 32768);
     check(f_got_e == 0 && f_got_q[0] == 32767 && f_cl[0] == 1,
           "GAP-4: +2^24-1 must map to e=0 clamped at +32767");
-    emit_cap(0, xv, f_got_e, f_got_q, 1'b0, zero6);
+    emit_cap_fgot(0, 1'b0);
     cov_gap4 = cov_gap4 + 1;
 
     // ---- P4: idle gaps + busy-cycle garbage ----
-    gaps[0] = 2; gaps[1] = 0; gaps[2] = 3; gaps[3] = 0; gaps[4] = 1; gaps[5] = 0;
+    arg_gaps[0] = 2; arg_gaps[1] = 0; arg_gaps[2] = 3; arg_gaps[3] = 0; arg_gaps[4] = 1; arg_gaps[5] = 0;
     for (k = 0; k < 6; k = k + 1)
-      xv[k] = (k + 1) * 100000 * ((k % 2 == 0) ? 1 : -1);
-    send_frame(0, xv, gaps, 1'b1, d0, 32767, 32768);
-    emit_cap(0, xv, f_got_e, f_got_q, 1'b0, zero6);
-    gaps[0] = 0; gaps[1] = 5; gaps[2] = 0; gaps[3] = 0; gaps[4] = 0; gaps[5] = 4;
-    for (k = 0; k < 6; k = k + 1) xv[k] = 1234567 - k * 234567;
-    send_frame(0, xv, gaps, 1'b1, d0, 32767, 32768);
-    emit_cap(0, xv, f_got_e, f_got_q, 1'b0, zero6);
-    for (k = 0; k < 6; k = k + 1) gaps[k] = 1;
-    for (k = 0; k < 6; k = k + 1) xv[k] = -7654321 + k * 111111;
-    send_frame(0, xv, gaps, 1'b1, d0, 32767, 32768);
-    emit_cap(0, xv, f_got_e, f_got_q, 1'b0, zero6);
+      f_x[k] = (k + 1) * 100000 * ((k % 2 == 0) ? 1 : -1);
+    send_frame(0, 1'b1, 1'b1, 1'b0, 32767, 32768);
+    emit_cap_fgot(0, 1'b0);
+    arg_gaps[0] = 0; arg_gaps[1] = 5; arg_gaps[2] = 0; arg_gaps[3] = 0; arg_gaps[4] = 0; arg_gaps[5] = 4;
+    for (k = 0; k < 6; k = k + 1) f_x[k] = 1234567 - k * 234567;
+    send_frame(0, 1'b1, 1'b1, 1'b0, 32767, 32768);
+    emit_cap_fgot(0, 1'b0);
+    for (k = 0; k < 6; k = k + 1) arg_gaps[k] = 1;
+    for (k = 0; k < 6; k = k + 1) f_x[k] = -7654321 + k * 111111;
+    send_frame(0, 1'b1, 1'b1, 1'b0, 32767, 32768);
+    emit_cap_fgot(0, 1'b0);
 
     // ---- P5: minimum frame period 15, 4 back-to-back frames ----
     for (f = 0; f < 4; f = f + 1) begin
       for (k = 0; k < 6; k = k + 1) begin
         b2b_x[f][k] = ((f * 6 + k) % 2 == 0) ? (1000000 + f * 100000 + k)
                                              : -(500000 + f * 100000 + k);
-        tmp_x[k] = b2b_x[f][k];
+        f_x[k] = b2b_x[f][k];
+        f_d17[k] = 0;
       end
-      model_encode(tmp_x, d0, 32767, 32768, tmp_e, tmp_q, tmp_rs, tmp_cl);
-      b2b_e[f] = tmp_e;
-      for (k = 0; k < 6; k = k + 1) b2b_q[f][k] = tmp_q[k];
+      model_encode(32767, 32768);
+      b2b_e[f] = f_e;
+      for (k = 0; k < 6; k = k + 1) b2b_q[f][k] = f_q[k];
       b2b_nq[f] = 0;
       b2b_neb[f] = 0;
       t6[f] = -1;
@@ -848,10 +862,11 @@ module tb_band0_bfp_edges;
         cov_period = cov_period + 1;
       end
       for (k = 0; k < 6; k = k + 1) begin
-        tmp_x[k] = b2b_x[f][k];
-        tmp_q[k] = b2b_q[f][k];
+        cap_x[k] = b2b_x[f][k];
+        cap_q[k] = b2b_q[f][k];
+        cap_xh[k] = 0;
       end
-      emit_cap(0, tmp_x, b2b_e[f], tmp_q, 1'b0, zero6);
+      emit_cap(0, b2b_e[f], 1'b0);
       cov_lat = cov_lat + 1;
     end
 
@@ -862,7 +877,8 @@ module tb_band0_bfp_edges;
         qv[2] = 0;
         qv[3] = 1;
         qv[4] = -1;
-        pq = pack_q(qv);
+        for (k = 0; k < 6; k = k + 1) pq_in[k] = qv[k];
+        pq = pack_q();
         @(negedge clk);
         dv = 1'b1;
         de = 4'(e);
@@ -903,8 +919,8 @@ module tb_band0_bfp_edges;
       if (f < 16) begin
         dv = 1'b1;
         de = 4'(stream_e[f]);
-        for (k = 0; k < 6; k = k + 1) tmp_q[k] = stream_q[f][k];
-        dq = pack_q(tmp_q);
+        for (k = 0; k < 6; k = k + 1) pq_in[k] = stream_q[f][k];
+        dq = pack_q();
       end else begin
         dv = 1'b0;
       end
@@ -924,88 +940,88 @@ module tb_band0_bfp_edges;
     for (f = 0; f < 24; f = f + 1) begin
       for (k = 0; k < 6; k = k + 1) begin
         rstate = nextr();
-        xv[k] = int'($signed(rstate[24:0]));
+        f_x[k] = int'($signed(rstate[24:0]));
       end
       if (f < 8)
-        for (k = 0; k < 6; k = k + 1) xv[k] = xv[k] / (1 << (f + 1));
+        for (k = 0; k < 6; k = k + 1) f_x[k] = f_x[k] / (1 << (f + 1));
       else if (f < 16)
-        for (k = 0; k < 6; k = k + 1) xv[k] = xv[k] / (1 << (f + 5));
-      rt_frame(0, xv, d0, 32767, 32768, 1'b1);
+        for (k = 0; k < 6; k = k + 1) f_x[k] = f_x[k] / (1 << (f + 5));
+      rt_frame(0, 32767, 32768, 1'b1);
     end
 
     // ---- P8: DITHER_EN=1, Mid (sid 0) and Side (sid 4), free-running ----
     for (f = 0; f < 20; f = f + 1) begin
       for (k = 0; k < 6; k = k + 1) begin
         rstate = nextr();
-        xv[k] = int'($signed(rstate[24:0]));
+        f_x[k] = int'($signed(rstate[24:0]));
       end
       if (f < 6)
-        for (k = 0; k < 6; k = k + 1) xv[k] = xv[k] / (1 << (f + 1));
+        for (k = 0; k < 6; k = k + 1) f_x[k] = f_x[k] / (1 << (f + 1));
       else if (f < 12)
-        for (k = 0; k < 6; k = k + 1) xv[k] = xv[k] / (1 << (f + 5));
-      dith_frame(1, xv, 1'b1);
+        for (k = 0; k < 6; k = k + 1) f_x[k] = f_x[k] / (1 << (f + 5));
+      dith_frame(1, 1'b1);
     end
     for (f = 0; f < 20; f = f + 1) begin
       for (k = 0; k < 6; k = k + 1) begin
         rstate = nextr();
-        xv[k] = int'($signed(rstate[24:0]));
+        f_x[k] = int'($signed(rstate[24:0]));
       end
       if (f < 6)
-        for (k = 0; k < 6; k = k + 1) xv[k] = xv[k] / (1 << (f + 1));
+        for (k = 0; k < 6; k = k + 1) f_x[k] = f_x[k] / (1 << (f + 1));
       else if (f < 12)
-        for (k = 0; k < 6; k = k + 1) xv[k] = xv[k] / (1 << (f + 5));
-      dith_frame(2, xv, 1'b1);
+        for (k = 0; k < 6; k = k + 1) f_x[k] = f_x[k] / (1 << (f + 5));
+      dith_frame(2, 1'b1);
     end
 
     // ---- P9: PCM_BITS=14 (PMAX=8191, PMIN_MAG=8192) ----
-    for (k = 0; k < 6; k = k + 1) xv[k] = 0;
-    xv[0] = 4193792;   // P14(0) = 8191<<9 -> e=0, q=+8191 unclamped
-    send_frame(3, xv, zero6, 1'b0, d0, 8191, 8192);
+    for (k = 0; k < 6; k = k + 1) f_x[k] = 0;
+    f_x[0] = 4193792;   // P14(0) = 8191<<9 -> e=0, q=+8191 unclamped
+    send_frame(3, 1'b0, 1'b0, 1'b0, 8191, 8192);
     check(f_got_e == 0 && f_got_q[0] == 8191 && f_cl[0] == 0,
           "P14 threshold P(0)");
-    emit_cap(3, xv, f_got_e, f_got_q, 1'b0, zero6);
+    emit_cap_fgot(3, 1'b0);
     cov_p14 = cov_p14 + 1;
-    xv[0] = 4194304;   // 8192<<9 -> e=0, rounds to 8192, clamps at +8191
-    send_frame(3, xv, zero6, 1'b0, d0, 8191, 8192);
+    f_x[0] = 4194304;   // 8192<<9 -> e=0, rounds to 8192, clamps at +8191
+    send_frame(3, 1'b0, 1'b0, 1'b0, 8191, 8192);
     check(f_got_e == 0 && f_got_q[0] == 8191 && f_cl[0] == 1,
           "P14 +8192<<9 clamp");
-    emit_cap(3, xv, f_got_e, f_got_q, 1'b0, zero6);
+    emit_cap_fgot(3, 1'b0);
     cov_p14 = cov_p14 + 1;
-    xv[0] = -16777216; // -2^24 clamps at -8192 for PCM14
-    send_frame(3, xv, zero6, 1'b0, d0, 8191, 8192);
+    f_x[0] = -16777216; // -2^24 clamps at -8192 for PCM14
+    send_frame(3, 1'b0, 1'b0, 1'b0, 8191, 8192);
     check(f_got_e == 0 && f_got_q[0] == -8192 && f_cl[0] == 1,
           "P14 -2^24 clamp");
-    emit_cap(3, xv, f_got_e, f_got_q, 1'b0, zero6);
+    emit_cap_fgot(3, 1'b0);
     cov_p14 = cov_p14 + 1;
-    xv[0] = 16777215;  // +2^24-1 clamps at +8191 for PCM14
-    send_frame(3, xv, zero6, 1'b0, d0, 8191, 8192);
+    f_x[0] = 16777215;  // +2^24-1 clamps at +8191 for PCM14
+    send_frame(3, 1'b0, 1'b0, 1'b0, 8191, 8192);
     check(f_got_e == 0 && f_got_q[0] == 8191 && f_cl[0] == 1,
           "P14 +2^24-1 clamp");
-    emit_cap(3, xv, f_got_e, f_got_q, 1'b0, zero6);
+    emit_cap_fgot(3, 1'b0);
     cov_p14 = cov_p14 + 1;
-    xv[0] = 65528;     // P14(6) = 4193792>>6 -> e=6
-    send_frame(3, xv, zero6, 1'b0, d0, 8191, 8192);
+    f_x[0] = 65528;     // P14(6) = 4193792>>6 -> e=6
+    send_frame(3, 1'b0, 1'b0, 1'b0, 8191, 8192);
     check(f_got_e == 6, "P14 threshold P(6)");
-    emit_cap(3, xv, f_got_e, f_got_q, 1'b0, zero6);
+    emit_cap_fgot(3, 1'b0);
     cov_p14 = cov_p14 + 1;
-    xv[0] = 65529;     // P14(6)+1 -> e=5
-    send_frame(3, xv, zero6, 1'b0, d0, 8191, 8192);
+    f_x[0] = 65529;     // P14(6)+1 -> e=5
+    send_frame(3, 1'b0, 1'b0, 1'b0, 8191, 8192);
     check(f_got_e == 5, "P14 threshold P(6)+1");
-    emit_cap(3, xv, f_got_e, f_got_q, 1'b0, zero6);
+    emit_cap_fgot(3, 1'b0);
     cov_p14 = cov_p14 + 1;
-    xv[0] = 8191;
-    xv[1] = -8192;
-    xv[2] = 4096;
-    xv[3] = -4096;
-    xv[4] = 1;
-    xv[5] = -1;
-    rt_frame(3, xv, d0, 8191, 8192, 1'b1);
+    f_x[0] = 8191;
+    f_x[1] = -8192;
+    f_x[2] = 4096;
+    f_x[3] = -4096;
+    f_x[4] = 1;
+    f_x[5] = -1;
+    rt_frame(3, 8191, 8192, 1'b1);
     cov_p14 = cov_p14 + 1;
     for (k = 0; k < 6; k = k + 1) begin
       rstate = nextr();
-      xv[k] = int'($signed(rstate[24:0])) / 64;
+      f_x[k] = int'($signed(rstate[24:0])) / 64;
     end
-    rt_frame(3, xv, d0, 8191, 8192, 1'b1);
+    rt_frame(3, 8191, 8192, 1'b1);
     cov_p14 = cov_p14 + 1;
 
     // ---- P10: mid-frame rst_n abort in S_LOAD and in S_QA ----
@@ -1022,9 +1038,9 @@ module tb_band0_bfp_edges;
     do_reset;
     init_dither(1);
     for (k = 0; k < 6; k = k + 1)
-      xv[k] = 123456 * (k + 1) * ((k % 2 == 0) ? 1 : -1);
-    dith_frame(1, xv, 1'b0);
-    dec_check(1, xv, f_got_e, f_got_q, f_cl, 1'b1);
+      f_x[k] = 123456 * (k + 1) * ((k % 2 == 0) ? 1 : -1);
+    dith_frame(1, 1'b0);
+    dec_check(1, 1'b1);
     cov_abort = cov_abort + 1;
 
     // Abort 2: partway through S_QA (6th accept + 4 cycles) on Side.
@@ -1043,9 +1059,9 @@ module tb_band0_bfp_edges;
     end
     do_reset;
     init_dither(2);
-    for (k = 0; k < 6; k = k + 1) xv[k] = -654321 + k * 54321;
-    dith_frame(2, xv, 1'b0);
-    dec_check(2, xv, f_got_e, f_got_q, f_cl, 1'b1);
+    for (k = 0; k < 6; k = k + 1) f_x[k] = -654321 + k * 54321;
+    dith_frame(2, 1'b0);
+    dec_check(2, 1'b1);
     cov_abort = cov_abort + 1;
 
     // ---- summary ----
