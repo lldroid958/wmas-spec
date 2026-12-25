@@ -64,7 +64,7 @@ def invocation(base, name, command):
     return [*args, IMAGE, *command]
 
 
-def execute(base, command):
+def capture(base, command):
     name = "wmas-test-" + uuid.uuid4().hex
     args = invocation(base, name, command)
     with subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
@@ -83,8 +83,13 @@ def execute(base, command):
                 subprocess.run(["docker", "rm", "-f", name], timeout=15,
                                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     # Render untrusted output as text without terminal controls.
-    print("".join(c if c.isprintable() or c in "\n\t" else "?"
-                  for c in output.decode("utf-8", "replace")))
+    return status, "".join(c if c.isprintable() or c in "\n\t" else "?"
+                  for c in output.decode("utf-8", "replace"))
+
+
+def execute(base, command):
+    status, text = capture(base, command)
+    print(text)
     print(f"Sandbox exit {status}", flush=True)
     return status
 

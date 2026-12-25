@@ -18,7 +18,8 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - run: python -m pip install -r tools/qwen/requirements.txt
       - run: docker build -t wmas-qwen-test:1 - < tools/qwen/Dockerfile
-      - run: python -m unittest tools.qwen.test_run -v
+      - run: python -m unittest tools.qwen.test_run tools.qwen.test_author -v
         env:
           WMAS_TEST_DOCKER: "1"
