@@ -1,0 +1,24 @@
+name: Qwen sandbox
+on:
+  pull_request:
+    paths:
+      - tools/qwen/**
+      - .github/workflows/qwen-sandbox.yml
+permissions:
+  contents: read
+jobs:
+  isolation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: docker build -t wmas-qwen-test:1 - < tools/qwen/Dockerfile
+      - run: python -m unittest tools.qwen.test_run -v
+        env:
+          WMAS_TEST_DOCKER: "1"

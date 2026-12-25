@@ -61,7 +61,12 @@ Implementation branches and PRs still follow the check-in rules below.
 
 1. **Before handing off:** Check `handoff/README.md` and `eco/BACKLOG.adoc` to avoid duplicating active/merged tasks; create `handoff/qwen-task-<N>-<slug>.md` and add it to `handoff/README.md` as `HANDOFF READY`.
 2. **Required brief contents:** State the full public repo URL (`https://github.com/lldroid958/wmas-spec`), `main`-only dependencies (no unmerged branches or sibling tasks), read-only delivery rules, `# ASSUMPTION:` tagging for non-repo values, zero-fallback `params/*.yaml` loading, and exact verification commands.
-3. **Checking in returned deliverables:** Never trust unverified external outputs—write files locally, run `py_compile`, `python -m unittest`, CLI smoke runs, and `python tools/derive_check.py` (or `make check`), fix any defects found, branch from `origin/main`, open a PR listing layer impact and observed results, and update `handoff/README.md` (`PR OPEN` / `MERGED`).
+3. **Sandbox for executable Qwen tasks:** Follow [the sandbox procedure](tools/qwen/README.md) before dispatch.
+   Use a tool-free model interface and an integrator-operated disposable test container with a pinned public main snapshot and writable scratch space.
+   Include the full commit SHA and require observed test results and explicit skips in the final delivery.
+   Relay reviewed diagnostics for correction and retest the final files.
+   Stop if isolation is unavailable. Never run unreviewed submissions on the host.
+4. **Checking in returned deliverables:** Never trust unverified external outputs—write files locally, run `py_compile`, `python -m unittest`, CLI smoke runs, and `python tools/derive_check.py` (or `make check`), fix any defects found, branch from `origin/main`, open a PR listing layer impact and observed results, and update `handoff/README.md` (`PR OPEN` / `MERGED`).
 
 ## Style
 
