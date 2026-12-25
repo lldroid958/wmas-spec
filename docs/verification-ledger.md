@@ -39,3 +39,7 @@ Record proof input changes, sources, evidence and reviewer sign-off here before 
 | rtl:stream_stall | icarus | tb/test_stream_stall.py | tb/tb_stream_stall.sv rtl/cdc_fifo.sv rtl/cdc_stream.sv |
 | rtl:clock_constraints | tcl | tb/test_clock_constraints.py | tools/clock_constraints.tcl |
 | rtl:cdc_reports | tcl | tb/test_cdc_reports.py | tools/cdc_reports.tcl |
+| rtl:level_pause | icarus | tb/test_level_pause.py | tb/tb_level_pause.sv rtl/cdc_level.sv |
+| rtl:stream_width | icarus | tb/test_stream_width.py | tb/tb_stream_width.sv rtl/cdc_fifo.sv rtl/cdc_stream.sv |
+| rtl:ms_roundtrip | icarus | tb/test_ms_roundtrip.py | tb/tb_ms_roundtrip.sv rtl/ms_forward_25bit.sv rtl/ms_inverse_25bit.sv |
+| rtl:limiter_recovery | icarus | tb/test_limiter_recovery.py | tb/tb_limiter_recovery.sv rtl/safety_limiter_clip.sv |
