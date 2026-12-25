@@ -57,3 +57,7 @@ Record proof input changes, sources, evidence and reviewer sign-off here before 
 | rtl:dl_sync_corr_edges | icarus | tb/test_dl_sync_corr_edges.py | tb/tb_dl_sync_corr_edges.sv rtl/dl_sync_corr.sv |
 | rtl:ul_sync_est_edges | icarus | tb/test_ul_sync_est_edges.py | tb/tb_ul_sync_est_edges.sv rtl/ul_sync_est.sv |
 | rtl:codec_pack_edges | icarus | tb/test_codec_pack_edges.py | tb/tb_codec_pack_edges.sv rtl/codec_pack_tx.sv rtl/codec_unpack_rx.sv |
+| rtl:adpcm_edges | icarus | tb/test_adpcm_edges.py | tb/tb_adpcm_edges.sv rtl/tpdf_prng.sv rtl/adpcm_dec.sv rtl/adpcm_enc.sv |
+| rtl:band0_bfp_edges | icarus | tb/test_band0_bfp_edges.py | tb/tb_band0_bfp_edges.sv rtl/tpdf_prng.sv rtl/band0_bfp_enc.sv rtl/band0_bfp_dec.sv |
+| rtl:cmfb_edges | icarus | tb/test_cmfb_edges.py | tb/tb_cmfb_edges.sv rtl/cmfb_analysis.sv rtl/cmfb_synthesis.sv |
+| rtl:hb96k_edges | icarus | tb/test_hb96k_edges.py | tb/tb_hb96k_edges.sv rtl/hb96k_decim2.sv rtl/hb96k_interp2.sv |
