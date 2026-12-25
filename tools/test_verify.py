@@ -18,11 +18,14 @@ class VerificationTests(unittest.TestCase):
             run.assert_called_once_with(["make", "-C", "tb", "adpcm", "STRESS=500",
                                          "SIM=icarus"], cwd=verify.ROOT)
 
-    def test_quick_only_runs_units(self):
+    def test_quick_runs_reconciliation_and_units_only(self):
         with patch("verify.preflight"), patch("verify.subprocess.run") as run:
             verify.quick(verify.registry())
-            self.assertTrue(run.called)
+            self.assertEqual(run.call_count, 3)
+            self.assertEqual(run.call_args_list[0].args[0][1:], ["tools/check_params.py"])
             for call in run.call_args_list:
+                self.assertTrue(call.kwargs["check"])
+            for call in run.call_args_list[1:]:
                 self.assertEqual(call.args[0][1:4], ["-m", "unittest", "discover"])
 
 class CloudTests(unittest.TestCase):
