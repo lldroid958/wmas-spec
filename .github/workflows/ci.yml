@@ -48,6 +48,13 @@ jobs:
       - run: make check
       - run: make export
 
+  firmware-c99:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile and run M4/M5 C99 host tests
+        run: make -C firmware/zynq_noos test
+
   standalone:
     needs: plan
     if: needs.plan.outputs.run_rtl == 'true'
