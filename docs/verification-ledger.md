@@ -53,3 +53,7 @@ Record proof input changes, sources, evidence and reviewer sign-off here before 
 | rtl:ul_ta_ctrl_edges | icarus | tb/test_ul_ta_ctrl_edges.py | tb/tb_ul_ta_ctrl_edges.sv rtl/ul_ta_ctrl.sv |
 | rtl:phy_alloc_map_edges | icarus | tb/test_phy_alloc_map_edges.py | tb/tb_phy_alloc_map_edges.sv rtl/phy_alloc_map.sv |
 | rtl:lvds_exp_edges | icarus | tb/test_lvds_exp_edges.py | tb/tb_lvds_exp_edges.sv rtl/ctrl_crc16.sv rtl/lvds_exp_framer.sv rtl/lvds_exp_deframer.sv |
+| rtl:ctrl_crc16_edges | icarus | tb/test_ctrl_crc16_edges.py | tb/tb_ctrl_crc16_edges.sv rtl/ctrl_crc16.sv |
+| rtl:dl_sync_corr_edges | icarus | tb/test_dl_sync_corr_edges.py | tb/tb_dl_sync_corr_edges.sv rtl/dl_sync_corr.sv |
+| rtl:ul_sync_est_edges | icarus | tb/test_ul_sync_est_edges.py | tb/tb_ul_sync_est_edges.sv rtl/ul_sync_est.sv |
+| rtl:codec_pack_edges | icarus | tb/test_codec_pack_edges.py | tb/tb_codec_pack_edges.sv rtl/codec_pack_tx.sv rtl/codec_unpack_rx.sv |
