@@ -84,8 +84,44 @@ If no local main worktree is available, report the blocker before dispatch.
 Implementation branches and PRs still follow the check-in rules below.
 
 1. **Before handing off:** Check `handoff/README.md` and `eco/BACKLOG.adoc` to avoid duplicating active/merged tasks; create `handoff/qwen-task-<N>-<slug>.md` and add it to `handoff/README.md` as `HANDOFF READY`.
-2. **Required brief contents:** State the full public repo URL (`https://github.com/lldroid958/wmas-spec`), `main`-only dependencies (no unmerged branches or sibling tasks), read-only delivery rules, `# ASSUMPTION:` tagging for non-repo values, zero-fallback `params/*.yaml` loading, and exact verification commands.
-3. **Checking in returned deliverables:** Never trust unverified external outputs—write files locally, run `py_compile`, `python -m unittest`, CLI smoke runs, and `python tools/derive_check.py` (or `make check`), fix any defects found, branch from `origin/main`, open a PR listing layer impact and observed results, and update `handoff/README.md` (`PR OPEN` / `MERGED`).
+2. **Required brief contents:** State the full public repo URL (`https://github.com/lldroid958/wmas-spec`), `main`-only dependencies (no unmerged branches or sibling tasks), assigned paths, `# ASSUMPTION:` tagging for non-repo values, zero-fallback `params/*.yaml` loading, and exact verification commands.
+3. **Local Qwen authoring:** Give each task a fresh detached worktree at the recorded main commit.
+   Qwen may edit its assigned files, run native Python, Icarus and other relevant local tools, and fix failures there.
+   Qwen must leave changes uncommitted and report changed paths, commands, outcomes and omissions.
+   No staging, commits, pushes, PRs, merges or changes to other worktrees by Qwen.
+4. **Integrator check-in:** Inspect tracked and untracked files, review the diff and independently rerun relevant checks on the approved changes on a feature branch from `origin/main`.
+   Run the quick gate and disclose failures or omissions in the PR with layer impact.
+   Update the local tracker at each status change and remove the task worktree only after preserving all needed work.
+
+### Native Windows handoff
+
+Use a trusted local session.
+A detached worktree separates edits but shares Git metadata and Windows account permissions.
+No container or custom tool server is required.
+Use the installed tools on the session PATH.
+For OSS CAD Suite, prepend both its bin and lib directories when Icarus is needed.
+
+Run the following from the main worktree after preparing the brief.
+Set `$brief` to its path and `$pin` to the full SHA recorded from the fetched `origin/main`.
+
+```powershell
+$task = Join-Path $env:TEMP ("wmas-qwen-" + [guid]::NewGuid())
+$instructions = Get-Content -Raw -LiteralPath $brief -ErrorAction Stop
+git worktree add --detach $task $pin
+if ($LASTEXITCODE) { throw 'Worktree creation failed' }
+Push-Location -LiteralPath $task -ErrorAction Stop
+try {
+    qwen --approval-mode auto-edit -i $instructions
+    git status --short --untracked-files=all
+    git diff
+} finally {
+    Pop-Location
+}
+```
+
+Review shell requests in the interactive session.
+Inspect new files separately because `git diff` omits untracked files.
+Keep the brief and tracker outside the task worktree.
 
 ## Style
 
