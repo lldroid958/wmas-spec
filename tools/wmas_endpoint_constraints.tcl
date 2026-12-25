@@ -71,10 +71,11 @@ proc ::wmas_endpoint_constraints::_min_period {a b} {
 
 proc ::wmas_endpoint_constraints::_constrain_gray_fifo {fifo_path w_period r_period} {
     set fast_ns [_min_period $w_period $r_period]
-    set w_gray [get_cells -quiet -hier -regexp "^${fifo_path}/w_gray_reg(\\[[0-9]+\\])?$"]
-    set rq1    [get_cells -quiet -hier -regexp "^${fifo_path}/rq1_wgray_reg(\\[[0-9]+\\])?$"]
-    set r_gray [get_cells -quiet -hier -regexp "^${fifo_path}/r_gray_reg(\\[[0-9]+\\])?$"]
-    set wq1    [get_cells -quiet -hier -regexp "^${fifo_path}/wq1_rgray_reg(\\[[0-9]+\\])?$"]
+    set suffix {(\[[0-9]+\])?$}
+    set w_gray [get_cells -quiet -hier -regexp "^${fifo_path}/w_gray_reg${suffix}"]
+    set rq1    [get_cells -quiet -hier -regexp "^${fifo_path}/rq1_wgray_reg${suffix}"]
+    set r_gray [get_cells -quiet -hier -regexp "^${fifo_path}/r_gray_reg${suffix}"]
+    set wq1    [get_cells -quiet -hier -regexp "^${fifo_path}/wq1_rgray_reg${suffix}"]
     if {[llength $w_gray] == 0 || [llength $rq1] == 0} {
         error "WMAS-CONSTRAINTS ERROR: missing w_gray/rq1_wgray cells under '$fifo_path'"
     }
