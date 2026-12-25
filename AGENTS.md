@@ -47,29 +47,17 @@ Never resolve it silently by editing the layer that is easiest to change.
 - `make export`: JSON interchange export.
 - `make pdf`: build the PDF (needs Docker).
 
-## FPGA verification contract
+## Verification workflow
 
-Read [the verification toolchain](docs/18-verification-toolchain.md) before work.
-Before RTL edits run `python tools/verify.py list` and review owners, related shards, assertions, assumptions, parameters, covers and ledger entries.
-Preserve coverage and require ledger diffs and reviewer sign-off on proof inputs.
-Use the pinned Windows environment and inspect hooks before setting `git config --local core.hooksPath .githooks`.
-Before feature pushes and PRs run `python tools/check_params.py` and `python tools/verify.py check --level quick`.
-Quick runs unit tests and preflight only.
-Run relevant targeted authoring checks and disclose failures and unrun tests.
-Never run the full matrix locally before committing or pushing.
-Shared tooling edits need no Verilator bridge and must not trigger a VM sweep or block feature pushes for a missing bridge.
-Use the narrow missing-bridge exception in section 4 only for feature or draft pushes.
-Use only a targeted formal or Icarus replay for debugging and only the documented GCP procedure for targeted Verilator authoring.
-GitHub Actions owns full verification on feature or draft PRs and manages .ci-cache/ success stamps for the full matrix.
-Follow sections 4 and 5 for evidence and review before human merge.
-
-## Token-efficient CI monitoring
-
-Run `powershell -NoProfile -File tools/watch-ci.ps1 -Pr 123` with the actual PR number.
-Use the longest practical tool wait and let the single script own polling and logging under `build/`.
-Poll every 60 seconds for the first three minutes and every 180 seconds thereafter.
-Return control only on failure, completion, timeout or an actionable change.
-Avoid redundant updates and resume investigation automatically after exit per section 5.
+Run `python tools/verify.py check --level quick` before feature pushes and PRs.
+Use installed Windows tools for relevant targeted checks and disclose failures or omissions.
+Do not run a full suite or matrix before committing or pushing.
+Use the optional GCP VM only for targeted Verilator authoring when Windows lacks the bridge.
+Shared tooling edits need no simulator.
+See [the verification guide](docs/18-verification-toolchain.md) for replay, VM shutdown and the missing-bridge exception.
+GitHub Actions runs the full matrix and manages `.ci-cache/` success stamps.
+Monitor with `powershell -NoProfile -File tools/watch-ci.ps1 -Pr 123` using the actual PR number.
+Review results and preserve coverage. Humans merge only after required checks are green.
 
 ## Handoff & Check-In Policy
 

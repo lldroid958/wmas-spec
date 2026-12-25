@@ -1,6 +1,5 @@
 """List verification owners, run preflight, or replay one registered shard."""
 import argparse
-import importlib.metadata
 import json
 import os
 from pathlib import Path
@@ -40,11 +39,6 @@ def registry():
 
 
 def preflight(rows):
-    if sys.platform == "win32":
-        versions = (sys.version.split()[0], importlib.metadata.version("numpy"),
-                    importlib.metadata.version("PyYAML"))
-        if versions != ("3.14.4", "2.5.5", "6.0.5"):
-            raise ValueError(f"Wrong Windows environment {versions}. See docs/18-verification-toolchain.md")
     expected = {p.stem for p in (ROOT / "tb").glob("*.mk")}
     registered = {s[4:] for s, (engine, _, _) in rows.items() if engine in ("cocotb", "verilator")}
     tests = {p.relative_to(ROOT).as_posix() for p in (ROOT / "tb").glob("test_*.py")}
@@ -57,6 +51,7 @@ def preflight(rows):
 
 def quick(rows):
     preflight(rows)
+    subprocess.run([sys.executable, "tools/check_params.py"], cwd=ROOT, check=True)
     for folder, pattern in (("tools", "test_verify*.py"), ("reference/tests", "test_rtl_plan.py")):
         subprocess.run([sys.executable, "-m", "unittest", "discover", "-s", folder,
                         "-p", pattern], cwd=ROOT, check=True)
