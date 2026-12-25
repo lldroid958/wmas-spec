@@ -57,9 +57,10 @@ Before feature pushes and PRs run `python tools/check_params.py` and `python too
 Quick runs unit tests and preflight only.
 Run relevant targeted authoring checks and disclose failures and unrun tests.
 Never run the full matrix locally before committing or pushing.
-Shared tooling edits need no Verilator bridge.
-Use only a targeted formal or Icarus replay for debugging and only the documented GCP procedure for one committed Verilator shard.
-GitHub Actions owns full verification on feature or draft PRs.
+Shared tooling edits need no Verilator bridge and must not trigger a VM sweep or block feature pushes for a missing bridge.
+Use the narrow missing-bridge exception in section 4 only for feature or draft pushes.
+Use only a targeted formal or Icarus replay for debugging and only the documented GCP procedure for targeted Verilator authoring.
+GitHub Actions owns full verification on feature or draft PRs and manages .ci-cache/ success stamps for the full matrix.
 Follow sections 4 and 5 for evidence and review before human merge.
 
 ## Token-efficient CI monitoring

@@ -55,13 +55,28 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJson(needs.plan.outputs.standalone) }}
+        target: ${{ fromJson(needs.plan.outputs.standalone) }}
     steps:
       - uses: actions/checkout@v4
+      - id: stamp
+        if: inputs.force_all != true && github.event_name != 'schedule'
+        uses: actions/cache@v4
+        with:
+          path: .ci-cache/standalone-${{ matrix.target }}.ok
+          key: standalone-${{ matrix.target }}-${{ hashFiles('rtl/**', 'tb/**', 'tools/*.tcl', 'tools/verify.py', 'tools/rtl_plan.py', 'docs/verification-ledger.md', '.github/workflows/ci.yml') }}
+      - name: Report cached result
+        if: steps.stamp.outputs.cache-hit == 'true'
+        run: cat .ci-cache/standalone-${{ matrix.target }}.ok
       - uses: actions/setup-python@v5
+        if: steps.stamp.outputs.cache-hit != 'true'
         with: {python-version: "3.12"}
-      - run: sudo apt-get update && sudo apt-get install -y iverilog tcl
-      - run: python tools/verify.py check "${{ matrix.shard }}"
+      - name: Run standalone target
+        if: steps.stamp.outputs.cache-hit != 'true'
+        run: |
+          sudo apt-get update && sudo apt-get install -y iverilog tcl
+          python tools/verify.py check "rtl:${{ matrix.target }}"
+          mkdir -p .ci-cache
+          echo "revision=$GITHUB_SHA" > .ci-cache/standalone-${{ matrix.target }}.ok
 
   rtl-run:
     env:
@@ -76,11 +91,14 @@ jobs:
       - uses: actions/checkout@v4
       - name: Restore RTL pass cache
         id: rtl-cache
-        if: inputs.force_all != true && github.event_name == 'push'
+        if: inputs.force_all != true && github.event_name != 'schedule'
         uses: actions/cache@v4
         with:
-          path: .rtl-cache/${{ matrix.target }}.ok
-          key: ${{ matrix.cache_key }}
+          path: .ci-cache/${{ matrix.target }}.ok
+          key: ${{ matrix.cache_key }}-${{ hashFiles('tb/Makefile') }}
+      - name: Report cached result
+        if: steps.rtl-cache.outputs.cache-hit == 'true'
+        run: cat .ci-cache/${{ matrix.target }}.ok
       - name: Setup Python
         if: steps.rtl-cache.outputs.cache-hit != 'true'
         uses: actions/setup-python@v5
@@ -94,8 +112,8 @@ jobs:
         if: steps.rtl-cache.outputs.cache-hit != 'true'
         run: |
           make -C tb ${{ matrix.target }} STRESS=500
-          mkdir -p .rtl-cache
-          echo "${{ matrix.cache_key }}" > .rtl-cache/${{ matrix.target }}.ok
+          mkdir -p .ci-cache
+          echo "${{ matrix.cache_key }} revision=$GITHUB_SHA seed=$COCOTB_RANDOM_SEED" > .ci-cache/${{ matrix.target }}.ok
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
@@ -109,8 +127,8 @@ jobs:
         continue-on-error: true
         uses: actions/cache/save@v4
         with:
-          path: .rtl-cache/${{ matrix.target }}.ok
-          key: ${{ matrix.cache_key }}
+          path: .ci-cache/${{ matrix.target }}.ok
+          key: ${{ matrix.cache_key }}-${{ hashFiles('tb/Makefile') }}
 
   rtl:
     needs: [plan, rtl-run, standalone]

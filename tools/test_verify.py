@@ -47,3 +47,26 @@ class CloudTests(unittest.TestCase):
             if failure != 1:
                 self.assertIn("a" * 40, events[2])
                 self.assertTrue(events[2].endswith("check rtl:example"))
+
+    def test_testcase(self):
+        import gcp_verify
+        with patch("gcp_verify.power") as power, patch("gcp_verify.ssh") as ssh:
+            with self.assertRaises(ValueError):
+                gcp_verify.replay("rtl:example", "a" * 40, "bad;command")
+            power.assert_not_called()
+            gcp_verify.replay("rtl:example", "a" * 40, "test_one")
+            self.assertIn("TESTCASE=test_one python tools/verify.py check rtl:example",
+                          ssh.call_args.args[0])
+
+    def test_scoped_changes(self):
+        rows = {"rtl:a": ("verilator", "", {"rtl/a.sv", "tb/results.py"}),
+                "rtl:b": ("verilator", "", {"tb/b.py"}),
+                "rtl:c": ("icarus", "", {"tb/c.py"})}
+        self.assertEqual(verify.select_changed(rows, ["rtl/a.sv"], {"rtl:a"}), ["rtl:a"])
+        for path in ("tb/results.py", "tools/verify.py", "tb/c.py", "tb/unknown.py"):
+            with self.assertRaises(ValueError):
+                verify.select_changed(rows, [path], {"rtl:a"})
+        with self.assertRaises(ValueError):
+            verify.select_changed(rows, ["rtl/a.sv"], {"rtl:b"})
+        with self.assertRaises(ValueError):
+            verify.select_changed(rows, ["rtl/a.sv", "tb/b.py"], {"rtl:a", "rtl:b"})

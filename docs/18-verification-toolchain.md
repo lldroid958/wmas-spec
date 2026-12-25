@@ -20,7 +20,8 @@ The first command delegates to the canonical parameter reconciliation.
 Quick runs registry preflight and unit tests only.
 For returned external work, retain independent targeted compilation, unit and CLI smoke checks on reviewed files.
 Record failures, omissions and reasons.
-Never run a full local matrix as a commit or push gate.
+Protected main requires a green PR and human approval.
+Do not run the full suite or matrix before committing or pushing, locally or on the VM.
 GitHub Actions owns full verification.
 
 ## 2. FPGA verification contract
@@ -38,8 +39,19 @@ Introduce any future proof with its registry entry, explicit proof inputs, CI jo
 
 ## 3. Targeted Verilator authoring
 
+The VM is strictly for day-to-day authoring of Verilator simulations that cannot run natively on Windows because the cocotbvpi_verilator bridge is missing.
+Shared tooling changes do not require a VM check.
+Keep sim_build/ and ccache warm between targeted replays.
 Use only GCP instance `cocotb-with-verilator` in `us-central1-f`.
 Use `python tools/gcp_verify.py rtl:<shard>` for one registered Verilator shard at a clean committed revision.
+For a single test case set the PowerShell environment variable before calling the helper.
+
+```powershell
+$env:TESTCASE = 'test_name'
+try { python tools/gcp_verify.py rtl:<shard> }
+finally { Remove-Item Env:TESTCASE -ErrorAction SilentlyContinue }
+```
+
 Verify that the VM is available for exclusive use and has a clean matching WMAS checkout at `~/wmas-spec`.
 The helper checks the remote revision and does not push, fetch or replace remote files.
 Set the two-hour shutdown timer immediately after startup and stop the VM in a finally block even on failure.
@@ -49,6 +61,10 @@ A manual affected replay requires a known base, RTL/testbench-only changes, no S
 Shared inputs include toolchain files, common helpers, registry, parameters and reference data.
 If selection cannot be verified, use one explicit shard.
 No affected replay is eligible with the current registry.
+For an eligible manual replay set WMAS_BASE to the known full ancestor SHA and WMAS_EXPECT to the reviewed space-separated shard names in the remote shell.
+Use `python tools/verify.py check --changed` in place of the single check within the same start, timer and finally-stop procedure.
+The command rejects dirty trees, unknown ownership, shared changes, mismatched selection and a full multi-target Verilator sweep.
+For single-case replay in the fallback, prefix the remote check with `TESTCASE=test_name`.
 
 Use this fallback only when the helper is unavailable or bypassed.
 Supply the approved Verilator shard in `$Shard` and verify its registry entry before starting.
@@ -80,7 +96,16 @@ try {
 
 ## 4. Push and evidence
 
-Open a feature or draft PR.
+Push a feature branch and open a feature or draft PR.
+If and only if an older pre-push hook fails solely on a missing cocotbvpi_verilator bridge, verify both quick commands independently and use `git push --no-verify` for that feature or draft branch.
+Record the bypass and the exact error in the PR.
+Never use it to bypass real test or preflight failures.
+Actions runs the complete matrix and manages .ci-cache/ stamps.
+The full matrix includes every registered simulation.
+PR jobs reuse exact matching success stamps and run misses.
+Inspect restored stamps for the source revision and seed where applicable.
+A cache hit reuses that recorded result and does not establish a fresh run at the current seed.
+Scheduled and forced runs bypass restoration.
 Include exact commands, revision, seed or deterministic status, actual outcomes, omitted tests and reasons.
 Explain every assumption, parameter, depth, timeout, engine and abstraction change with source, evidence and coverage implications.
 Never suppress undriven signals with setundef, weaken assertions, add unjustified assumptions, silently reduce parameters or raise timeouts as a first response.
@@ -98,6 +123,8 @@ The default timeout is 120 minutes.
 Leave verbose logs under `build/`.
 Avoid redundant updates and return to investigation only on completion, actionable change, failure or timeout.
 After exit inspect the reported checks and log for the exact PR revision.
+For a specific workflow use `gh run view <run-id> --log-failed` to diagnose failures or `gh run watch <run-id>` for focused investigation after an actionable exit.
+Do not start a second polling loop alongside the PR watcher.
 Compare all simulation and formal jobs with the ledger.
 Inspect each task, trace, skipped target and performance warning in the Actions logs and artifacts.
 Investigate missing jobs or unexpected skips even after a successful watcher exit.
