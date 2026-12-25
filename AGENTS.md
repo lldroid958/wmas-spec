@@ -111,7 +111,8 @@ git worktree add --detach $task $pin
 if ($LASTEXITCODE) { throw 'Worktree creation failed' }
 Push-Location -LiteralPath $task -ErrorAction Stop
 try {
-    qwen --approval-mode auto-edit -i $instructions
+    $instructions | qwen --approval-mode auto -p "Follow the supplied brief and leave edits uncommitted."
+    if ($LASTEXITCODE) { Write-Warning "Review incomplete Qwen run in $task" }
     git status --short --untracked-files=all
     git diff
 } finally {
@@ -119,7 +120,7 @@ try {
 }
 ```
 
-Review shell requests in the interactive session.
+For interactive work use `qwen --approval-mode auto-edit` inside the task worktree, supply the brief in the session and review shell requests.
 Inspect new files separately because `git diff` omits untracked files.
 Keep the brief and tracker outside the task worktree.
 
