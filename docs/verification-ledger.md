@@ -61,3 +61,7 @@ Record proof input changes, sources, evidence and reviewer sign-off here before 
 | rtl:band0_bfp_edges | icarus | tb/test_band0_bfp_edges.py | tb/tb_band0_bfp_edges.sv rtl/tpdf_prng.sv rtl/band0_bfp_enc.sv rtl/band0_bfp_dec.sv |
 | rtl:cmfb_edges | icarus | tb/test_cmfb_edges.py | tb/tb_cmfb_edges.sv rtl/cmfb_analysis.sv rtl/cmfb_synthesis.sv |
 | rtl:hb96k_edges | icarus | tb/test_hb96k_edges.py | tb/tb_hb96k_edges.sv rtl/hb96k_decim2.sv rtl/hb96k_interp2.sv |
+| rtl:wmas_base_top | icarus | tb/test_wmas_base_top.py | tb/tb_wmas_base_top.sv rtl/wmas_base_zynq7020_top.sv |
+| rtl:wmas_iem_top | icarus | tb/test_wmas_iem_top.py | tb/tb_wmas_iem_top.sv rtl/wmas_iem_artix35t_top.sv |
+| rtl:wmas_mic_top | icarus | tb/test_wmas_mic_top.py | tb/tb_wmas_mic_top.sv rtl/wmas_mic_artix35t_top.sv |
+| rtl:wmas_endpoint_constraints | tcl | tb/test_wmas_endpoint_constraints.py | tools/wmas_endpoint_constraints.tcl tools/clock_constraints.tcl tools/cdc_reports.tcl constraints/wmas_endpoints_template.xdc |

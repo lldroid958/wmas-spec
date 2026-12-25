@@ -154,6 +154,12 @@ module dl_sync_corr #(
     reg [32:0] m2c;
     reg        d_abs, d_rel, fill_ok, df;
     reg signed [31:0] toff;
+    // alignment delay regs for idx/energy/corr through stages C->D->E
+    // (declared before use for IEEE 1800 / Icarus 14+)
+    reg [31:0] idx_d1, idx_d2, idx_d3;
+    reg [32:0] energy_d1, energy_d2, energy_d3;
+    reg signed [31:0] corr_d3, corrq_d3;
+    reg [32:0] m2c_d3;
 
     always @(posedge clk) begin
         if (!rst_n) begin
@@ -270,11 +276,6 @@ module dl_sync_corr #(
         end
     end
 
-    // alignment delay regs for idx/energy/corr through stages C->D->E
-    reg [31:0] idx_d1, idx_d2, idx_d3;
-    reg [32:0] energy_d1, energy_d2, energy_d3;
-    reg signed [31:0] corr_d3, corrq_d3;
-    reg [32:0] m2c_d3;
     always @(posedge clk) begin
         if (!rst_n) begin
             idx_d1<=32'd0; idx_d2<=32'd0; idx_d3<=32'd0;

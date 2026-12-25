@@ -58,6 +58,19 @@ module adpcm_enc #(
     localparam [2:0] E_IDLE = 3'd0, E_P1 = 3'd1, E_N = 3'd2, E_C = 3'd3,
                      E_DIV  = 3'd4, E_Q  = 3'd5, E_WAIT = 3'd6;
 
+    // ---- frontend registers (declared before use for IEEE 1800 / Icarus 14+) -
+    reg [2:0]             st;
+    reg signed [X_BITS-1:0] x_r;
+    reg signed [16:0]     t_r;
+    reg signed [44:0]     p1_r, p2_r;
+    reg signed [31:0]     st_r;
+    reg                   n_sign_r, psat_r, nsat_r;
+    reg        [59:0]     a_r, rem_r, div_r;
+    reg        [50:0]     bden_r;
+    reg        [QMW-1:0]  qm_r;
+    reg [3:0]             k_r, wc_r;
+    reg signed [QW-1:0]   q_r;
+
     // ---- decoder-identical state engine --------------------------------------
     wire signed [12:0] sa1, sa2;
     wire        [34:0] sd;
@@ -105,19 +118,6 @@ module adpcm_enc #(
             assign prng_state_o = 32'd0;
         end
     endgenerate
-
-    // ---- frontend registers ---------------------------------------------------
-    reg [2:0]             st;
-    reg signed [X_BITS-1:0] x_r;
-    reg signed [16:0]     t_r;
-    reg signed [44:0]     p1_r, p2_r;
-    reg signed [31:0]     st_r;
-    reg                   n_sign_r, psat_r, nsat_r;
-    reg        [59:0]     a_r, rem_r, div_r;
-    reg        [50:0]     bden_r;
-    reg        [QMW-1:0]  qm_r;
-    reg [3:0]             k_r, wc_r;
-    reg signed [QW-1:0]   q_r;
 
     assign o_busy = (st != E_IDLE) || ((EXT_TPDF == 0) && !prng_ready);
 
