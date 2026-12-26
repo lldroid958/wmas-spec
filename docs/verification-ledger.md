@@ -66,3 +66,4 @@ Record proof input changes, sources, evidence and reviewer sign-off here before 
 | rtl:wmas_mic_top | icarus | tb/test_wmas_mic_top.py | tb/tb_wmas_mic_top.sv rtl/wmas_mic_artix35t_top.sv |
 | rtl:wmas_endpoint_constraints | tcl | tb/test_wmas_endpoint_constraints.py | tools/wmas_endpoint_constraints.tcl tools/clock_constraints.tcl tools/cdc_reports.tcl constraints/wmas_endpoints_template.xdc |
 | rtl:phy_qam_interleave | icarus | tb/test_phy_qam_interleave.py | tb/tb_phy_qam_interleave.sv rtl/phy_qam_mod.sv rtl/phy_qam_demap_llr.sv rtl/phy_interleaver.sv |
+| rtl:phy_fec_k7 | icarus | tb/test_phy_fec_k7.py | tb/tb_phy_fec_k7.sv rtl/phy_conv_enc_k7.sv rtl/phy_viterbi_k7.sv |
